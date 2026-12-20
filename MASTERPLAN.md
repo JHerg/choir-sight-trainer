@@ -1,0 +1,223 @@
+# MASTERPLAN – Chor- & Gehörbildungs-App (Vom-Blatt-Singen & Nachsing-Trainer)
+
+## 1. Projektziel & Grundprinzip
+Eine Mobile-First Progressive Web App (PWA) für Chorsänger zum Vom-Blatt-Singen, Gehörbilden und Einüben mehrstimmiger Chorpartituren (inkl. Notenscan).
+
+**Goldene Architekturregel:**
+Sämtliche Echtzeit-Audio-, Pitch-, Takt-, Mixer- und Bewertungsfunktionen laufen **zu 100 % lokal im Browser** (unter 20 ms Latenz, ohne Cloud-/KI-API im Live-Betrieb). Nur die asynchrone Noten-Digitalisierung (OMR) läuft in einem separaten Docker-Backend-Service.
+
+---
+
+## 2. Verbindlicher Tech-Stack
+- **Frontend & PWA:** React + TypeScript + Vite + vite-plugin-pwa (HTTPS-Pflicht für Mikrofon & AudioWorklet)
+- **UI & Styling:** Tailwind CSS + Radix UI / shadcn-ui + Lucide Icons (streng nach `DESIGN_SYSTEM.md`)
+- **Notensatz & Rendering:** OpenSheetMusicDisplay (OSMD v3.0) für MusicXML (`.xml` / `.mxl`)
+- **Echtzeit-Pitch & Onset:** Natives `AudioWorklet` + `pitchy` (McLeod Pitch Method) oder `@audio/pitch` (YIN) im eigenen Thread
+- **Audio-Wiedergabe & Mixer:** Native Web Audio API (`AudioContext.currentTime` als einzige Zeitbasis, Lookahead-Scheduler ~100 ms) + `smplr` (`SplendidGrandPiano`, Cello/Bass, weiches Pad)
+- **Musiktheorie:** `tonal` (MIDI/Hz/Cent, Tonarten, `I–IV–V–I`-Kadenzen, relative Funktionsstufen, Transposition)
+- **Persistenz:** `IndexedDB` (MVP für Partituren, Overlays, Profil, Fortschritt; sauber abstrahiert für späteren Supabase-Sync)
+- **Tests:** `Vitest` (Pflicht-Unit-Tests für `src/core/`)
+- **OMR-Backend (Gate 6):** Docker-Container mit Python 3 + FastAPI + Java/Audiveris + `music21` (Frontend-Bildvorbereitung mit Perspektiv-Entzerrung/Kontrast via `jscanify` / Canvas)
+
+---
+
+## 3. Ziel-Ordnerstruktur
+```text
+choir-sight-trainer/
+├── MASTERPLAN.md
+├── DESIGN_SYSTEM.md
+├── AGENTS.md
+├── GATES_STATUS.md
+├── frontend/
+│   ├── public/
+│   │   ├── worklets/
+│   │   │   └── pitch-processor.js      # AudioWorklet: Ringpuffer (2048/4096), MPM/YIN, RMS-Onset
+│   │   ├── exercises/                  # 15–20 eingebaute Chor- & Schlüssel-Übungen (.mxl)
+│   │   └── icons/                      # PWA-Icons & Splash-Assets
+│   ├── src/
+│   │   ├── core/                       # REINES TypeScript (NULL React-/Browser-Imports, 100 % Vitest)
+│   │   │   ├── types.ts
+│   │   │   ├── musicXmlParser.ts       # Part/Voice-Extraktion (SATB inkl. geteilter Systeme)
+│   │   │   ├── pitchSmoothing.ts       # Hz-Stimmfilter, Clarity-Gate (>= 0.88), Median-Filter (3–5 Frames)
+│   │   │   ├── scoringEngine.ts        # Intonation, Onset-Takt, Stabilität, Tendenz, rhythm_only, Oktav-Regel
+│   │   │   ├── theoryHelpers.ts        # Kadenzen (I-IV-V-I), Stufen (1-7 / Do-Re-Mi), Transposition
+│   │   │   ├── drillGenerator.ts       # Schlüssel-Drills (Violin/Bass/Kombi), 2-Min-Warmup, Reibungs-Drill
+│   │   │   └── loopController.ts       # Wait-Mode, Phrasen-Loop, Tempo-Rampe, Führungs-Fadeout
+│   │   ├── audio/                      # Web Audio API & Browser-Hardware-Schicht
+│   │   │   ├── audioEngine.ts          # Master-Clock, Lookahead-Scheduler, iOS-Audio-Unlock, Mikrofon-Setup
+│   │   │   ├── multiTrackMixer.ts      # GainNode + StereoPannerNode je Spur, Solo/Mute, Presets, smplr
+│   │   │   ├── latencyCalibrator.ts    # 3-Sekunden-Klatsch-Kalibrierung
+│   │   │   └── takeRecorder.ts         # Lokaler AudioBuffer für Eigenaufnahme + synchroner A/B-Vergleich
+│   │   ├── storage/                    # IndexedDB-Repository (Partituren, Overlays, Einstellungen)
+│   │   ├── ui/                         # Mobile-First React-Komponenten (streng nach DESIGN_SYSTEM.md)
+│   │   └── App.tsx
+│   └── tests/                          # Vitest-Testsuite für src/core/
+└── omr-service/                        # Docker-Service (Gate 6)
+    ├── Dockerfile                      # Java + Audiveris + Python 3 + FastAPI + music21
+    ├── main.py                         # POST /scan -> MusicXML + OmrQualityReport (JSON)
+    └── validator.py                    # music21 Takt-Summen-, Schlüssel- & Vorzeichenprüfung
+```
+
+---
+
+## 4. Zentrale Datenmodelle (`src/core/types.ts`)
+```typescript
+export type VoiceRole = 'soprano' | 'alto' | 'tenor' | 'bass' | 'piano' | 'custom';
+export type ClefType = 'treble' | 'treble_8vb' | 'bass';
+export type ClefTrainingMode = 'treble' | 'bass' | 'combined_alternate' | 'combined_grand_staff';
+export type SingingOctaveMode = 'strict' | 'adapt_to_voice';
+export type TrainingMode =
+  | 'wait_mode'         // Cursor wartet je Note bis Ton >= 300 ms sauber getroffen
+  | 'phrase_loop'       // Vorspielen -> Vorzähler -> Nachsingen -> Bewerten (optional Tempo-Rampe)
+  | 'guided_fadeout'    // 1. laut, 2. leise Stütze, 3. stumm (nur Begleitung/Klick)
+  | 'exam_run'          // Komplettdurchlauf + Takt-Heatmap (Klick auf Takt -> Phrasen-Loop)
+  | 'rhythm_only'       // Isolierter Klatsch-/„Ta“-Modus ohne Pitch-Wertung
+  | 'friction_hold'     // Halte-Drill gegen fremde Akkorde / enge Gegenstimmen
+  | 'warmup_2min';      // 2-Minuten-Einsing-Routine in eigener Stimmlage
+
+export interface SingerProfile {
+  voiceRole: VoiceRole;
+  minFreqHz: number;             // Bass: 70, Tenor: 115, Alt: 160, Sopran: 240
+  maxFreqHz: number;             // Bass: 380, Tenor: 480, Alt: 740, Sopran: 1150
+  workletBufferSize: 2048 | 4096;// 4096 Standard für Bass-Profil (sichere Erkennung bis E2 / 82 Hz)
+  calibratedLatencyMs: number;   // Ergebnis der 3-Sekunden-Klatsch-Kalibrierung (Standard: 60 ms)
+}
+
+export interface TargetNote {
+  id: string;
+  measure: number;               // 1-basiert
+  beatStart: number;             // Start in Viertelschlägen ab Stückbeginn
+  durationBeats: number;
+  midi: number | null;           // null = Pause
+  scaleDegree?: string;          // "1".."7" oder "Do".."Ti"
+  lyric?: string;
+}
+
+export interface VoiceTrack {
+  id: string;                    // z. B. "P2-V2" (MusicXML Part 2, Voice 2)
+  label: string;                 // z. B. "Bass"
+  role: VoiceRole;
+  clef: ClefType;
+  notes: TargetNote[];
+}
+
+export interface MixerChannelState {
+  trackId: string;
+  volume: number;                // 0.0 bis 1.0
+  muted: boolean;
+  solo: boolean;
+  pan: number;                   // -1.0 bis +1.0
+  instrument: 'piano' | 'cello' | 'soft_pad';
+}
+
+export interface ScoreAnnotation {
+  id: string;
+  measure: number;
+  noteId?: string;
+  type: 'bookmark' | 'breath_mark' | 'pencil_note';
+  label: string;                 // z. B. "Refrain", "V", "Achtung: Gis!"
+}
+
+export interface OmrQualityReport {
+  sourceFilename: string;
+  flaggedMeasures: Array<{
+    measure: number;
+    voiceId?: string;
+    reason: string;
+  }>;
+  manuallyVerified: boolean;
+}
+
+export interface TrainingSessionConfig {
+  scoreId: string;
+  mode: TrainingMode;
+  activeVoiceTrackId: string;
+  displayMode: 'all_highlight_active' | 'only_active_voice';
+  mixer: Record<string, MixerChannelState>;
+  singerProfile: SingerProfile;
+  singingOctaveMode: SingingOctaveMode;
+  clefTrainingMode: ClefTrainingMode;
+  transposeSemitones: number;    // -6 bis +6
+  playCadenceBeforeStart: boolean;
+  degreeHintMode: 'off' | 'numbers_1_7' | 'solfege_do_re_mi' | 'auto_fade_hints';
+  showPitchRibbon: boolean;
+  recordUserTake: boolean;
+  tempoBpm: number;
+  loopMeasures?: { from: number; to: number };
+  tempoRamp?: {
+    enabled: boolean;
+    stepBpm: number;
+    targetBpm: number;
+    requiredScorePercent: number;
+  };
+}
+
+export interface PitchFrame {
+  audioTime: number;             // AudioContext.currentTime in Sekunden
+  frequencyHz: number;
+  midiFloat: number;
+  clarity: number;               // 0.0 bis 1.0
+  rmsVolume: number;
+}
+
+export interface NoteEvaluation {
+  noteId: string;
+  measure: number;
+  status: 'green' | 'yellow' | 'red' | 'missed';
+  intonationScore: number | null;// null im rhythm_only-Modus
+  avgCentDeviation: number;      // z. B. -15 Cent (= Tendenz zu tief)
+  onsetDeltaMs: number | null;
+  rhythmScore: number;
+  stabilityScore: number;
+}
+```
+
+---
+
+## 5. Der 9-Stufen-Plan (Gate 0 bis Gate 8)
+
+### Gate 0 – Design-System, Projektgerüst & Mobile-First-Shell
+- **Umfang:** Vite + React + TypeScript + PWA-Manifest + Vitest + Tailwind/Radix/Lucide aufsetzen. Alle Design-Tokens (Farben, Notenpapier-Light- & Probenraum-Dark-Mode, Typografie, 8-px-Raster, Bottom-Sheet-Komponente, Querformat-Layout-Hook, Screen-Wake-Lock-Helper) aus `DESIGN_SYSTEM.md` implementieren. Eine leere, ästhetische App-Shell mit Beispiel-Navigation und `src/core/types.ts` erstellen.
+- **Abnahme:** App lädt sauber auf Desktop und mobilem Viewport (390×844 Hochformat & Querformat), Light/Dark-Toggle und Bottom-Sheet wirken ruhig und aufgeräumt; `npm run build` und `npm run test` sind grün.
+
+### Gate 1 – Audio-Pipeline, Bass-Ringpuffer, Stimmlagen-Profil & Klatsch-Kalibrierung
+- **Umfang:** `getUserMedia` zwingend mit `echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: false`. `AudioWorklet` liest immer reale `sampleRate` des `AudioContext`, nutzt dynamischen Ringpuffer (`2048` / `4096 Samples` fürs Bass-Profil) mit überlappender Auswertung (alle 10–15 ms), Clarity-Gate (`>= 0.88`), Stimmlagen-Hz-Filter (Bass/Tenor/Alt/Sopran) und 3–5-Frame-Median-Filter (`src/core/pitchSmoothing.ts`). Saubere iOS-Safari-Audio-Aktivierung (`resume()` nach Berührung/Standby).
+- **Zusatz-Feature:** **3-Sekunden-Klatsch-Kalibrierung** (4 Klicks -> Klatschen -> automatischer `calibratedLatencyMs`-Offset).
+- **Abnahme:** Tiefes gesungenes **G2 / C3** über 3 Sekunden steht stabil ohne Oktavsprünge; Stille fällt sauber zurück; Klatsch-Kalibrierung liefert reproduzierbaren ms-Wert; Vitest-Tests für `pitchSmoothing.ts` (inkl. Bass-G2- und Sopran-G5-Testfällen) grün.
+
+### Gate 2 – Master-Clock, Mehrkanal-Audio, Kadenz-Vorspiel & 2-Minuten-Warmup
+- **Umfang:** Lookahead-Scheduler auf `AudioContext.currentTime` (kein `setInterval`-Drift), Metronom-Klick, `smplr`-Instrumente (Klavier, Cello/Bass, weiches Pad) und Mehrkanal-Architektur mit eigenem `GainNode` + `StereoPannerNode` je Stimme (`multiTrackMixer.ts`).
+- **Zusatz-Features:** Automatisches **`I–IV–V–I`-Kadenz-Vorspiel** aus der Tonart (`tonal`) vor dem Einsatzton + **2-Minuten-Einsing-Warmup** (Dreiklänge auf-/abwärts passend zur gewählten Stimmlage).
+- **Abnahme:** 2 Minuten Metronom + Mehrspur-Test bei 80 BPM ohne Drift beim Scrollen; Kadenz und Einsing-Warmup laufen taktfest.
+
+### Gate 3 – OSMD-Notenbild, Schlüssel-Drills, Warte-Modus & Funktionsstufen
+- **Umfang:** Integration von OpenSheetMusicDisplay (OSMD v3.0) inkl. mobilem Zoom/Reflow, MusicXML-Parser -> `TargetNote[]`, Cursor-Sync via `requestAnimationFrame` aus Master-Clock, **15–20 eingebaute progressive Chor-Übungen** (C/G/F-Dur: Tonleitern, Dreiklänge, Sprünge, punktierte Rhythmen) + Import eigener MusicXML-Dateien. Wahl zwischen **Violinschlüssel, Bassschlüssel und Kombination** (`combined_alternate` Wechsel-Drill & `combined_grand_staff` Großes System) inkl. `adapt_to_voice`-Oktavregel (-12 Halbtöne für Bass im Violinschlüssel).
+- **Zusatz-Features:** **Warte-Modus (`wait_mode`)** (Cursor wartet bis Zielnote >= 300 ms sauber getroffen) + optional einblendbare **Funktionsstufen (`1–7` / `Do–Re–Mi`)** mit automatischem „Stützräder“-Ausblenden ab Durchlauf 2.
+- **Abnahme:** Kombi-Übung (Violin/Bass) lässt sich im Warte-Modus ohne Zeitdruck Ton für Ton singen und im Takt-Modus synchron mit Klavier & Cursor abspielen.
+
+### Gate 4 – Pitch-/Takt-Scoring, Rhythmus-Modus & Live-Pitch-Ribbon
+- **Umfang:** Vollständige `scoringEngine.ts` (100 % Vitest-getestet):
+  - **Intonation:** ±35 Cent Grün, ±36–60 Cent Gelb, >60 Cent Rot; 100–120 ms Einschwing- & 80 ms Auskling-Grace-Period; ab 65 % Trefferquote bestanden; systematischer Tendenz-Hinweis („im Schnitt X Cent zu tief/hoch“).
+  - **Rhythmus & Einsatz:** Onset-Delta ±90 ms (bereinigt um `calibratedLatencyMs`) + Haltedauer-Deckung.
+  - **Stabilität:** Tonruhe nach Einschwingphase.
+  - Einfärbung der Notenköpfe in OSMD.
+- **Zusatz-Features:** **Isolierter Rhythmus- & Klatsch-Modus (`rhythm_only`)** ohne Pitch-Prüfung + **Live-Intonationskurve („Pitch-Ribbon“)** als ruhiges Canvas-Overlay.
+- **Abnahme:** Absichtlich zu tief, zu früh und am Ende abgesackt gesungene Töne werden exakt erkannt, eingefärbt und im Pitch-Ribbon sichtbar.
+
+### Gate 5 – SATB-Stimmen-Mixer, Phrasen-Trainer, A/B-Aufnahme & Spezial-Drills
+- **Umfang:** Vollständige SATB-Extraktion (`part` + `voice`, auch bei gemeinsamen Systemen Sopran/Alt und Tenor/Bass; `clef-octave-change` für Tenor). Interaktiver Mixer im Bottom-Sheet: **Lautstärkeregler (0–100 %), Solo, Mute, Klangfarbentrennung** und **4 Fokus-Presets** (*Solo lernen*, *Fokus-Probe 100 %/25 %*, *Stütze leise 35 %/75 %*, *Chor-Karaoke 0 %/80 %* inkl. Kopfhörer-Hinweis). Optische OSMD-Abblendung (30 % Deckkraft) oder Einzelstimmen-Ansicht (`only_active_voice`, Mobil-Standard). Alle drei Nachsing-Modi: **Phrasen-Loop** (Takt X–Y), **Führungs-Fadeout** und **Prüfungs-Durchlauf mit Takt-Heatmap** (Klick auf wackeligen Takt startet Phrasen-Loop).
+- **Zusatz-Features:** **Automatische Tempo-Rampe im Loop** (+5 BPM ab 85 % Score bis Zieltempo), **Eigenaufnahme + synchroner A/B-Abhörvergleich** gegen Referenz/Chormix, **Partitur-Transposition (±6 Halbtöne)** und **Reibungs- & Halte-Drill (`friction_hold`)**.
+- **Abnahme:** In einer 4-stimmigen Chor-MusicXML wird die Basslinie isoliert/fokussiert, Takte 5–8 mit Tempo-Rampe geübt, bewertet und per A/B-Vergleich im Chormix abgehört.
+
+### Gate 6 – OMR-Scan-Pipeline (Kamera/PDF -> geprüftes MusicXML)
+- **Umfang:** Mobiler Kamera-/PDF-Upload (`accept="image/*"`, Rückkamera-Vorschlag) inkl. Zuschneiden, Perspektiv-Entzerrung und Kontrast-Optimierung im Browser (`jscanify`/Canvas). Separater Docker-Service (`omr-service/`): FastAPI + Audiveris + `music21`-Plausibilitätsprüfung (Taktsummen, Schlüssel, Vorzeichen) liefert MusicXML + `OmrQualityReport`. Gescannte Partituren werden in IndexedDB gespeichert, verdächtige Takte in OSMD gelb markiert und sofort vorspielbar gemacht.
+- **Abnahme:** Abfotografierte Notenseite wird in 10–20 Sekunden als spielbares MusicXML in OSMD gesetzt, Fehler-Takte sind gelb hervorgehoben.
+
+### Gate 7 – Schnell-Korrektur-Editor, Chor-Lesezeichen & Bleistift-Overlay
+- **Umfang:** Explizit umschaltbarer Korrektur-Modus (verhindert versehentliches Tippen beim Scrollen): Note antippen -> Tonhöhe ±1 Halbton, Vorzeichen, Notendauer oder Stimmen-Zuordnung korrigieren, sofort vorhören und als verifiziert speichern; Export/Re-Import für MuseScore.
+- **Zusatz-Feature:** **Chor-Lesezeichen & Bleistift-Overlay** (`bookmark`, Atemzeichen `V`, kurze Takt-Notizen) als non-destruktives JSON-Overlay getrennt von der MusicXML-Datei.
+- **Abnahme:** Falsch gescannte Töne aus Gate 6 werden in unter 15 Sekunden korrigiert, Atemzeichen/Sprungmarke gesetzt und direkt in der Bass-Probe genutzt.
+
+### Gate 8 – Visual Polish, Mikro-Animationen & Bühnen-/Probenraum-Feinschliff
+- **Umfang:** Keine neue Kernlogik – reiner Feinschliff für „Kauf-App-Qualität“: sanftes Canvas-Easing im Pitch-Ribbon, flüssige Bottom-Sheet-Übergänge, Kontrast-Audit im Probenraum-Dark-Mode, saubere Einbindung finaler PWA-Icons/Splashscreens, vollständiger Smartphone-End-to-End-Check in Hoch- und Querformat.
+- **Abnahme:** Alle Kernabläufe laufen auf dem Smartphone mit ruhiger Optik, null Layout-Brüchen und angenehmer Einhand-Bedienung.
