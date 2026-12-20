@@ -1,4 +1,4 @@
-import type { OmrQualityReport } from '../core/types'
+import type { OmrQualityReport, ScoreAnnotation } from '../core/types'
 import { countGrid, type Bar, type CountMode } from '../core/counting'
 import type { Report } from '../core/scoringEngine'
 
@@ -81,4 +81,70 @@ export function markScore(host: HTMLElement, bars: Bar[], counts: CountMode, rep
       top.appendChild(label)
     })
   })
+}
+
+// Group IDs are regenerated on every OSMD layout. Use the same positions as
+// the engraving, including rests and tied notes, rather than screen offsets.
+export function markPencil(host:HTMLElement, marks:ScoreAnnotation[], tracks:string[], editing:boolean) {
+  host.querySelectorAll('.pencil-mark,.edit-area').forEach(n=>n.remove())
+  const svg='http://www.w3.org/2000/svg'
+  host.querySelectorAll<SVGGElement>('[id^="osmd-m"]').forEach(group=>{
+    const ids=/^osmd-m(\d+)-(\d+)$/.exec(group.id)
+    if (!ids) return
+    const measure=Number(ids[1])+1, staff=Number(ids[2])
+    const bar=group.querySelector<SVGGraphicsElement>('.vf-stave')?.getBBox()
+    if (!bar) return
+    if (editing || group.querySelector('.scan-mark')) {
+      const area=document.createElementNS(svg,'rect')
+      area.classList.add('edit-area')
+      area.setAttribute('x',String(bar.x))
+      area.setAttribute('y',String(bar.y-12))
+      area.setAttribute('width',String(bar.width))
+      area.setAttribute('height',String(bar.height+24))
+      area.setAttribute('fill','transparent')
+      group.prepend(area)
+      group.setAttribute('role','button')
+      group.setAttribute('tabindex','0')
+      group.setAttribute('aria-label','Takt '+measure+(editing?' bearbeiten':' prüfen'))
+    } else {
+      for (const key of ['role','tabindex','aria-label']) group.removeAttribute(key)
+    }
+    const notes=group.querySelectorAll<SVGGraphicsElement>('.vf-stavenote')
+    const items=marks.filter(m=>m.measure===measure &&
+      (m.noteId?m.noteId.startsWith(tracks[staff]+':'):staff===0))
+    let used=0
+    for (const mark of items) {
+      const label=document.createElementNS(svg,'text')
+      const box=mark.noteId?notes[Number(mark.noteId.split(':').at(-1))]?.getBBox():undefined
+      const x=box?box.x+box.width+2:bar.x+6
+      const name=(mark.type==='bookmark'?'◆ ':'')+mark.label
+      const max=Math.max(2,Math.floor((bar.width-12)/8))
+      label.textContent=name.length>max?name.slice(0,max-1)+'…':name
+      label.setAttribute('class','pencil-mark')
+      label.setAttribute('x',String(x))
+      label.setAttribute('y',String(bar.y-(box?12:30+used++*15)))
+      label.setAttribute('fill','var(--accent-primary)')
+      label.setAttribute('font-size','14')
+      label.setAttribute('font-style','italic')
+      group.append(label)
+    }
+  })
+}
+
+export function scoreHit(target:EventTarget,x:number) {
+  if (!(target instanceof Element)) return
+  const group=target.closest<SVGGElement>('[id^="osmd-m"]')
+  const ids=group && /^osmd-m(\d+)-(\d+)$/.exec(group.id)
+  if (!group || !ids || !group.querySelector('.edit-area')) return
+  const notes=[...group.querySelectorAll('.vf-stavenote')]
+  let entry=notes.findIndex(n=>n.contains(target))
+  if (entry<0) {
+    let best=Infinity
+    notes.forEach((note,i)=>{
+      const rect=(note.querySelector('.vf-notehead')??note).getBoundingClientRect()
+      const distance=Math.abs(x-rect.left-rect.width/2)
+      if (distance<best) { best=distance; entry=i }
+    })
+  }
+  return {measure:Number(ids[1])+1,staff:Number(ids[2]),entry:Math.max(entry,0)}
 }

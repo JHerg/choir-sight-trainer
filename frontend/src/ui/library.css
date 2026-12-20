@@ -42,3 +42,6 @@
   .library-head { gap: 8px; }
   .library-head h1 { font-size: clamp(24px, 7.5vw, 32px); }
 }
+.own-row { display: flex; align-items: center; border-bottom: 1px solid var(--border-subtle); }
+.own-row .piece-row { min-width: 0; border: 0; }
+.own-row .icon-button { color: var(--text-secondary); flex-shrink: 0; }

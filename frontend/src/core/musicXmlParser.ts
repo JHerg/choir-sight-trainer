@@ -242,18 +242,19 @@ function transposeScore(score: Element[], shift: number) {
 }
 
 export interface ChoirTrack extends VoiceTrack { sourcePartId?:string, notes: ReadingNote[] }
-export type Ensemble = ReturnType<typeof readMusicXml> & {tracks:ChoirTrack[], active:string}
+export type Ensemble = ReturnType<typeof readMusicXml> & {tracks:ChoirTrack[], active:string, legacyScan?:boolean}
+type LaneEvent = {start:number,beats:number,note:Element[],divisions:number}
 type Lane = {
   id:string, part:string, name:string, staff:string, voice:string, partIndex:number,
   sum:number, count:number,
-  events:Map<number,{start:number,beats:number,note:Element[]}[]>,
+  events:Map<number,LaneEvent[]>,
   attributes:Element[][]
 }
 const ticks = 10080
 const satb = ['soprano','alto','tenor','bass'] as const
 const labels = {soprano:'Sopran',alto:'Alt',tenor:'Tenor',bass:'Bass',custom:'Stimme',piano:'Klavier'}
 
-function separate(score:Element[], scan=false) {
+function separate(score:Element[], scan=false, includeRests=false) {
   const lanes = new Map<string,Lane>()
   const lengths:number[] = []
   const votes = new Map<number,number[]>()
@@ -299,7 +300,7 @@ function separate(score:Element[], scan=false) {
           const events=lane.events.get(m)??[]
           const last=events.at(-1)
           if (last && last.start+last.beats>chordStart+1e-6) { index++; continue }
-          events.push({start:chordStart,beats,note})
+          events.push({start:chordStart,beats,note,divisions})
           lane.events.set(m,events)
           if (note.some(n=>n.pitch)) {
             lane.sum+=pitchInfo(children(note,'pitch'),0,0).midi
@@ -324,7 +325,7 @@ function separate(score:Element[], scan=false) {
   }
   // Keep explicit staff and voice numbers. For chords sharing both, use the
   // average register across the piece, so a crossing doesn't swap singers.
-  const voices=[...lanes.values()].filter(l=>l.count)
+  const voices=[...lanes.values()].filter(l=>l.count || includeRests)
   voices.sort((a,b)=>a.partIndex-b.partIndex || Number(a.staff)-Number(b.staff) ||
     a.voice.localeCompare(b.voice,'de',{numeric:true}) || b.sum/b.count-a.sum/a.count)
   return {lanes:voices,lengths}
@@ -369,9 +370,84 @@ function identify(name:string,clef:ClefType,rank:number,count:number,fallback?:V
   return clef==='bass'?'bass':'custom'
 }
 
-export function readEnsemble(source:string, settings:Settings & {active?:string,all?:boolean,scan?:boolean}={}):Ensemble {
+// Older scans may still contain one arbitrary Voice-ID per fragment. The
+// service now stores four monophonic parts. Only project legacy shared rows
+// for display, leaving the original MusicXML and genuine divisi parts intact.
+function sharedScan(lanes:Lane[], lengths:number[]) {
+  const rows = new Map<string,Lane[]>()
+  for (const lane of lanes) {
+    const key=lane.part+'-'+lane.staff
+    const row=rows.get(key)??[]
+    row.push(lane)
+    rows.set(key,row)
+  }
+  if (rows.size>2 || lanes.length<2) return
+  const lines=[...rows.values()]
+  type Source = {lanes:Lane[],index:number}
+  const groups:Source[][][]=[[],[]]
+  for (const line of lines) {
+    const first=line[0]!
+    let sign=''
+    for (const [index,attrs] of first.attributes.entries()) {
+      const clef=attrs.find(a=>a.clef && (!attr(a,'number') || attr(a,'number')===first.staff))
+      const next=clef ? text(children([clef],'clef'),'sign') : sign
+      if (next!=='G' && next!=='F') return
+      const group=groups[next==='G'?0:1]!
+      if (next!==sign) group.push([])
+      sign=next
+      group.at(-1)!.push({lanes:line,index})
+    }
+  }
+  if (!groups[0]!.length || !groups[1]!.length) return
+  if (rows.size===2 && lanes.length<=4 && groups.every(row=>row.length===1)) return
+  const bars:(Source|undefined)[][]=[[],[]]
+  const parallel:number[]=[]
+  for (let i=0;i<Math.max(...groups.map(row=>row.length));i++) {
+    const pair=groups.map(row=>row[i]??[])
+    for (let j=0;j<Math.max(...pair.map(block=>block.length));j++) {
+      pair.forEach((block,row)=>bars[row]!.push(block[j]))
+      parallel.push(Math.max(...pair.map(block=>lengths[block[j]?.index??-1]??0)))
+    }
+  }
+  const voices:Lane[]=[]
+  for (const [row,source] of bars.entries()) {
+    const base=source.find(b=>b)!.lanes[0]!
+    const pair = [0,1].map(side=>{
+      const role=satb[row*2+side]!
+      return {...base,id:base.part+'-'+role,name:labels[role],voice:'1',
+        attributes:source.map(b=>b?.lanes[0]!.attributes[b.index]??[]),events:new Map<number,LaneEvent[]>()}
+    })
+    for (const [m,bar] of source.entries()) {
+      if (!bar) continue
+      const events=bar.lanes.flatMap(l=>l.events.get(bar.index)??[])
+      const times=[...new Set(events.flatMap(e=>[e.start,e.start+e.beats]))].sort((a,b)=>a-b)
+      const sounding=events.filter(e=>e.note.some(n=>n.pitch))
+        .map(e=>({...e,midi:pitchInfo(children(e.note,'pitch'),0,0).midi}))
+        .sort((a,b)=>b.midi-a.midi)
+      for (const [side,voice] of pair.entries()) {
+        const notes:LaneEvent[]=[]
+        let previous
+        for (let i=0;i<times.length-1;i++) {
+          const start=times[i]!, end=times[i+1]!
+          const active=sounding.filter(e=>e.start<=start && e.start+e.beats>start)
+          const tone=side ? active.at(-1) : active[0]
+          if (tone && tone===previous) notes.at(-1)!.beats+=end-start
+          else if (tone) notes.push({...tone,start,beats:end-start})
+          previous=tone
+        }
+        voice.events.set(m,notes)
+      }
+    }
+    voices.push(...pair)
+  }
+  return {lanes:voices,lengths:parallel}
+}
+
+export function readEnsemble(source:string, settings:Settings & {active?:string,all?:boolean,scan?:boolean,editing?:boolean}={}):Ensemble {
   const score=children(parse(source),'score-partwise')
-  const {lanes,lengths}=separate(score,settings.scan)
+  const raw=separate(score,settings.scan && !settings.editing)
+  const projected=settings.scan && sharedScan(raw.lanes,raw.lengths)
+  const {lanes,lengths}=projected || raw
   if (!lanes.length) throw Error(invalid)
   const title=text(children(score,'work'),'work-title')||text(score,'movement-title')
   const selected=lanes.find(l=>l.id===settings.active)??lanes[0]!
@@ -386,7 +462,7 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
       ...settings,layout:single?settings.layout:undefined,octave:single?settings.octave:'strict',
       hints:lane===selected?settings.hints:'off',
     })
-    const generic= settings.scan && /^(voice|part|stimme)(\s*\d+)?$/i.test(lane.name.trim())
+    const generic= settings.scan && /^(voice|part|stimme|bass|tenor|sopran|alt)(\s*\d+)?$/i.test(lane.name.trim())
     const label=same.length===1 && lane.name && !generic ? lane.name : labels[role]
     const track:ChoirTrack={id:lane.id,label,role,clef,notes:line.notes}
     if (settings.scan) track.sourcePartId=lane.part
@@ -397,9 +473,14 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
   const tracks=lines.map(l=>l.track)
   const duplicates=tracks.map(t=>t.label)
   for (const [i,t] of tracks.entries()) {
-    if (duplicates.indexOf(t.label)!==duplicates.lastIndexOf(t.label)) t.label+=' '+(i+1)
+    if (duplicates.indexOf(t.label)===duplicates.lastIndexOf(t.label)) continue
+    if (settings.scan && tracks.length===4) {
+      t.role=satb[i]!
+      t.label=labels[t.role]
+    } else if (settings.scan) t.label='Stimme '+(i+1)
+    else t.label+=' '+(i+1)
   }
-  if (!settings.all || tracks.length===1) return {...focus,title,tracks,active:selected.id}
+  if (!settings.all || tracks.length===1) return {...focus,title,tracks,active:selected.id,legacyScan:!!projected}
   const parts=lines.map(({line},i)=>({
     part:children(children(parse(line.xml),'score-partwise'),'part'),':@':{'@_id':'P'+(i+1)}
   }))
@@ -408,5 +489,14 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
   const times=[...new Set(lines.flatMap(({line})=>line.bars.flatMap(b=>b.entries.map(e=>Math.round((b.start+e.beat)*ticks)))))].sort((a,b)=>a-b)
   const cursors=new Map(times.map((time,i)=>[time,i]))
   for (const note of focus.notes) note.cursor=cursors.get(Math.round(note.beatStart*ticks))!
-  return {xml,title,tracks,active:selected.id,notes:focus.notes,bars:focus.bars.map(b=>({...b,staff:index}))}
+  return {xml,title,tracks,active:selected.id,legacyScan:!!projected,notes:focus.notes,bars:focus.bars.map(b=>({...b,staff:index}))}
+}
+
+// Editing uses the same ordered tree and voice IDs as rendering. Never edit
+// the simplified display XML, which has already dropped unrelated parts.
+export type XmlElement = Element
+export const musicTree = {
+  parse,children,text,field,attr,
+  lanes:(score:Element[])=>separate(score,false,true).lanes,
+  build:(root:Element[])=>new XMLBuilder(options).build(root) as string,
 }

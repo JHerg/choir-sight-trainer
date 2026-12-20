@@ -30,3 +30,13 @@
 .scan-report summary { cursor: pointer; color: var(--accent-primary); padding-block: 12px; min-height: 48px; }
 .scan-report li { padding: 8px 0 8px 16px; border-inline-start: 4px solid var(--feedback-warn); }
 .scan-report ul { margin-block: 8px; }
+.scan-voices { display: grid; gap: 8px; min-width: 0; }
+.scan-voices label { display: flex; align-items: center; flex-wrap: wrap; column-gap: 16px; min-width: 0; }
+.scan-voices select {
+  min-height: 48px;
+  max-width: 100%;
+  margin-inline-start: auto;
+  color: var(--accent-primary);
+  font-size: 16px;
+  text-align: right;
+}

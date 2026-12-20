@@ -12,6 +12,10 @@ import type { SingingVoice } from '../core/pitchSmoothing'
 import { ScoreSession } from '../audio/scoreSession'
 import { readVoice, type VoiceSettings } from '../storage/voiceProfile'
 import { readStrictness, saveStrictness } from '../storage/scoringSettings'
+import { PieceMenu, BarEditor } from './PieceTools'
+import { readMarks,saveMarks,savePiece } from '../storage/pieces'
+import type { ScoreAnnotation } from '../core/types'
+import type { Selection } from '../core/editor'
 import { ScanReport } from './ScanSheet'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
@@ -72,7 +76,17 @@ function Choice<T extends string>({ label, value, options, change }: {
 
 const strictnessStore={read:readStrictness,save:saveStrictness}
 
-export function Reader({piece, back, resetFilter,preview}: {piece: Piece, preview?:boolean, back: () => void, resetFilter?:()=>void}) {
+export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, back: () => void, resetFilter?:()=>void}) {
+  const [editing,edit]=useState(false)
+  const [at,setAt]=useState<Selection>()
+  const [marks,setMarks]=useState<ScoreAnnotation[]>([])
+  const [entryPoint,setEntryPoint]=useState(1)
+  const id=piece.id??piece.title
+  useEffect(()=>{
+    let closed=false
+    void readMarks(id).then(items=>{if (!closed && Array.isArray(items)) setMarks(items)}).catch(()=>{})
+    return ()=>{closed=true}
+  },[id])
   const original=useMemo(()=>readEnsemble(piece.xml,{scan:!!piece.report}),[piece])
   const choir=original.tracks.length>1
   const localStore=useMemo(()=>pieceStore(piece.id??piece.title,original),[piece,original])
@@ -88,7 +102,7 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
   }
   const {octave,hint,zoom,all,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
   const {trackId,transpose,from,to,custom,record}=local.value
-  const voice=(choir?local.value.voice:undefined)??global.value.voice??profile?.voice??'bass'
+  const voice=(choir||piece.scanVoice?local.value.voice:undefined)??piece.scanVoice??global.value.voice??profile?.voice??'bass'
   const layout=global.value.layout??(voice==='bass'||voice==='tenor'?'bass':'treble')
   const strictness=rating.value
   const saveError=global.failed||local.failed||rating.failed
@@ -118,14 +132,16 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
   const score=useMemo(()=>{
     if (!hydrated) return original
     const ensemble=readEnsemble(piece.xml,{
-      scan:!!piece.report,layout:piece.builtIn?layout:undefined,voice,octave,hints:degree,active:focus,all,transpose,
+      scan:!!piece.report,editing,layout:piece.builtIn?layout:undefined,voice,octave:editing?'strict':octave,
+      hints:editing?'off':degree,active:focus,all,transpose:editing?0:transpose,
     })
     if (!friction) return ensemble
     const midi=ensemble.notes.find(n=>n.midi!==null)!.midi!
     return holdDrill(midi)
-  },[piece,layout,voice,octave,degree,focus,all,transpose,friction,hydrated,original])
+  },[piece,layout,voice,octave,degree,focus,all,transpose,friction,hydrated,original,editing])
   const ensembleMix=choir && !friction
   const selected=score.tracks.find(t=>t.id===score.active)!
+  const visibleTracks=useMemo(()=>(all && ensembleMix ? score.tracks : [selected]).map(t=>t.id),[all,score,selected,ensembleMix])
   const displayedParts=useMemo(()=>piece.report && !friction ?
     (all?score.tracks:[selected]).map(t=>t.sourcePartId) : undefined,[piece,friction,all,score,selected])
   const mix=ensembleMix && custom ? custom : mixPreset(score.tracks,score.active,friction?'karaoke':'focus')
@@ -144,6 +160,28 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
     return () => { closed = true; session.current?.stop() }
   }, [])
 
+  function jump(measure:number) {
+    reset()
+    edit(false)
+    setEntryPoint(measure)
+    if (mode==='phrase_loop') local.change({from:measure,to:Math.max(measure,lastMeasure)})
+    setIndex(Math.max(0,score.notes.findIndex(n=>n.measure>=measure)))
+  }
+  async function save(next:Piece,items:ScoreAnnotation[]) {
+    if (piece===next) await saveMarks(id,items)
+    else {
+      await savePiece(next,items)
+      reset()
+      setEntryPoint(1)
+      updated?.(next)
+    }
+    setMarks(items)
+  }
+  function toggleEdit(enabled:boolean) {
+    reset()
+    setEntryPoint(1)
+    edit(enabled)
+  }
   function restore() {
     reset()
     setRun(1)
@@ -180,7 +218,8 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
       return
     }
     const kind=retry?'phrase_loop':training
-    const phrase=kind==='phrase_loop'?excerpt(score,retry??from,retry??lastMeasure):score
+    const phrase=kind==='phrase_loop'?excerpt(score,retry??from,retry??lastMeasure):
+      entryPoint>1 && !friction ? excerpt(score,entryPoint,score.bars.length) : score
     if (!phrase.notes.some(n=>n.midi!==null)) {
       setMessage('Wähle einen Abschnitt mit mindestens einem Ton.')
       return
@@ -239,8 +278,9 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
     void player.start()
   }
   if (!hydrated) return null
+  const tools={piece,marks,editing,edit:toggleEdit,save,legacyScan:original.legacyScan}
   const status = done ? 'Geschafft' : active ? 'Takt ' + score.notes[index]!.measure :
-    assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label
+    entryPoint>1 && !friction ? 'Ab Takt '+entryPoint : assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label
   const start = mode==='listen' ? 'Abspielen' : rhythmOnly ? (mode==='ta'?'Ta singen':'Klatschen') : 'Singen'
   const showRibbon = active && assessment==='sing' && ribbon && !stage?.preview
   const showStaff = active && live && !rhythmOnly && !stage?.preview
@@ -248,13 +288,27 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
   return <main className="reader">
     <div className="score-head">
       <button className="icon-button" aria-label="Zur Bibliothek" onClick={back}><ArrowLeft /></button>
-      <h1 className="font-editorial">{piece.title}</h1>
+      <h1><PieceMenu {...tools} jump={jump} disabled={active||friction}/></h1>
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
     </div>
-    <ScoreView parts={displayedParts} scan={friction?undefined:piece.report} dim={ensembleMix&&all} measure={score.notes[index]?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
+    {at && <BarEditor {...tools} at={at} tracks={original.tracks} close={()=>setAt(undefined)}/>}
+    <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}
+      hit={active||friction?undefined:(measure,staff,entry)=>{
+        const track=visibleTracks[staff]??selected.id
+        const part=score.tracks.find(t=>t.id===track)?.sourcePartId
+        if (original.legacyScan) {
+          setError('Dieser ältere Scan hat versetzte Stimmen. Bitte für die Taktprüfung neu scannen.')
+          return
+        }
+        if (editing||piece.report?.flaggedMeasures.some(f=>f.measure===measure && (!f.voiceId||f.voiceId===part)))
+          setAt({measure,track,index:entry})
+      }} parts={displayedParts} scan={friction?undefined:piece.report} dim={ensembleMix&&all} measure={score.notes[index]?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
       index={score.notes[index]?.cursor??0} zoom={zoom} ready={setReady} failed={setError}/>
-    <div className="score-controls">
+    {editing ? <div className="editing-bar">
+      <span>{error || 'Bearbeiten · Note antippen'}</span>
+      <button onClick={()=>toggleEdit(false)}>Fertig</button>
+    </div> : <div className="score-controls">
       {(showStaff || showRibbon) && <div className="live-reference">
         {showStaff && <MiniStaff voice={voice} note={note}/>}
         {showRibbon && <PitchRibbon points={points} strictness={strictness}/>}
@@ -327,7 +381,7 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
             </>}
             {piece.builtIn && !friction && <Choice label="Schlüssel" options={layouts} value={layout} change={layout=>global.change({layout})}/>}
             {!rhythmOnly && <>
-              <Choice label="Stimmlage" options={profiles} value={voice} change={(v:SingingVoice) => choir?local.change({voice:v}):global.change({voice:v})}/>
+              <Choice label="Stimmlage" options={profiles} value={voice} change={(v:SingingVoice) => choir||piece.scanVoice?local.change({voice:v}):global.change({voice:v})}/>
               {!choir && <Choice label="Oktave" value={octave} options={{adapt_to_voice:'An Stimme anpassen',strict:'Wie notiert'}} change={octave=>global.change({octave})}/>}
               <Choice label="Stufen" value={hint} options={hints} change={hint=>global.change({hint})}/>
             </>}
@@ -343,6 +397,6 @@ export function Reader({piece, back, resetFilter,preview}: {piece: Piece, previe
           </fieldset>
         </BottomSheet>
       </div>
-    </div>
+    </div>}
   </main>
 }

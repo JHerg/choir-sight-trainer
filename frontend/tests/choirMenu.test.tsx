@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect,it,vi } from 'vitest'
+import * as pieces from '../src/storage/pieces'
 import { Reader } from '../src/ui/Reader'
 import evening from '../src/abend.musicxml?raw'
 import type { ScoreSession } from '../src/audio/scoreSession'
@@ -59,4 +60,16 @@ it('ändert im laufenden Chor die Mischung und schützt die Partitureinstellunge
   await user.click(screen.getByLabelText('Stumm Sopran'))
   expect(change.mock.calls.at(-1)![0][0].muted).toBe(true)
   expect(screen.getByLabelText('Transposition').matches(':disabled')).toBe(true)
+})
+
+it('startet vom gespeicherten Lesezeichen mit synchronisierten Bass- und Begleitstimmen',async()=>{
+  vi.spyOn(pieces,'readMarks').mockResolvedValue([{id:'b',type:'bookmark',measure:5,label:'Refrain'}])
+  const user=userEvent.setup()
+  render(<Reader piece={{builtIn:false,title:'Abend',xml:evening}} back={vi.fn()}/>)
+  await user.click(await screen.findByText('Im Takt'))
+  await user.click(screen.getByLabelText('Stück-Menü'))
+  await user.click(await screen.findByText(/Takt 5 · Refrain/))
+  await user.click(screen.getByLabelText('Abspielen'))
+  expect(latest().bars).toHaveLength(4)
+  expect(latest().tracks.every(t=>t.notes[0]?.measure===5 && t.notes[0].beatStart===0)).toBe(true)
 })

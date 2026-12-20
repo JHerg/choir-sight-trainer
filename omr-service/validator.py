@@ -4,9 +4,7 @@ from xml.etree import ElementTree as ET
 from defusedxml.ElementTree import fromstring
 from music21 import converter, stream
 
-
-class ScanError(ValueError):
-    pass
+from satb import extract, repair_systems, ScanError, ROLES
 
 
 def verify_layout(parts, layout, page):
@@ -20,8 +18,9 @@ def verify_layout(parts, layout, page):
                         "Bitte alle Stimmen mit dem linken Rand so gerade wie möglich aufnehmen.")
 
 
-def join_pages(exports, layouts=None):
+def join_pages(exports, layouts=None, preserve_first=False, target="bass", scope="all"):
     score, parts, pages = None, [], []
+    diagnostics = []
     offset = 0
     for number, data in enumerate(exports, 1):
         try:
@@ -33,19 +32,39 @@ def join_pages(exports, layouts=None):
         incoming = root.findall("part")
         if root.tag != "score-partwise" or not incoming or root.find(".//pitch") is None:
             raise ScanError(f"Seite {number} enthält keine erkennbaren Noten.")
-        if layouts and layouts[number-1]:
-            verify_layout(incoming, layouts[number-1], number)
+        layout = layouts[number-1] if layouts else None
+        if not (number == 1 and preserve_first):
+            for local, reason in repair_systems(root, layout):
+                diagnostics.append({"measure":offset+local, "page":number, "pageMeasure":local, "reason":reason})
+            incoming = root.findall("part")
+        if layout:
+            verify_layout(incoming, layout, number)
+        if number == 1 and preserve_first:
+            if scope == "target" and (len(incoming) != 1 or
+                                      root.findtext("part-list/score-part/part-name") != ROLES[target]):
+                raise ScanError("Bitte dieselbe Ziel-Stimme wie im bisherigen Stück wählen.")
+        else:
+            try:
+                extract(root, target, scope)
+            except ScanError:
+                raise
+            except Exception as error:
+                raise ScanError(f"Seite {number} – Stimmen konnten nicht getrennt werden.") from error
+            incoming = root.findall("part")
         if score is None:
             score, parts = root, incoming
         if len(incoming) != len(parts):
             raise ScanError(f"Seite {number} hat eine andere Stimmenzahl. Bitte den Ausschnitt prüfen.")
         count = len(incoming[0].findall("measure"))
-        for target, source in zip(parts, incoming):
+        for destination, source in zip(parts, incoming):
             bars = source.findall("measure")
             if not count or len(bars) != count:
                 raise ScanError(f"Auf Seite {number} stimmen die Taktzahlen der Stimmen nicht überein.")
-            for index, bar in enumerate(bars, offset + 1):
-                bar.set("number", str(index))
+            if offset or not preserve_first:
+                for index, bar in enumerate(bars, offset + 1):
+                    bar.set("number", str(index))
+            if offset and destination.findtext("measure/attributes/staves", "1") != source.findtext("measure/attributes/staves", "1"):
+                raise ScanError(f"Seite {number} hat eine andere Systemaufteilung.")
             if offset:
                 # Audiveris numbers each independent page from one, in staff order.
                 layout = bars[0].find("print")
@@ -53,12 +72,12 @@ def join_pages(exports, layouts=None):
                     layout = ET.Element("print")
                     bars[0].insert(0, layout)
                 layout.set("new-page", "yes")
-                target.extend(bars)
+                destination.extend(bars)
         pages.append({"page": number, "from": offset + 1, "to": offset + count})
         offset += count
     if score is None:
         raise ScanError("Bitte mindestens eine Seite wählen.")
-    return score, pages
+    return score, pages, diagnostics
 
 
 def inspect(score, pages, xml):
@@ -91,7 +110,9 @@ def inspect(score, pages, xml):
                 if number == 1 and all(bar.highestTime < expected - 0.01 for bar in bars):
                     flag("Verkürzter erster Takt – Auftakt prüfen")
                 elif any(abs(bar.highestTime - expected) > 0.01 for bar in bars):
-                    flag("Taktsumme passt nicht zur Taktart")
+                    actual = max((b.highestTime for b in bars), key=lambda beats: abs(beats - expected))
+                    beats = format(float(actual * meter.denominator / 4), ".4g").replace(".", ",")
+                    flag(f"Taktsumme – Takt {number} hat {beats} statt {meter.numerator} Schläge")
 
             for clef in source.findall("attributes/clef"):
                 staff = clef.get("number", "1")
@@ -113,13 +134,16 @@ def inspect(score, pages, xml):
     return flags
 
 
-def assemble(exports, layouts=None):
-    score, pages = join_pages(exports, layouts)
+def assemble(exports, layouts=None, existing=None, target="bass", scope="all"):
+    if existing is not None:
+        exports = [existing, *exports]
+        layouts = [None, *(layouts or [None] * (len(exports) - 1))]
+    score, pages, diagnostics = join_pages(exports, layouts, preserve_first=existing is not None, target=target, scope=scope)
     xml = ET.tostring(score, encoding="unicode")
     if len(xml.encode()) > 5 * 1024 * 1024:
         raise ScanError("Die Partitur ist zu groß. Bitte weniger Seiten wählen.")
     try:
-        flags = inspect(score, pages, xml)
+        flags = diagnostics + inspect(score, pages, xml)
     except ScanError:
         raise
     except Exception as error:

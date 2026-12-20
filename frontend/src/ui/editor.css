@@ -1,0 +1,40 @@
+.score-head .piece-title {
+  max-width: 100%; justify-content: flex-start; font-size: inherit; border-radius: 8px;
+}
+.piece-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.piece-title svg, .piece-menu .piece-row svg { color: var(--accent-primary); }
+.score-head h1 { min-width: 0; }
+.score-paper g[role=button] { cursor: pointer; }
+.score-paper g[role=button]:focus-visible { outline: 2px solid var(--accent-primary); }
+.pencil-mark { font-weight: 600; pointer-events: none; }
+.piece-menu { margin-block: 8px 16px; }
+.piece-menu h3 { margin-top: 24px; color: var(--accent-primary); font-weight: 600; }
+.piece-menu .piece-row[aria-pressed=true] { color: var(--accent-primary); font-weight: 650; }
+.piece-menu p, .editor p { color: var(--text-secondary); text-wrap: pretty; }
+.mark-row, .editing-bar, .editor label {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.mark-row { border-bottom: 1px solid var(--border-subtle); }
+.mark-row button { text-align: left; overflow-wrap: anywhere; }
+.editing-bar {
+  padding: 8px 16px; background: var(--bg-surface); color: var(--accent-primary);
+  border-top: 1px solid var(--border-subtle); font-weight: 600;
+}
+.editing-bar button { background: var(--accent-primary); color: var(--bg-canvas); padding: 0 16px; border-radius: 24px; }
+.sheet .editor { display: grid; min-width: 0; gap: 8px; margin: 16px 0; }
+.editor .bar-issue { border-left: 4px solid var(--feedback-warn); padding: 8px 16px; color: var(--text-primary); }
+.editor select, .editor input, .editor button:not(.primary) {
+  min-height: 48px; color: var(--accent-primary); background: var(--bg-canvas);
+  font-size: 16px; border-radius: 16px; padding: 8px;
+}
+.editor input { min-width: 0; width: 100%; padding-inline: 16px; }
+.editor select { text-align: right; max-width: 64%; text-overflow: ellipsis; }
+.editor button:disabled { opacity: .48; }
+.editor .primary { margin: 8px 0; width: 100%; min-width: 0; }
+.editor .remove-event:not(.primary), .editor p[role=alert] { color: var(--feedback-bad); }
+.editor-pair, .pitch-edit { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.pitch-edit { grid-template-columns: 1fr 2fr 1fr; margin-block: 8px; }
+.pitch-edit button:not(.primary) { font-size: 22px; }
+@media (max-height: 540px) and (orientation: landscape) {
+  .editing-bar { padding-block: 0; justify-content: center; gap: 24px; }
+}

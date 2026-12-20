@@ -3,6 +3,10 @@ import { ArrowDown, ArrowUp, Camera, ChevronRight, Crop, Images, RotateCw, ScanL
 import { fullPage, reorder, scanResult, type Corners, type Point } from '../core/scan'
 import { readEnsemble, type ChoirTrack } from '../core/musicXmlParser'
 import type { OmrQualityReport } from '../core/types'
+import { mergeScan } from '../core/editor'
+import type { SingingVoice } from '../core/pitchSmoothing'
+import { readVoice } from '../storage/voiceProfile'
+import { ownPiece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
 import type { Piece } from './Library'
 import { maxPages, preparePages, renderPage, type ScanPage } from './scanImages'
@@ -52,7 +56,7 @@ function CropPage({page,save,cancel}:{page:ScanPage,save:(corners:Corners,contra
         }}/>)}
     </div>
     <div className="scan-tools">
-      <label><input type="checkbox" checked={contrast} onChange={e=>setContrast(e.target.checked)}/> Kontrast verstärken</label>
+      <label><input type="checkbox" checked={contrast} onChange={e=>setContrast(e.target.checked)}/> Kontrast für die Erkennung verstärken</label>
       <button onClick={()=>setCorners(fullPage)}>Ganzes Blatt</button>
     </div>
     <div className="scan-tools">
@@ -74,23 +78,46 @@ export function ScanReport({report,tracks}:{report:OmrQualityReport,tracks:Choir
   </details>
 }
 
-async function recognize(pages:ScanPage[], title:string, signal:AbortSignal):Promise<Piece> {
+type Scope = NonNullable<Piece['scanScope']>
+
+async function recognize(pages:ScanPage[], title:string, signal:AbortSignal,
+                         scanVoice:SingingVoice, scanScope:Scope, existing?:Piece):Promise<Piece> {
   if (pages.reduce((total,page)=>total+page.image.size,0)>48*1024*1024)
     throw Error('Der Stapel ist zu groß. Bitte weniger Seiten zusammen scannen.')
   const body = new FormData()
-  pages.forEach(({image},i)=>body.append('pages',image,'Seite-'+(i+1)+'.jpg'))
+  if (existing) {
+    if (!ownPiece(existing)) throw Error('Eingebaute Stücke sind geschützt.')
+    body.append('existing',new Blob([existing.xml],{type:'application/xml'}),'partitur.musicxml')
+  }
+  body.append('target',scanVoice)
+  body.append('scope',scanScope)
+  pages.forEach(({image,contrast},i)=>{
+    body.append('contrast',String(contrast))
+    body.append('pages',image,'Seite-'+(i+1)+(image.type==='image/png'?'.png':'.jpg'))
+  })
   const response = await fetch('/api/omr/scan',{method:'POST',body,signal})
   const data = await response.json().catch(()=>null)
   if (!response.ok || !data?.musicXml) throw Error(typeof data?.detail==='string' ? data.detail :
     'Der lokale Scan-Dienst ist nicht erreichbar. Bitte prüfe die Verbindung zum Computer.')
   const score = readEnsemble(data.musicXml,{scan:true})
-  const report = scanResult(data,pages.length,score.bars.length)
+  const report = scanResult(data,pages.length+(existing?1:0),score.bars.length)
+  if (existing) {
+    const count=readEnsemble(existing.xml).bars.length
+    const combined=mergeScan(existing.report,report,count)
+    scanResult({report:combined},combined.pages.length,score.bars.length)
+    return {...existing,xml:data.musicXml,report:combined}
+  }
   return {id:'sheet:'+crypto.randomUUID(),title:title.trim() || score.title || 'Notenscan',
-    xml:data.musicXml, builtIn:false, report}
+    xml:data.musicXml, builtIn:false, report, scanVoice, scanScope}
 }
 
-export function ScanSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,disabled:boolean}) {
+export function ScanSheet({open,disabled,existing}:{existing?:Piece,open:(piece:Piece)=>Promise<void>,disabled:boolean}) {
+  const action=existing?'Seiten ergänzen':'Noten scannen'
   const [pages,setPages] = useState<ScanPage[]>([])
+  const [profile,setProfile] = useState<SingingVoice>('bass')
+  const [voice,setVoice] = useState<SingingVoice>()
+  const [scope,setScope] = useState<Scope>(existing?.scanScope??'all')
+  const target = existing?.scanVoice??voice??profile
   const [title,setTitle] = useState('')
   const [editing,edit] = useState<number>()
   const [status,setStatus] = useState('')
@@ -137,14 +164,17 @@ export function ScanSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,dis
       const controller = new AbortController()
       request.current = controller
       try {
-        const piece = await recognize(pages,title,controller.signal)
+        const piece = await recognize(pages,title,controller.signal,target,scope,existing)
         if (!controller.signal.aborted) await open(piece)
       } finally { request.current = undefined }
     })
   }
 
-  return <BottomSheet title={editing===undefined?'Noten scannen':'Seite '+(editing+1)+' zuschneiden'}
-    trigger={<button className="piece-row" disabled={disabled}><ScanLine size={20}/><span>Noten scannen</span><ChevronRight size={18}/></button>}>
+  return <BottomSheet onOpenChange={visible=>{
+    if (!visible) request.current?.abort()
+    else if (!existing) void readVoice().then(saved=>setProfile(saved?.voice??'bass')).catch(()=>{})
+  }} title={editing===undefined?action:'Seite '+(editing+1)+' zuschneiden'}
+    trigger={<button className="piece-row" disabled={disabled}><ScanLine size={20}/><span>{action}</span><ChevronRight size={18}/></button>}>
     <fieldset className="scan" disabled={!!status}>
       {editing!==undefined ? <CropPage page={pages[editing]!} cancel={()=>{edit(undefined);setError('')}}
         save={(c,k)=>update(editing,c,k,pages[editing]!.turn)}/> : <>
@@ -158,9 +188,25 @@ export function ScanSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,dis
           <button onClick={()=>{replace.current=undefined;camera.current?.click()}}><Camera size={20}/>Foto</button>
           <button onClick={()=>gallery.current?.click()}><Images size={20}/>Galerie / PDF</button>
         </div>}
+        {!existing && <div className="scan-voices">
+          <label>Ziel-Stimme
+            <select value={target} onChange={e=>setVoice(e.target.value as SingingVoice)}>
+              <option value="soprano">Sopran</option>
+              <option value="alto">Alt</option>
+              <option value="tenor">Tenor</option>
+              <option value="bass">Bass</option>
+            </select>
+          </label>
+          <label>Scan-Umfang
+            <select value={scope} onChange={e=>setScope(e.target.value as Scope)}>
+              <option value="all">Alle Stimmen (SATB für Mixer)</option>
+              <option value="target">Nur Ziel-Stimme extrahieren</option>
+            </select>
+          </label>
+        </div>}
         {pages.length>0 && <>
-          <input type="text" aria-label="Titel der Partitur" placeholder="Titel der Partitur" maxLength={100}
-            value={title} onChange={e=>setTitle(e.target.value)}/>
+          {existing ? <p>Die neuen Takte folgen am Ende von „{existing.title}“. Verwende dieselbe Stimmenreihenfolge.</p> : <input type="text" aria-label="Titel der Partitur" placeholder="Titel der Partitur" maxLength={100}
+            value={title} onChange={e=>setTitle(e.target.value)}/>}
           <ol>{pages.map((page,i)=>{
             const label = 'Seite '+(i+1)
             return <li key={i}>
@@ -180,7 +226,7 @@ export function ScanSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,dis
             </li>
           })}</ol>
           <p>Die Seiten gehen zum lokalen Scan-Dienst auf deinem Computer. Die Partitur bleibt in dieser Bibliothek.</p>
-          <button className="primary" onClick={scan}>Partitur erkennen</button>
+          <button className="primary" onClick={scan}>{existing?'Hinten anfügen':'Partitur erkennen'}</button>
         </>}
       </>}
     </fieldset>

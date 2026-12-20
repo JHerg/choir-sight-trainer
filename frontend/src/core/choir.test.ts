@@ -14,6 +14,41 @@ const sample = xml(part('P1',n('C',5)+back+n('E',4,2))+part('P2',n('C',4)+back+n
 const demo = () => readFileSync('src/abend.musicxml','utf8')
 
 describe('Chorsatz',()=>{
+  it('zeigt bei wechselnden Scan-IDs 1 bis 8 nur SATB mit neun parallelen Takten',()=>{
+    const bars = Array.from({length:18},(_,i)=>{
+      const high = Math.floor(i/3)%2===0
+      const notes = n(high?'E':'G',high?4:2,i%8+1)+back+n('C',high?5:4,(i+4)%8+1)
+      return '<measure number="'+(i+1)+'"><attributes><divisions>2</divisions>'+
+        (i%3===0?'<clef><sign>'+(high?'G':'F')+'</sign><line>'+(high?2:4)+'</line></clef>':'')+
+        '</attributes>'+notes+'</measure>'
+    })
+    const score=readEnsemble(xml('<part id="P">'+bars.join('')+'</part>'),{scan:true})
+    expect(score.bars).toHaveLength(9)
+    expect(score.tracks.map(t=>[t.label,t.clef,t.notes.length,t.notes.at(-1)?.midi])).toEqual([
+      ['Sopran','treble',9,72],['Alt','treble',9,64],['Tenor','bass',9,60],['Bass','bass',9,43]])
+  })
+  it('bleibt bei einem älteren 14-Takt-Scan mit ungleichem Zeilenpaar bei vier Stimmen',()=>{
+    const row=(clef:string,count:number,offset:number)=>Array.from({length:count},(_,i)=>{
+      const notes=clef==='G'?n('C',5,1)+back+n('E',4,2):
+        n('G',2,3+(i+offset)%6)+back+n('C',4,3+(i+offset+2)%6)
+      return '<measure><attributes><divisions>2</divisions>'+
+        (i?'':'<clef><sign>'+clef+'</sign><line>'+(clef==='G'?2:4)+'</line></clef>')+
+        '</attributes>'+notes+'</measure>'
+    }).join('')
+    const high=row('G',3,0)
+    const low=row('F',3,0)+row('G',3,0)+row('F',3,3)+row('G',2,0)+row('F',3,6)
+    const score=readEnsemble(xml('<part id="S">'+high+'</part><part id="B">'+low+'</part>'),{scan:true})
+    expect(score.bars).toHaveLength(9)
+    expect(score.tracks.map(t=>t.label)).toEqual(['Sopran','Alt','Tenor','Bass'])
+    expect(score.tracks[3]?.notes.every(n=>n.midi===43)).toBe(true)
+  })
+  it('nummeriert die Stimmen geteilter Scan-Systeme auch bei zusätzlichen Akkordtönen nicht durch',()=>{
+    const music=xml(part('S',n('E',4,7)+back+n('C',5,8))+
+      part('B',n('G',2,1)+back+n('C',4,6)+back+n('F',3,4),'F'))
+    const score=readEnsemble(music,{scan:true})
+    expect(score.tracks.map(t=>[t.label,t.notes[0]?.midi])).toEqual([
+      ['Sopran',72],['Alt',64],['Tenor',60],['Bass',43]])
+  })
   it('hält bei Scans das gemeinsame Metrum trotz eines überlangen Fremdtakts und benennt die Basszeile',()=>{
     const row=(id:string,step:string,oct:number,sign='G',extra='')=>part(id,n(step,oct)+n(step,oct)+extra,sign)
       .replace('<clef>','<time><beats>4</beats><beat-type>4</beat-type></time><clef>')
@@ -27,6 +62,7 @@ describe('Chorsatz',()=>{
     expect(bass.xml).not.toContain('<rest')
     expect(bass.tracks.every(t=>t.notes.find(n=>n.measure===2)?.beatStart===4)).toBe(true)
     expect(readEnsemble(source).bars[0]!.beats).toBe(6)
+    expect(readEnsemble(source,{scan:true,editing:true}).bars[0]!.beats).toBe(6)
   })
   it('behält beim Scan einen gemeinsamen Auftakt bei',()=>{
     const source=xml(part('S',n('C',5))+part('A',n('G',4))+part('B',n('G',2),'F'))

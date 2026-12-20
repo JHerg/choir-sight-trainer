@@ -2,10 +2,14 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Bar, CountMode } from '../core/counting'
 import type { Report } from '../core/scoringEngine'
-import type { OmrQualityReport } from '../core/types'
-import { markScore } from './scoreMarks'
+import type { OmrQualityReport, ScoreAnnotation } from '../core/types'
+import { markScore, markPencil, scoreHit } from './scoreMarks'
 
 interface Props {
+  tracks:string[]
+  annotations:ScoreAnnotation[]
+  editing:boolean
+  hit?:(measure:number,staff:number,entry:number)=>void
   parts?:Array<string|undefined>
   scan?:OmrQualityReport
   dim?:boolean
@@ -20,7 +24,8 @@ interface Props {
   failed: (message: string) => void
 }
 
-export function ScoreView({ parts, scan, xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
+export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
+  const annotated=annotations.length>0
   const box = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const move = useRef<() => void>(undefined)
@@ -38,9 +43,10 @@ export function ScoreView({ parts, scan, xml, bars, counts, report, index, zoom,
         })
       }
       markScore(sheet,bars,counts,report,scan,parts)
+      markPencil(sheet,annotations,tracks,editing)
     }
     if (move.current) marks.current()
-  }, [bars,counts,report,dim,scan,parts])
+  }, [bars,counts,report,dim,scan,parts,annotations,tracks,editing])
   useLayoutEffect(() => {
     focus.current=dim && measure ? '#osmd-m'+(measure-1)+'-'+bars[0]?.staff : ''
     reviewing.current = !!report
@@ -131,9 +137,9 @@ export function ScoreView({ parts, scan, xml, bars, counts, report, index, zoom,
       const rules = view.EngravingRules
       rules.PageLeftMargin = grand ? 2.6 : 1
       rules.PageRightMargin = 1
-      rules.PageTopMargin = counts==='off' ? 2 : 5
+      rules.PageTopMargin = annotated ? 7 : counts==='off' ? 2 : 5
       rules.PageBottomMargin = 2
-      rules.MinimumDistanceBetweenSystems = counts==='off' ? 5 : 8
+      rules.MinimumDistanceBetweenSystems = annotated ? 10 : counts==='off' ? 5 : 8
       rules.LyricsHeight = 1.65
       rules.FixedMeasureWidth = counts === 'eighth'
       await view.load(new DOMParser().parseFromString(xml,'application/xml'))
@@ -146,9 +152,20 @@ export function ScoreView({ parts, scan, xml, bars, counts, report, index, zoom,
       move.current = undefined
       view?.destroy()
     }
-  }, [xml, zoom, counts, ready, failed,dim])
+  }, [xml, zoom, counts, ready, failed,dim,annotated])
 
+  function choose(target:EventTarget,x:number) {
+    if (!hit) return
+    const found=scoreHit(target,x)
+    if (found) hit(found.measure,found.staff,found.entry)
+  }
   return <div ref={box} className="score-scroll" role="region" aria-label="Notenblatt" tabIndex={0}>
-    <div ref={paper} className="score-paper" />
+    <div ref={paper} className="score-paper" onClick={e=>choose(e.target,e.clientX)}
+      onKeyDown={e=>{
+        if ((e.key==='Enter'||e.key===' ') && e.target instanceof Element && e.target.hasAttribute('aria-label')) {
+          e.preventDefault()
+          choose(e.target,0)
+        }
+      }}/>
   </div>
 }

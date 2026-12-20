@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight, FileMusic, Import } from 'lucide-react'
+import { ArrowLeft, ChevronRight, FileMusic, Import, Trash2 } from 'lucide-react'
 import { entries, set } from 'idb-keyval'
 import catalog from '../exercises.json'
 import { decodeScore, maxScoreBytes, readEnsemble } from '../core/musicXmlParser'
@@ -8,10 +8,10 @@ import { Reader } from './Reader'
 import { libraryStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import { ScanSheet } from './ScanSheet'
-import type { OmrQualityReport } from '../core/types'
+import { deletePiece, ownPiece, type Piece } from '../storage/pieces'
 import './library.css'
 
-export interface Piece { id?:string, report?:OmrQualityReport, title: string, xml: string, builtIn: boolean }
+export type {Piece} from '../storage/pieces'
 const keys = ['C','G','F'] as const
 
 export function Library({ back }: { back: () => void }) {
@@ -66,7 +66,22 @@ export function Library({ back }: { back: () => void }) {
     select(piece)
   }
 
-  if (selected) return <Reader piece={selected} preview={preview} back={() => {setPreview(false); select(undefined)}} resetFilter={()=>filter.save('C')} />
+  function updated(piece:Piece) {
+    setSaved(list=>list.map(p=>p.id===piece.id?piece:p))
+    select(piece)
+  }
+  async function remove(piece:Piece) {
+    if (!window.confirm('„'+piece.title+'“ mit allen Markierungen dauerhaft löschen?')) return
+    setLoading(true)
+    try {
+      await deletePiece(piece)
+      setSaved(list=>list.filter(p=>p.id!==piece.id))
+      setMessage('')
+    } catch { setMessage('Das Stück konnte nicht gelöscht werden.') }
+    finally { setLoading(false) }
+  }
+
+  if (selected) return <Reader piece={selected} updated={updated} preview={preview} back={() => {setPreview(false); select(undefined)}} resetFilter={()=>filter.save('C')} />
   return (
     <main className="library">
       <div className="library-head">
@@ -100,9 +115,13 @@ export function Library({ back }: { back: () => void }) {
       <h2 className="font-editorial">Eigene Partituren</h2>
       <ScanSheet open={openScan} disabled={loading}/>
       {!saved.length && <p>Öffne eine MusicXML-Datei (.xml oder .mxl) über das Importsymbol oben.</p>}
-      {saved.map((item,i) => <button className="piece-row" key={i} disabled={loading} onClick={() => select(item)}>
+      {saved.map(item => <div className="own-row" key={item.id}>
+        <button className="piece-row" disabled={loading} onClick={() => select(item)}>
         <FileMusic size={20} /><span>{item.title}</span><ChevronRight size={18} />
-      </button>)}
+        </button>
+        {ownPiece(item) && <button className="icon-button" disabled={loading} aria-label={item.title+' löschen'}
+          onClick={()=>void remove(item)}><Trash2 size={18}/></button>}
+      </div>)}
     </main>
   )
 }

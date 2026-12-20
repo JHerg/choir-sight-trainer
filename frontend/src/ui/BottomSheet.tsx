@@ -4,12 +4,20 @@ import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 interface BottomSheetProps {
   title: string
-  trigger: ReactElement
+  trigger?: ReactElement
+  open?: boolean
+  onOpenChange?: (open:boolean)=>void
   children: ReactNode
 }
 
-export function BottomSheet({ title, trigger, children }: BottomSheetProps) {
-  const [open, setOpen] = useState(false)
+export function BottomSheet({ title, trigger, children, open:controlled, onOpenChange }: BottomSheetProps) {
+  const [local, setLocal] = useState(false)
+  const open=controlled??local
+  function setOpen(next:boolean) {
+    setLocal(next)
+    onOpenChange?.(next)
+    if (!next) reset()
+  }
   const start = useRef<number | null>(null)
   const [offset, setOffset] = useState(0)
 
@@ -20,7 +28,7 @@ export function BottomSheet({ title, trigger, children }: BottomSheetProps) {
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
         <Dialog.Overlay className="backdrop" />
         <Dialog.Content className="sheet" aria-describedby={undefined}

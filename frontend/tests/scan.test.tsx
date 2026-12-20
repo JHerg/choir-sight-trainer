@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { entries, set } from 'idb-keyval'
+import { entries, get, set } from 'idb-keyval'
 import { Library } from '../src/ui/Library'
 import { markScore } from '../src/ui/scoreMarks'
 import { fullPage } from '../src/core/scan'
@@ -30,6 +30,9 @@ it('übernimmt Kamera und Galerie in der Vorschau-Reihenfolge und lädt den Beri
   vi.stubGlobal('fetch',request)
   const view = render(<Library back={vi.fn()}/>)
   await user.click(screen.getByText('Noten scannen'))
+  expect((screen.getByLabelText('Ziel-Stimme') as HTMLSelectElement).value).toBe('bass')
+  expect((screen.getByLabelText('Scan-Umfang') as HTMLSelectElement).value).toBe('all')
+  await user.selectOptions(screen.getByLabelText('Ziel-Stimme'),'tenor')
   const image = (n:number)=>new File(['*'.repeat(n)],'p.jpg',{type:'image/jpeg'})
   const camera = screen.getByLabelText('Kamera')
   expect(camera.getAttribute('capture')).toBe('environment')
@@ -48,15 +51,20 @@ it('übernimmt Kamera und Galerie in der Vorschau-Reihenfolge und lädt den Beri
   await screen.findByLabelText('Abspielen')
   const form = request.mock.calls[1]![1].body as FormData
   expect(form.getAll('pages').map(f=>(f as File).size)).toEqual([2,4])
+  expect(form.get('target')).toBe('tenor')
+  expect(form.get('scope')).toBe('all')
+  expect(form.getAll('contrast')).toEqual(['true','true'])
+  await screen.findByText(/Chorprobe · Tenor/)
   const [key,piece] = vi.mocked(set).mock.calls[0]!
   expect(key).toMatch(/^sheet:/)
-  expect(piece).toEqual({id:key,title:'Chorheft',xml:evening,report,builtIn:false})
+  expect(piece).toEqual({id:key,title:'Chorheft',xml:evening,report,builtIn:false,scanVoice:'tenor',scanScope:'all'})
   expect(set).toHaveBeenCalledTimes(1)
   view.unmount()
   vi.mocked(entries).mockResolvedValue([[key,piece]])
   render(<Library back={vi.fn()}/>)
   await user.click(await screen.findByText('Chorheft'))
   await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+  expect((screen.getByLabelText('Meine Stimme') as HTMLSelectElement).selectedOptions[0]!.text).toBe('Tenor')
   await user.click(screen.getByText(/Scan prüfen/))
   await waitFor(()=>expect(screen.getByText('Seite 2 · Takt 5 · Schlüssel prüfen')).toBeTruthy())
 })
@@ -82,4 +90,23 @@ it('zeigt Warnungen aus anderen Stimmen nicht in der isolierten Basszeile',()=>{
   expect(host.querySelector('.scan-mark')).toBeNull()
   markScore(host,[],'off',undefined,scan,['P1'])
   expect(host.querySelector('.scan-mark')).toBeTruthy()
+})
+
+it('lädt das Stimmprofil und übergibt die Beschränkung auf die Ziel-Stimme',async()=>{
+  const user = userEvent.setup()
+  vi.mocked(get).mockImplementation(async key=>key==='choir-voice-v1'?{voice:'alto'}:undefined)
+  vi.mocked(entries).mockResolvedValue([])
+  vi.stubGlobal('URL',Object.assign(class extends URL {},{createObjectURL:()=> 'blob:test',revokeObjectURL:vi.fn()}))
+  const request = vi.fn(async (_url:string,_options:RequestInit)=>new Response('',{status:422}))
+  vi.stubGlobal('fetch',request)
+  render(<Library back={vi.fn()}/>)
+  await user.click(screen.getByText('Noten scannen'))
+  await waitFor(()=>expect((screen.getByLabelText('Ziel-Stimme') as HTMLSelectElement).value).toBe('alto'))
+  await user.selectOptions(screen.getByLabelText('Scan-Umfang'),'target')
+  await user.upload(screen.getByLabelText('Dateien'),new File(['test'],'p.jpg',{type:'image/jpeg'}))
+  await user.click(await screen.findByText('Partitur erkennen'))
+  const form = request.mock.calls[0]![1].body as FormData
+  expect(form.get('target')).toBe('alto')
+  expect(form.get('scope')).toBe('target')
+  vi.mocked(get).mockReset()
 })

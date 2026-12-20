@@ -118,6 +118,31 @@ class ScanTests(TestCase):
                 archive.writestr("sheet.xml", page())
             self.assertEqual(read_export(path), page())
 
+    def test_append_corrected_piece(self):
+        client = TestClient(app)
+        existing = page("G").replace(b'number="1"', b'number="42"').replace(b'P0', b'Choir')
+        with patch("main.recognize", return_value=[page("A"), page("B", 2)]) as run:
+            response = client.post("/scan", files=[
+                ("existing", ("piece.musicxml", existing)),
+                ("pages", ("a.jpg", image("JPEG"))), ("pages", ("b.jpg", image("JPEG")))])
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(len(run.call_args.args[0]), 2)
+            result = response.json()
+            root = ET.fromstring(result["musicXml"])
+            self.assertEqual(root.find("part").get("id"), "Choir")
+            self.assertEqual(root.find("part/measure").get("number"), "42")
+            self.assertEqual([x.text for x in root.findall(".//step")], ["G","A","B"])
+            issue = result["report"]["flaggedMeasures"][-1]
+            self.assertEqual((issue["measure"], issue["page"], issue["voiceId"]), (3,3,"Choir"))
+            self.assertIn("2 statt 4 Schläge",issue["reason"])
+            failed = client.post("/scan", files={"existing": ("old.xml",page(parts=2)), "pages": ("a.jpg",image())})
+            self.assertEqual(failed.status_code, 422)
+
+    def test_fractional_meter_reason(self):
+        data = page().replace(b"<divisions>1", b"<divisions>2").replace(b"<duration>4", b"<duration>9")
+        reason = assemble([data])["report"]["flaggedMeasures"][0]["reason"]
+        self.assertIn("4,5 statt 4 Schläge", reason)
+
     def test_api(self):
         client = TestClient(app)
         with patch("main.recognize", return_value=[page("A"), page("B")]) as run:

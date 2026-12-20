@@ -1,6 +1,7 @@
 import { fullPage, perspective, type Corners, type Point } from '../core/scan'
 
 export const maxPages = 12
+const maxPageEdge = 2400
 export interface ScanPage {
   source: Blob
   image: Blob
@@ -18,32 +19,29 @@ function canvas(width:number, height:number) {
   node.height = height
   const context = node.getContext('2d')
   if (!context) throw Error('Zu wenig Speicher. Bitte weniger Seiten wählen.')
+  context.imageSmoothingQuality = 'high'
   context.fillStyle = 'white'
   context.fillRect(0,0,width,height)
   return context
 }
 
-async function encode(node:HTMLCanvasElement) {
+async function encode(node:HTMLCanvasElement, type="image/jpeg") {
   try {
     return await new Promise<Blob>((resolve,reject) => node.toBlob(
-      data => data ? resolve(data) : reject(Error('Bild konnte nicht vorbereitet werden.')), 'image/jpeg', .95))
+      data => data ? resolve(data) : reject(Error('Bild konnte nicht vorbereitet werden.')), type, .95))
   } finally { node.width = node.height = 0 }
 }
 
 export async function renderPage(source:Blob, corners=fullPage, turn=0, contrast=true):Promise<ScanPage> {
   const map = perspective(corners)
-  const bitmap = await createImageBitmap(source)
-  const scale = Math.min(1,2800/Math.max(bitmap.width,bitmap.height))
+  const bitmap = await createImageBitmap(source,{imageOrientation:'from-image'})
+  const scale = Math.min(1,maxPageEdge/Math.max(bitmap.width,bitmap.height))
   const width = Math.round(bitmap.width*scale), height = Math.round(bitmap.height*scale)
   const input = canvas(width,height)
   input.drawImage(bitmap,0,0,width,height)
   bitmap.close()
   const pixels = input.getImageData(0,0,width,height).data
   input.canvas.width = input.canvas.height = 0
-  const gray = new Uint8Array(width*height)
-  for (let k=0; k<gray.length; k++) {
-    gray[k] = (pixels[k*4]!*77 + pixels[k*4+1]!*150 + pixels[k*4+2]!*29) >> 8
-  }
   const edge = ([x,y]: Point,[u,v]:Point) => Math.hypot((x-u)*width,(y-v)*height)
   const [a,b,c,d] = corners
   const w = Math.round(Math.max(edge(a,b),edge(c,d)))
@@ -58,20 +56,25 @@ export async function renderPage(source:Blob, corners=fullPage, turn=0, contrast
     const y = Math.max(0,Math.min(height-1,v*(height-1)))
     const left = Math.min(width-2,Math.floor(x)), top = Math.min(height-2,Math.floor(y))
     const dx = x-left, dy = y-top, k = top*width+left
-    const light = (gray[k]!*(1-dx)+gray[k+1]!*dx)*(1-dy)
-      + (gray[k+width]!*(1-dx)+gray[k+width+1]!*dx)*dy
     const target = turn===1 ? i*h+h-1-j : turn===2 ? w*h-1-(j*w+i) : turn===3 ? (w-1-i)*h+j : j*w+i
     const p = target*4
-    result.data[p] = result.data[p+1] = result.data[p+2] = contrast ? (light-128)*1.45+128 : light
+    // The service needs the original hue before it boosts contrast or binarizes.
+    for (let channel=0;channel<3;channel++) {
+      const q = k*4+channel, below = q+width*4
+      result.data[p+channel] = (pixels[q]!*(1-dx)+pixels[q+4]!*dx)*(1-dy)
+        + (pixels[below]!*(1-dx)+pixels[below+4]!*dx)*dy
+    }
     result.data[p+3] = 255
   }
   output.putImageData(result,0,0)
   // Keep the gallery small enough to display a full stack on mobile Safari.
   const ratio = Math.min(1,320/Math.max(w,h))
   const thumb = canvas(Math.round(output.canvas.width*ratio),Math.round(output.canvas.height*ratio))
+  // Show the actual colour upload. Contrast is applied once in the service.
   thumb.drawImage(output.canvas,0,0,thumb.canvas.width,thumb.canvas.height)
   const preview = await encode(thumb.canvas)
-  return {source, image:await encode(output.canvas), preview, width,height,corners,turn,contrast}
+  const type = w*h<=1_400_000 ? 'image/png' : 'image/jpeg'
+  return {source, image:await encode(output.canvas,type), preview, width,height,corners,turn,contrast}
 }
 
 export async function preparePages(files:File[], limit:number) {
@@ -95,7 +98,7 @@ export async function preparePages(files:File[], limit:number) {
       for (let i=1;i<=doc.numPages;i++) {
         const page = await doc.getPage(i)
         const {width,height} = page.getViewport({scale:1})
-        const viewport = page.getViewport({scale:2800/Math.max(width,height)})
+        const viewport = page.getViewport({scale:maxPageEdge/Math.max(width,height)})
         const target = canvas(Math.ceil(viewport.width),Math.ceil(viewport.height))
         await page.render({canvas:target.canvas,viewport}).promise
         page.cleanup()

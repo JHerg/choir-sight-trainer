@@ -228,6 +228,10 @@ export interface NoteEvaluation {
 - **Abnahme:** Abfotografierte Notenseite wird in 10–20 Sekunden als spielbares MusicXML in OSMD gesetzt, Fehler-Takte sind gelb hervorgehoben.
 
 ### Gate 7 – Schnell-Korrektur-Editor, Chor-Lesezeichen & Bleistift-Overlay
+- **Warnungen verstehen.** Antippen eines ocker markierten Takts zeigt den konkreten Prüfgrund aus dem `OmrQualityReport` in Klartext, etwa „Takt 5 hat 4,5 statt 4 Schläge“. Die Prüfung berücksichtigt die ursprünglichen Notenwerte vor der Begrenzung für die Wiedergabe.
+- **Noten und Pausen korrigieren.** Im ausdrücklich aktivierten 15-Sekunden-Editor lassen sich einzelne Noten und Pausen löschen, umwandeln, in der Dauer ändern und einer Stimme zuordnen. Tonhöhe und Vorzeichen sind für Noten direkt änderbar. Die Taktsumme wird neu geprüft.
+- **Eigene Stücke löschen.** Eine kurze Bestätigung schützt vor versehentlichem Entfernen gescannter oder importierter Stücke aus IndexedDB. Eingebaute Übungen bleiben geschützt.
+- **Seiten ergänzen.** Das Stück-Menü nimmt weitere Fotos oder PDFs an. Der OMR-Dienst fügt die neuen Takte mit Audiveris und music21 in Stimmenreihenfolge hinten an. Frühere Korrekturen bleiben erhalten. Seitenbereiche, Taktbezüge und Prüfhinweise werden im Bericht fortgeschrieben und mit dem Stück in IndexedDB gespeichert.
 - **Umfang:** Explizit umschaltbarer Korrektur-Modus (verhindert versehentliches Tippen beim Scrollen): Note antippen -> Tonhöhe ±1 Halbton, Vorzeichen, Notendauer oder Stimmen-Zuordnung korrigieren, sofort vorhören und als verifiziert speichern; Export/Re-Import für MuseScore.
 - **Zusatz-Feature:** **Chor-Lesezeichen & Bleistift-Overlay** (`bookmark`, Atemzeichen `V`, kurze Takt-Notizen) als non-destruktives JSON-Overlay getrennt von der MusicXML-Datei.
 - **Abnahme:** Falsch gescannte Töne aus Gate 6 werden in unter 15 Sekunden korrigiert, Atemzeichen/Sprungmarke gesetzt und direkt in der Bass-Probe genutzt.
