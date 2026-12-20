@@ -5,6 +5,8 @@ import mkcert from 'vite-plugin-mkcert'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ command, mode }) => ({
+  // The worklet is loaded on demand. Prebundle its dependency before the first mic gesture.
+  optimizeDeps: { include: ['pitchy'] },
   plugins: [
     react(),
     tailwindcss(),

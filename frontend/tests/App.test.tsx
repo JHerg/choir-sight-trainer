@@ -9,7 +9,7 @@ describe('App-Shell', () => {
     const user = userEvent.setup()
     render(<App />)
     expect(screen.getByText('Probenraum').getAttribute('aria-current')).toBe('page')
-    await user.click(screen.getByText('Bibliothek öffnen'))
+    await user.click(screen.getByRole('button', { name: 'Bibliothek' }))
     expect(screen.getByText('Bibliothek').getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('heading').textContent).toBe('Deine Bibliothek')
     await user.click(screen.getByText('Probenraum'))

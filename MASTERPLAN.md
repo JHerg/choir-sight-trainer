@@ -39,6 +39,7 @@ choir-sight-trainer/
 │   │   │   ├── types.ts
 │   │   │   ├── musicXmlParser.ts       # Part/Voice-Extraktion (SATB inkl. geteilter Systeme)
 │   │   │   ├── pitchSmoothing.ts       # Hz-Stimmfilter, Clarity-Gate (>= 0.88), Median-Filter (3–5 Frames)
+│   │   │   ├── staffPosition.ts        # Schlüssel, diatonische Position, Vorzeichen und Hilfslinien
 │   │   │   ├── scoringEngine.ts        # Intonation, Onset-Takt, Stabilität, Tendenz, rhythm_only, Oktav-Regel
 │   │   │   ├── theoryHelpers.ts        # Kadenzen (I-IV-V-I), Stufen (1-7 / Do-Re-Mi), Transposition
 │   │   │   ├── drillGenerator.ts       # Schlüssel-Drills (Violin/Bass/Kombi), 2-Min-Warmup, Reibungs-Drill
@@ -183,6 +184,9 @@ export interface NoteEvaluation {
 ### Gate 1 – Audio-Pipeline, Bass-Ringpuffer, Stimmlagen-Profil & Klatsch-Kalibrierung
 - **Umfang:** `getUserMedia` zwingend mit `echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: false`. `AudioWorklet` liest immer reale `sampleRate` des `AudioContext`, nutzt dynamischen Ringpuffer (`2048` / `4096 Samples` fürs Bass-Profil) mit überlappender Auswertung (alle 10–15 ms), Clarity-Gate (`>= 0.88`), Stimmlagen-Hz-Filter (Bass/Tenor/Alt/Sopran) und 3–5-Frame-Median-Filter (`src/core/pitchSmoothing.ts`). Saubere iOS-Safari-Audio-Aktivierung (`resume()` nach Berührung/Standby).
 - **Zusatz-Feature:** **3-Sekunden-Klatsch-Kalibrierung** (4 Klicks -> Klatschen -> automatischer `calibratedLatencyMs`-Offset).
+- **Freier Stimm-Check:** Der geschriebene Notenname und ein kleines SVG-Notensystem bilden eine gemeinsame Live-Anzeige. Die fünf Linien, der Schlüssel, der Notenkopf, das Vorzeichen und nötige Hilfslinien werden lokal ohne OSMD gezeichnet. Beide Darstellungen verwenden denselben geglätteten Ton. Bei Stille bleiben nur Schlüssel und Linien im System stehen.
+- **Schlüsselwahl:** Bass nutzt den Bassschlüssel, Alt und Sopran den Violinschlüssel. Tenor nutzt den Violinschlüssel mit einer kleinen 8 darunter. Der Notenkopf steht dabei eine Oktave über dem klingenden Ton, der geschriebene Name zeigt die klingende Lage.
+- **Abnahme der Anzeige:** A♯2 liegt im Bassschlüssel mit Kreuz im ersten Zwischenraum von unten. Schlüsselwechsel, Hilfslinien und Stille werden in Vitest und am Gerät geprüft. Die Anzeige bleibt in beiden Ausrichtungen ruhig und hält das Sichtbarkeitsbudget ein.
 - **Abnahme:** Tiefes gesungenes **G2 / C3** über 3 Sekunden steht stabil ohne Oktavsprünge; Stille fällt sauber zurück; Klatsch-Kalibrierung liefert reproduzierbaren ms-Wert; Vitest-Tests für `pitchSmoothing.ts` (inkl. Bass-G2- und Sopran-G5-Testfällen) grün.
 
 ### Gate 2 – Master-Clock, Mehrkanal-Audio, Kadenz-Vorspiel & 2-Minuten-Warmup
@@ -191,11 +195,13 @@ export interface NoteEvaluation {
 - **Abnahme:** 2 Minuten Metronom + Mehrspur-Test bei 80 BPM ohne Drift beim Scrollen; Kadenz und Einsing-Warmup laufen taktfest.
 
 ### Gate 3 – OSMD-Notenbild, Schlüssel-Drills, Warte-Modus & Funktionsstufen
+- **Optionale Live-Referenz:** Das SVG-Mini-Notensystem aus dem freien Stimm-Check kann beim Singen den gerade gesungenen Ton zur Partitur zeigen. Im Bottom-Sheet zuschaltbar und standardmäßig ausgeblendet. Das Notenblatt behält Vorrang.
 - **Umfang:** Integration von OpenSheetMusicDisplay (OSMD v3.0) inkl. mobilem Zoom/Reflow, MusicXML-Parser -> `TargetNote[]`, Cursor-Sync via `requestAnimationFrame` aus Master-Clock, **15–20 eingebaute progressive Chor-Übungen** (C/G/F-Dur: Tonleitern, Dreiklänge, Sprünge, punktierte Rhythmen) + Import eigener MusicXML-Dateien. Wahl zwischen **Violinschlüssel, Bassschlüssel und Kombination** (`combined_alternate` Wechsel-Drill & `combined_grand_staff` Großes System) inkl. `adapt_to_voice`-Oktavregel (-12 Halbtöne für Bass im Violinschlüssel).
 - **Zusatz-Features:** **Warte-Modus (`wait_mode`)** (Cursor wartet bis Zielnote >= 300 ms sauber getroffen) + optional einblendbare **Funktionsstufen (`1–7` / `Do–Re–Mi`)** mit automatischem „Stützräder“-Ausblenden ab Durchlauf 2.
 - **Abnahme:** Kombi-Übung (Violin/Bass) lässt sich im Warte-Modus ohne Zeitdruck Ton für Ton singen und im Takt-Modus synchron mit Klavier & Cursor abspielen.
 
 ### Gate 4 – Pitch-/Takt-Scoring, Rhythmus-Modus & Live-Pitch-Ribbon
+- **Optionale Live-Referenz:** Mini-Notensystem und Pitch-Ribbon teilen sich den Bereich für Live-Feedback. Das Sichtbarkeitsbudget aus `DESIGN_SYSTEM.md` bleibt gewahrt. Im reinen Rhythmusmodus bleibt die Tonanzeige ausgeblendet.
 - **Umfang:** Vollständige `scoringEngine.ts` (100 % Vitest-getestet):
   - **Intonation:** ±35 Cent Grün, ±36–60 Cent Gelb, >60 Cent Rot; 100–120 ms Einschwing- & 80 ms Auskling-Grace-Period; ab 65 % Trefferquote bestanden; systematischer Tendenz-Hinweis („im Schnitt X Cent zu tief/hoch“).
   - **Rhythmus & Einsatz:** Onset-Delta ±90 ms (bereinigt um `calibratedLatencyMs`) + Haltedauer-Deckung.

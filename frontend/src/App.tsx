@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, LibraryBig, Moon, Music2, SlidersHorizontal, Sun } from 'lucide-react'
+import { ArrowLeft, LibraryBig, Moon, Music2, SlidersHorizontal, Sun } from 'lucide-react'
 import { BottomSheet } from './ui/BottomSheet'
-import { ScoreIllustration } from './ui/ScoreIllustration'
+import { VoiceCheck } from './ui/VoiceCheck'
 import { useScreenWakeLock } from './ui/useScreenWakeLock'
 import { useStandLayout } from './ui/useStandLayout'
 
@@ -95,16 +95,20 @@ export default function App() {
           </div>
         </div>
       </header>
-      <main>
-        {inRoom ? <ScoreIllustration /> : <LibraryBig className="empty-library" aria-hidden="true" />}
-        <div className="intro" aria-live="polite">
-          <h1 className="font-editorial">{inRoom ? 'Dein Probenraum' : 'Deine Bibliothek'}</h1>
-          <p>{inRoom ? 'Wähle ein Stück aus der Bibliothek, um zu beginnen.' : 'Hier sind noch keine Partituren abgelegt.'}</p>
-        </div>
-        <button className="primary" onClick={() => setPage(inRoom ? 'Bibliothek' : 'Probenraum')}>
-          {inRoom ? <>Bibliothek öffnen <ArrowRight size={20} /></> : <><ArrowLeft size={20} /> Zum Probenraum</>}
-        </button>
-      </main>
+      {inRoom ? (
+        <VoiceCheck openLibrary={() => setPage('Bibliothek')} alreadyAwake={keepAwake} />
+      ) : (
+        <main>
+          <LibraryBig className="empty-library" aria-hidden="true" />
+          <div className="intro" aria-live="polite">
+            <h1 className="font-editorial">Deine Bibliothek</h1>
+            <p>Hier sind noch keine Partituren abgelegt.</p>
+          </div>
+          <button className="primary" onClick={() => setPage('Probenraum')}>
+            <ArrowLeft size={20} /> Zum Probenraum
+          </button>
+        </main>
+      )}
     </div>
   )
 }
