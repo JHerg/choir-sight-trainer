@@ -66,6 +66,7 @@ interface EditorProps extends Tools {
 }
 
 export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:EditorProps) {
+  const [open,setOpen]=useState(true)
   const bar=useMemo(()=>inspectBar(piece.xml,at),[piece.xml,at])
   const [index,select]=useState(Math.max(0,bar.items.findIndex(n=>n.slot===at.index)))
   const [change,setChange]=useState<Change>({})
@@ -91,7 +92,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
   async function commit(job:()=>Promise<void>) {
     setBusy(true)
     setError('')
-    try { await job(); close() }
+    try { await job(); setOpen(false) }
     catch (e) { setError(e instanceof Error?e.message:'Speichern fehlgeschlagen.'); setBusy(false) }
   }
   function apply(remove=false) {
@@ -108,7 +109,8 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
     void commit(()=>save(piece,[...marks,mark]))
   }
 
-  return <BottomSheet title={'Takt '+at.measure+' · '+track.label} open onOpenChange={value=>{if(!value&&!busy)close()}}>
+  return <BottomSheet title={'Takt '+at.measure+' · '+track.label} open={open}
+    onOpenChange={value=>{if(!busy)setOpen(value)}} onClosed={close}>
     <fieldset className="editor" disabled={busy}>
       {reasons.map((r,i)=><p key={i} className="bar-issue">{r}</p>)}
       {!editing ? <button className="primary" onClick={()=>edit(true)}><Pencil size={18}/>{action}</button> : <>

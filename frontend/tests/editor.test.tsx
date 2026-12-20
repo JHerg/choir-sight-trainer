@@ -25,6 +25,7 @@ it('zeigt den genauen alten Prüfgrund, schützt vor Bearbeitung und löscht die
   await user.click(screen.getByText('Löschen'))
   expect(props.save).toHaveBeenCalledWith(expect.objectContaining({xml:expect.not.stringContaining('<rest'),
     report:expect.objectContaining({flaggedMeasures:[],manuallyVerified:true})}),[])
+  await waitFor(()=>expect(props.close).toHaveBeenCalledTimes(1))
 })
 it('verlangt eine Bestätigung und zeigt nur bei eigenen Stücken eine Löschaktion',async()=>{
   vi.mocked(entries).mockResolvedValue([[piece.id!,piece]])

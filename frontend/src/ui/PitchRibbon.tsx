@@ -3,6 +3,14 @@ import { scoringLevels, type Strictness } from '../core/scoringEngine'
 
 export interface TracePoint { time: number, cents: number | null, boundary: boolean }
 
+// Only ease the viewport. Y positions, colours and the audio timeline stay exact.
+const margin = .06
+export function followTrace(current: number, latest: number, elapsedMs: number, reduced: boolean) {
+  const gap = latest - current
+  if (reduced || gap <= .001 || gap > margin || elapsedMs > 100) return latest
+  return latest - gap * Math.exp(-elapsedMs / 36)
+}
+
 export function PitchRibbon({ points, strictness }: { points: RefObject<TracePoint[]>, strictness: Strictness }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -14,11 +22,21 @@ export function PitchRibbon({ points, strictness }: { points: RefObject<TracePoi
     const good = token('feedback-good'), warn = token('feedback-warn'), bad = token('feedback-bad')
     const { greenCents, yellowCents } = scoringLevels[strictness]
     const halfBand = greenCents*.004
-    let frame = 0
-    function paint() {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let frame = 0, lastPaint = 0, position = 0
+    let lastPoint: TracePoint | undefined
+    function paint(now: number) {
+      frame = requestAnimationFrame(paint)
       const width = node.clientWidth, height = node.clientHeight
       const ratio = window.devicePixelRatio || 1
-      if (node.width !== Math.round(width*ratio) || node.height !== Math.round(height*ratio)) {
+      const resized = node.width !== Math.round(width*ratio) || node.height !== Math.round(height*ratio)
+      const end = points.current.at(-1)
+      const latest = end?.time ?? 0
+      if (!resized && lastPaint && lastPoint === end && position === latest) return
+      position = followTrace(position, latest, now - lastPaint, motion.matches || !lastPoint)
+      lastPoint = end
+      lastPaint = now
+      if (resized) {
         node.width = Math.round(width*ratio)
         node.height = Math.round(height*ratio)
       }
@@ -30,11 +48,10 @@ export function PitchRibbon({ points, strictness }: { points: RefObject<TracePoi
       ctx!.globalAlpha = 1
       ctx!.fillStyle = token('text-secondary')
       ctx!.fillRect(0,height/2,width,1)
-      const latest = points.current.at(-1)?.time ?? 0
       let previous: TracePoint | undefined
       ctx!.lineWidth = 2
       ctx!.lineCap = 'round'
-      const x = (t:number) => width*(1-(latest-t)/3)
+      const x = (t:number) => width*(3+t-position)/(3+margin)
       const y = (c:number) => height*(.5-Math.max(-115,Math.min(115,c))*.004)
       for (const point of points.current) {
         if (point.boundary) {
@@ -50,9 +67,8 @@ export function PitchRibbon({ points, strictness }: { points: RefObject<TracePoi
         }
         previous = point
       }
-      frame = requestAnimationFrame(paint)
     }
-    paint()
+    frame = requestAnimationFrame(paint)
     return () => cancelAnimationFrame(frame)
   }, [points,strictness])
   return <canvas className="pitch-ribbon" ref={canvas} role="img" aria-label="Tonhöhe der letzten drei Sekunden relativ zum Zielton" />

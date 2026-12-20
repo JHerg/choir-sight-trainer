@@ -53,7 +53,7 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-button:focus-visible {
+:is(button, input, select, summary):focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
@@ -179,6 +179,7 @@ p {
   inset: 0;
   background: rgb(10 19 32 / 38%);
 }
+:root[data-theme="dark"] .backdrop { background: rgb(0 0 0 / 58%); }
 
 .sheet {
   position: fixed;
@@ -188,11 +189,32 @@ p {
   max-width: 528px;
   max-height: calc(100dvh - var(--safe-top) - 8px);
   overflow-y: auto;
+  scroll-padding-top: 104px;
   overscroll-behavior: contain;
   padding: 0 max(24px, var(--safe-right)) calc(24px + var(--safe-bottom)) max(24px, var(--safe-left));
   border-radius: 24px 24px 0 0;
   background: var(--bg-surface);
 }
+
+.sheet-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+}
+.sheet-heading::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+  background: linear-gradient(var(--bg-surface), transparent);
+  pointer-events: none;
+}
+.sheet input::placeholder { opacity: 1; color: var(--text-secondary); }
+.sheet-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.sheet-title h2 { overflow-wrap: anywhere; }
+.sheet-title button { flex-shrink: 0; }
+.sheet fieldset { min-width: 0; }
 
 .sheet-handle {
   display: grid;
@@ -208,7 +230,7 @@ p {
   height: 4px;
   border-radius: 4px;
   background: var(--text-secondary);
-  opacity: .5;
+  opacity: .8;
 }
 
 .theme-option {
@@ -259,10 +281,17 @@ p {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sheet[data-state="open"] { animation: rise .2s ease-out; }
-  .sheet[data-state="closed"] { animation: rise .15s ease-in reverse; }
+  /* Radix Presence needs distinct animation names to wait for the exit. */
+  .backdrop[data-state="open"] { animation: dim-in 220ms ease-out; }
+  .backdrop[data-state="closed"] { animation: dim-out 180ms ease-in forwards; }
+  .sheet[data-state="open"] { animation: slide-in 260ms cubic-bezier(.2,.8,.25,1); }
+  .sheet[data-state="open"][data-dragging="false"] { transition: transform 180ms ease-out; }
+  .sheet[data-state="closed"] { animation: slide-out 180ms cubic-bezier(.4,0,.8,.4) forwards; }
   .switch::before { transition: transform .16s ease; }
-  @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes slide-in { from { transform: translateY(100%); } }
+  @keyframes slide-out { to { transform: translateY(100%); } }
+  @keyframes dim-in { from { opacity: 0; } }
+  @keyframes dim-out { to { opacity: 0; } }
 }
 
 @media (min-width: 768px) {
@@ -319,7 +348,11 @@ p {
   .stand p { font-size: 16px; margin-top: 8px; }
   .stand .primary { margin-top: 16px; padding-block: 8px; }
 
-  .sheet { padding-bottom: calc(8px + var(--safe-bottom)); }
+  .sheet { padding-bottom: calc(8px + var(--safe-bottom)); scroll-padding-top: 64px; }
+  .sheet-heading { padding-block: 4px; }
+  .sheet-handle { position: absolute; inset: 0 56px 0 0; height: auto; align-items: start; padding-top: 4px; }
+  .sheet-handle::after { margin-left: 56px; }
+  .sheet-title h2 { font-size: 24px; }
   .sheet fieldset { margin-block: 8px; }
   .sheet .theme-option { padding-block: 8px; }
   .sheet .wake-row { padding-block: 8px; }

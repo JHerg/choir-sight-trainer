@@ -285,7 +285,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   const showRibbon = active && assessment==='sing' && ribbon && !stage?.preview
   const showStaff = active && live && !rhythmOnly && !stage?.preview
   const showBeat = active && pulse && (pulse.lead || beatVisible)
-  return <main className="reader">
+  return <main className="reader" data-playing={active}>
     <div className="score-head">
       <button className="icon-button" aria-label="Zur Bibliothek" onClick={back}><ArrowLeft /></button>
       <h1><PieceMenu {...tools} jump={jump} disabled={active||friction}/></h1>

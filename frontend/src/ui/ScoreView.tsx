@@ -39,7 +39,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       if (dim) {
         sheet.querySelectorAll<SVGGElement>('[id^="osmd-m"]').forEach(group=>{
           const staff=/^osmd-m\d+-(\d+)$/.exec(group.id)?.[1]
-          if (staff) group.style.opacity=Number(staff)===bars[0]?.staff?'1':'.3'
+          group.toggleAttribute('data-muted', !!staff && Number(staff)!==bars[0]?.staff)
         })
       }
       markScore(sheet,bars,counts,report,scan,parts)

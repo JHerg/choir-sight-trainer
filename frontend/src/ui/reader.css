@@ -26,8 +26,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.reader button:disabled:not([aria-pressed]) { opacity: .45; }
+.reader button:disabled:not([aria-pressed], .piece-title) { opacity: .45; }
 .reader button:disabled { cursor: default; }
+.score-paper [data-muted] { opacity: .58; }
+/* Keep the staff and feedback readable even on top of a scan warning. */
+[data-theme="dark"] .score-paper .scan-mark { fill-opacity: .14; }
+[data-theme="dark"] .score-paper [data-muted] { opacity: .64; }
 .score-scroll {
   overflow: auto;
   min-height: 0;
@@ -63,6 +67,7 @@
 .reader-options select { min-width: 0; max-width: 65%; }
 .live-reference { height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .live-reference .mini-staff { height: 100%; width: 96px; }
+.live-reference .mini-staff line { vector-effect: non-scaling-stroke; }
 .pitch-ribbon { height: 48px; width: min(320px,100%); min-width: 0; }
 .count-label { font-family: var(--font-sans); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pulse-row, .result-button {
@@ -121,6 +126,15 @@
 @media (max-width: 350px) {
   .mode-choice button { padding: 0 8px; font-size: 14px; }
 }
+.stand.shell main.reader[data-playing=true] { grid-template-rows: minmax(0, 1fr) auto; }
+.stand .reader[data-playing=true] .score-head { display: none; }
+@media (max-height: 920px) and (orientation: portrait) {
+  .reader[data-playing=true] .score-controls:has(.live-reference) { padding-block: 0 8px; }
+  .live-reference { height: 48px; }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .score-actions .primary { height: 48px; }
+}
 @media (max-height: 540px) and (orientation: landscape) {
   .score-head { min-height: 48px; }
   .score-scroll { padding: 0 8px; }
@@ -157,7 +171,7 @@
 .mix-line input { flex: 1; width: 0; min-width: 44px; height: 48px; accent-color: var(--accent-primary); }
 .mix-line input {
   appearance: none;
-  background: linear-gradient(var(--border-subtle),var(--border-subtle)) center / calc(100% - 32px) 4px no-repeat;
+  background: linear-gradient(var(--text-secondary),var(--text-secondary)) center / calc(100% - 32px) 2px no-repeat;
 }
 .mix-line input::-webkit-slider-thumb {
   appearance: none; width: 44px; height: 44px; border-radius: 50%;
