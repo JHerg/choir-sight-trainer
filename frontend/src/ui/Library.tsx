@@ -2,14 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight, FileMusic, Import } from 'lucide-react'
 import { entries, set } from 'idb-keyval'
 import catalog from '../exercises.json'
-import { decodeScore, maxScoreBytes, readMusicXml } from '../core/musicXmlParser'
+import { decodeScore, maxScoreBytes, readEnsemble } from '../core/musicXmlParser'
+import evening from '../abend.musicxml?raw'
 import { Reader } from './Reader'
+import { libraryStore } from '../storage/preferences'
+import { usePreference } from './usePreference'
 import './library.css'
 
-export interface Piece { title: string, xml: string, builtIn: boolean }
+export interface Piece { id?:string, title: string, xml: string, builtIn: boolean }
+const keys = ['C','G','F'] as const
 
 export function Library({ back }: { back: () => void }) {
-  const [key, setKey] = useState('C')
+  const filter=usePreference(libraryStore,'C' as const)
+  const key=filter.value
   const [selected, select] = useState<Piece>()
   const [saved, setSaved] = useState<Piece[]>([])
   const [loading, setLoading] = useState(false)
@@ -18,7 +23,7 @@ export function Library({ back }: { back: () => void }) {
   useEffect(() => {
     let closed = false
     void Promise.resolve().then(() => entries<string, Piece>()).then(items => {
-      if (!closed) setSaved(items.filter(([id]) => String(id).startsWith('sheet:')).map(([,piece]) => piece))
+      if (!closed) setSaved(items.filter(([id]) => String(id).startsWith('sheet:')).map(([id,piece]) => ({...piece,id})))
     }).catch(() => {})
     return () => { closed = true }
   }, [])
@@ -31,12 +36,15 @@ export function Library({ back }: { back: () => void }) {
       if (!builtIn && item.size > maxScoreBytes) throw Error('Bitte wähle eine Datei bis 5 MB.')
       const data = builtIn ? await fetch(import.meta.env.BASE_URL+'exercises/'+item.file) : item
       const xml = decodeScore(new Uint8Array(await data.arrayBuffer()))
-      const score = readMusicXml(xml)
+      const score = readEnsemble(xml)
       const title = builtIn ? item.title + ' · ' + key + '-Dur' : score.title || item.name.replace(/\.[^.]+$/, '')
-      const piece = {xml, title, builtIn}
-      if (!builtIn && !saved.some(p => p.xml === xml)) {
+      const previous=!builtIn && saved.find(p=>p.xml===xml)
+      if (previous) { select(previous); return }
+      const id=builtIn?'exercise:'+item.file:'sheet:'+crypto.randomUUID()
+      const piece = {id,xml, title, builtIn}
+      if (!builtIn) {
         setSaved(previous => [piece,...previous])
-        try { await set('sheet:' + crypto.randomUUID(),piece) }
+        try { await set(id,piece) }
         catch { setMessage('Diese Partitur bleibt nur bis zum Verlassen der Bibliothek verfügbar.') }
       }
       select(piece)
@@ -46,7 +54,7 @@ export function Library({ back }: { back: () => void }) {
     } finally { setLoading(false) }
   }
 
-  if (selected) return <Reader piece={selected} back={() => select(undefined)} />
+  if (selected) return <Reader piece={selected} back={() => select(undefined)} resetFilter={()=>filter.save('C')} />
   return (
     <main className="library">
       <div className="library-head">
@@ -63,8 +71,8 @@ export function Library({ back }: { back: () => void }) {
       </div>
       {(loading || message) && <p role="status">{loading ? 'Partitur wird geöffnet …' : message}</p>}
       <div className="key-choice" role="group" aria-label="Tonart">
-        {['C','G','F'].map(k => <button key={k} aria-pressed={key === k} disabled={loading}
-          onClick={() => setKey(k)}>{k}-Dur</button>)}
+        {keys.map(k => <button key={k} aria-pressed={key === k} disabled={loading}
+          onClick={() => filter.save(k)}>{k}-Dur</button>)}
       </div>
       {catalog.filter(item => item.key === key).map(item =>
         <button className="piece-row" key={item.file} disabled={loading} onClick={() => void open(item)}>
@@ -73,6 +81,10 @@ export function Library({ back }: { back: () => void }) {
           <ChevronRight size={18} />
         </button>
       )}
+      <h2 className="font-editorial">Chorprobe</h2>
+      <button className="piece-row" disabled={loading} onClick={()=>select({id:'demo:abend',title:'Abend am Fluss',xml:evening,builtIn:false})}>
+        <FileMusic size={20}/><span>Abend am Fluss · SATB</span><ChevronRight size={18}/>
+      </button>
       <h2 className="font-editorial">Eigene Partituren</h2>
       {!saved.length && <p>Öffne eine MusicXML-Datei (.xml oder .mxl) über das Importsymbol oben.</p>}
       {saved.map((item,i) => <button className="piece-row" key={i} disabled={loading} onClick={() => select(item)}>

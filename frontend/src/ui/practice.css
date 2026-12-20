@@ -50,6 +50,13 @@
 .practice-transport .icon-button { color: var(--accent-primary); background: var(--bg-surface); }
 
 .practice-options { margin-top: 16px; }
+.practice-options > button.restore-options {
+  margin-top: 16px;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 15px;
+  border-bottom: none;
+}
 .practice-options > button, .practice-options label, .tempo-row {
   display: flex;
   align-items: center;

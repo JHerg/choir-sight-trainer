@@ -21,15 +21,17 @@ describe('Bewertungsstrenge im Trainingsmenü', () => {
     vi.mocked(get).mockImplementation(async key => data.get(key))
     vi.mocked(set).mockImplementation(async (key,value) => { data.set(key,value) })
     const user = userEvent.setup()
-    async function open() {
+    async function open(firstVisit=false) {
       const view = render(<Reader piece={piece} back={vi.fn()}/>)
       expect(screen.queryByLabelText('Bewertungsstrenge')).toBeNull()
-      await user.click(screen.getByLabelText('Lesetraining einstellen'))
-      expect(screen.queryByLabelText('Bewertungsstrenge')).toBeNull()
-      await user.selectOptions(screen.getByLabelText('Training'),'Singen mit Bewertung')
+      await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+      if (firstVisit) {
+        expect(screen.queryByLabelText('Bewertungsstrenge')).toBeNull()
+        await user.selectOptions(screen.getByLabelText('Training'),'Singen mit Bewertung')
+      } else expect(screen.getByDisplayValue('Singen mit Bewertung')).toBeTruthy()
       return view
     }
-    const first = await open()
+    const first = await open(true)
     expect(screen.getByDisplayValue('Chor')).toBeTruthy()
     await user.selectOptions(screen.getByLabelText('Bewertungsstrenge'),'Locker')
     expect(await readStrictness()).toBe('relaxed')
@@ -37,7 +39,8 @@ describe('Bewertungsstrenge im Trainingsmenü', () => {
     first.unmount()
     await open()
     expect(screen.getByDisplayValue('Präzise')).toBeTruthy()
-    expect(data.size).toBe(1)
+    expect(data.get('choir-scoring-strictness-v1')).toBe('precise')
+    expect(data.get('choir-reader-v1')).toMatchObject({mode:'sing'})
     await user.selectOptions(screen.getByLabelText('Training'),'Rhythmus · Ta')
     expect(screen.getByDisplayValue('Präzise')).toBeTruthy()
     await user.selectOptions(screen.getByLabelText('Training'),'Klavier anhören')

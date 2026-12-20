@@ -1,0 +1,136 @@
+import { get, set } from 'idb-keyval'
+import type { PracticeOptions } from '../core/drillGenerator'
+import { majorKeys } from '../core/theoryHelpers'
+import type { ClefTrainingMode, MixerChannelState, SingingOctaveMode } from '../core/types'
+import type { SingingVoice } from '../core/pitchSmoothing'
+import type { HintMode } from '../core/reading'
+import type { CountMode } from '../core/counting'
+import type { Assessment } from '../core/scoringEngine'
+import type { ChoirMode } from '../core/loopController'
+import type { Ensemble } from '../core/musicXmlParser'
+
+export interface ReaderSettings {
+  layout?:ClefTrainingMode
+  voice?:SingingVoice
+  mode:'wait'|'listen'|Assessment|ChoirMode
+  octave:SingingOctaveMode
+  hint:HintMode
+  countMode:CountMode
+  zoom:number
+  bpm:number
+  target:number
+  ramp:boolean
+  all:boolean
+  fade:boolean
+  beatVisible:boolean
+  click:boolean
+  subdivision:boolean
+  accompany:boolean
+  ribbon:boolean
+  live:boolean
+}
+
+export interface PieceSettings {
+  trackId?:string
+  voice?:SingingVoice
+  custom?:MixerChannelState[]
+  from:number
+  to?:number
+  transpose:number
+  record:boolean
+}
+
+type PracticeSettings = Omit<PracticeOptions,'voice'> & {subdivision:boolean}
+export const readerDefaults:ReaderSettings={
+  mode:'wait', octave:'adapt_to_voice',hint:'off',countMode:'off',zoom:1,bpm:80,target:100,
+  ramp:false,all:false,fade:false,beatVisible:true,click:true,subdivision:false,accompany:false,ribbon:true,live:false,
+}
+export const pieceDefaults:PieceSettings={from:1,transpose:0,record:false}
+export const practiceDefaults:PracticeSettings={
+  mode:'warmup', bpm:80, key:'C', prelude:true, click:true, subdivision:false,
+}
+
+function fields(data:unknown):Record<string,unknown> {
+  return data && typeof data==='object' && !Array.isArray(data) ? data as Record<string,unknown> : {}
+}
+function option<const T extends string>(value:unknown, allowed:readonly T[]) {
+  return allowed.find(v=>v===value)
+}
+function number(value:unknown,low:number,high:number,step=1) {
+  return typeof value==='number' && value>=low && value<=high && Number.isInteger(value/step) ? value : undefined
+}
+function flag(value:unknown, fallback=false) {
+  return typeof value==='boolean'?value:fallback
+}
+const voice=(value:unknown)=>option(value,['bass','tenor','alto','soprano'])
+
+function readerSettings(raw:unknown):ReaderSettings {
+  const d=fields(raw)
+  const base=readerDefaults
+  return {
+    layout:option(d.layout,['treble','bass','combined_alternate','combined_grand_staff']),
+    voice:voice(d.voice),
+    mode:option(d.mode,['wait','listen','sing','ta','clap','phrase_loop','guided_fadeout','exam_run','friction_hold'])??base.mode,
+    octave:option(d.octave,['strict','adapt_to_voice'])??base.octave,
+    hint:option(d.hint,['off','numbers_1_7','solfege_do_re_mi','auto_fade_hints'])??base.hint,
+    countMode:option(d.countMode,['off','quarter','eighth'])??base.countMode,
+    zoom:number(d.zoom,.75,1.5,.125)??base.zoom,
+    bpm:number(d.bpm,40,160,4)??base.bpm,
+    target:number(d.target,40,160)??base.target,
+    ramp:flag(d.ramp),all:flag(d.all),fade:flag(d.fade),beatVisible:flag(d.beatVisible,true),
+    click:flag(d.click,true),subdivision:flag(d.subdivision),accompany:flag(d.accompany),
+    ribbon:flag(d.ribbon,true),live:flag(d.live),
+  }
+}
+
+function practiceSettings(raw:unknown):PracticeSettings {
+  const d=fields(raw)
+  return {
+    mode:option(d.mode,['warmup','ensemble','metronome'])??practiceDefaults.mode,
+    key:option(d.key,majorKeys)??practiceDefaults.key,
+    bpm:number(d.bpm,60,120,4)??practiceDefaults.bpm,
+    click:flag(d.click,true),prelude:flag(d.prelude,true),subdivision:flag(d.subdivision),
+  }
+}
+
+function mixer(raw:unknown,score:Ensemble) {
+  if (!Array.isArray(raw) || raw.length!==score.tracks.length) return
+  const channels:MixerChannelState[]=[]
+  for (const [i,track] of score.tracks.entries()) {
+    const d=fields(raw[i])
+    const instrument=option(d.instrument,['piano','cello','soft_pad'])
+    if (track.id!==d.trackId || !instrument || typeof d.volume!=='number' || !(d.volume>=0 && d.volume<=1)
+      || typeof d.pan!=='number' || !(Math.abs(d.pan)<=1)) return
+    channels.push({trackId:track.id,instrument,volume:d.volume,pan:d.pan,solo:flag(d.solo),muted:flag(d.muted)})
+  }
+  return channels
+}
+
+function pieceSettings(raw:unknown,score:Ensemble):PieceSettings {
+  const d=fields(raw)
+  const from=number(d.from,1,score.bars.length)??1
+  const trackId=score.tracks.find(track=>track.id===d.trackId)?.id
+  return {
+    trackId, voice:voice(d.voice), custom:mixer(d.custom,score),
+    from,to:number(d.to,from,score.bars.length),transpose:number(d.transpose,-6,6)??0,record:flag(d.record),
+  }
+}
+
+// Keep independent records so changing a filter never rewrites the library or calibration.
+function store<T>(key:string,decode:(value:unknown)=>T) {
+  return {
+    async read() { return decode(await get<unknown>(key)) },
+    async save(value:T) { await set(key,value) },
+  }
+}
+export const libraryStore=store('choir-library-v1',value=>option(value,['C','G','F'])??'C')
+export const practiceStore=store('choir-practice-v1',practiceSettings)
+export const readerStore=store('choir-reader-v1',readerSettings)
+export const pieceStore=(id:string,score:Ensemble)=>store('choir-piece-v1:'+id,data=>pieceSettings(data,score))
+
+export function cachedTheme() {
+  try { return localStorage.getItem('theme')==='dark'?'dark' as const:'light' as const }
+  catch { return 'light' as const }
+}
+export const themeStore=store('choir-theme-v1',value=>option(value,['light','dark'])??cachedTheme())
+export const awakeStore=store('choir-keep-awake-v1',value=>flag(value))

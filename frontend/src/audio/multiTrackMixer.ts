@@ -1,17 +1,20 @@
 import { Sampler, SplendidGrandPiano } from 'smplr'
 import { Midi, Note } from 'tonal'
 import type { PracticeBeat } from '../core/drillGenerator'
+import type { MixerChannelState, VoiceTrack } from '../core/types'
+import { audibleGain } from '../core/loopController'
+import { ScoreClock } from '../core/reading'
 
 export type Instrument = 'piano' | 'cello' | 'pad'
 const pianoRoots = [43, 48, 52, 55, 60, 64, 67, 72, 76, 79, 83]
 const celloRoots = [36, 40, 47, 50, 53, 57]
 
-function channel(context: AudioContext, level: number, position: number) {
+function channel(context: AudioContext, level: number, position: number, output:AudioNode=context.destination) {
   const gain = context.createGain()
   const pan = context.createStereoPanner()
   gain.gain.value = level
   pan.pan.value = position
-  gain.connect(pan).connect(context.destination)
+  gain.connect(pan).connect(output)
   return gain
 }
 
@@ -29,12 +32,75 @@ function padSample(context: AudioContext, midi: number) {
   return buffer
 }
 
-export function loadPiano(context: AudioContext) {
+export function loadPiano(context: AudioContext, output?:AudioNode) {
   return new SplendidGrandPiano(context, {
     baseUrl: import.meta.env.BASE_URL + 'sounds/piano', formats: ['m4a'], detune: -7, decayTime: 0.16,
     notesToLoad: { notes: pianoRoots, velocityRange: [76, 76], fallback: 'nearest' },
-    destination: channel(context, 0.65, 0), volume: 115,
+    destination: channel(context, 0.65, 0,output), volume: 115,
   })
+}
+
+function loadInstrument(context:AudioContext, kind:MixerChannelState['instrument'], output?:AudioNode) {
+  if (kind==='piano') return loadPiano(context,output)
+  const cello = kind==='cello'
+  const roots = cello ? celloRoots : [48,60,72]
+  return new Sampler(context,{
+    buffers:Object.fromEntries(roots.map(n=>[Note.fromMidi(n),cello ?
+      import.meta.env.BASE_URL+'sounds/cello/'+n+'.mp3' : padSample(context,n)])),
+    destination:channel(context,cello?2.4:.10,output?0:cello?-.24:.24,output),
+    decayTime:cello?.18:.28,volume:cello?120:110,
+  })
+}
+
+export class ChoirMixer {
+  private readonly channels
+  private readonly context:AudioContext
+  private readonly focus:string
+  private mix:MixerChannelState[]
+  private guide?:number
+  readonly ready:Promise<void>
+
+  constructor(context:AudioContext, tracks:VoiceTrack[], focus:string, mix:MixerChannelState[]) {
+    this.context=context
+    this.focus=focus
+    this.mix=mix
+    this.channels=tracks.map((track,i)=>{
+      const state=mix[i]!
+      const output=channel(context,0,state.pan)
+      const instrument=loadInstrument(context,state.instrument,output)
+      return {track,output,instrument,velocity:state.instrument==='piano'?76:96}
+    })
+    this.ready=Promise.all(this.channels.map(c=>c.instrument.ready)).then(()=>{})
+  }
+
+  update(mix:MixerChannelState[],guide=this.guide) {
+    this.mix=mix
+    this.channels.forEach(({output,track},i)=>{
+      const level=track.id===this.focus && guide!==undefined ? guide : audibleGain(mix[i]!,mix)
+      output.gain.setTargetAtTime(level,this.context.currentTime,.012)
+    })
+  }
+
+  queue(origin:number,bpm:number,guide?:number,preview=false,cue=false) {
+    this.guide=guide
+    this.update(this.mix)
+    const voices=this.channels.filter(c=>!preview || c.track.id===this.focus)
+      .map(c=>({...c,clock:new ScoreClock(c.track.notes,bpm,origin)}))
+    return (now:number)=>{
+      for (const {clock,instrument,velocity} of voices) {
+        for (const event of clock.due(now)) {
+          instrument.start({note:event.midi,time:event.time,duration:cue?50/bpm:event.duration*.96,velocity})
+        }
+      }
+    }
+  }
+
+  dispose() {
+    for (const c of this.channels) {
+      c.instrument.dispose()
+      c.output.disconnect()
+    }
+  }
 }
 
 export class MultiTrackMixer {
@@ -50,17 +116,10 @@ export class MultiTrackMixer {
       this.ready = Promise.resolve()
       return
     }
-    const base = import.meta.env.BASE_URL + 'sounds/'
     this.instruments = {
       piano: loadPiano(context),
-      cello: new Sampler(context, {
-        buffers: Object.fromEntries(celloRoots.map(n => [Note.fromMidi(n), base + 'cello/' + n + '.mp3'])),
-        destination: channel(context, 2.4, -0.24), decayTime: 0.18, volume: 120,
-      }),
-      pad: new Sampler(context, {
-        buffers: Object.fromEntries([48, 60, 72].map(n => [Note.fromMidi(n), padSample(context, n)])),
-        destination: channel(context, 0.10, 0.24), decayTime: 0.28, volume: 110,
-      }),
+      cello: loadInstrument(context,'cello'),
+      pad: loadInstrument(context,'soft_pad'),
     }
     this.ready = Promise.all(Object.values(this.instruments).map(i => i.ready)).then(() => {})
   }

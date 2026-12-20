@@ -5,6 +5,8 @@ import type { Report } from '../core/scoringEngine'
 import { markScore } from './scoreMarks'
 
 interface Props {
+  dim?:boolean
+  measure?:number
   xml: string
   bars: Bar[]
   counts: CountMode
@@ -15,22 +17,33 @@ interface Props {
   failed: (message: string) => void
 }
 
-export function ScoreView({ xml, bars, counts, report, index, zoom, ready, failed }: Props) {
+export function ScoreView({ xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const move = useRef<() => void>(undefined)
   const target = useRef(index)
+  const focus = useRef('')
   const reviewing = useRef(false)
   const marks = useRef<() => void>(undefined)
   useLayoutEffect(() => {
-    marks.current = () => markScore(paper.current!,bars,counts,report)
+    marks.current = () => {
+      const sheet=paper.current!
+      if (dim) {
+        sheet.querySelectorAll<SVGGElement>('[id^="osmd-m"]').forEach(group=>{
+          const staff=/^osmd-m\d+-(\d+)$/.exec(group.id)?.[1]
+          if (staff) group.style.opacity=Number(staff)===bars[0]?.staff?'1':'.3'
+        })
+      }
+      markScore(sheet,bars,counts,report)
+    }
     if (move.current) marks.current()
-  }, [bars,counts,report])
+  }, [bars,counts,report,dim])
   useLayoutEffect(() => {
+    focus.current=dim && measure ? '#osmd-m'+(measure-1)+'-'+bars[0]?.staff : ''
     reviewing.current = !!report
     target.current = index
     move.current?.()
-  }, [index,report])
+  }, [index,report,dim,measure,bars])
 
   useEffect(() => {
     const host = paper.current!
@@ -68,10 +81,11 @@ export function ScoreView({ xml, bars, counts, report, index, zoom, ready, faile
       cursor.show()
       const note = cursor.cursorElement.getBoundingClientRect()
       const frame = viewport.getBoundingClientRect()
-      const padding = Math.min(32, Math.max(0,(frame.height-note.height)/2))
-      if (current === 0) viewport.scrollTop = 0
-      else if (note.top < frame.top + padding || note.bottom > frame.bottom - padding) {
-        viewport.scrollTop += note.top - frame.top - Math.max(0,(frame.height-note.height)/2)
+      const row = focus.current ? host.querySelector(focus.current)?.getBoundingClientRect() ?? note : note
+      const padding = Math.min(32, Math.max(0,(frame.height-row.height)/2))
+      if (current === 0 && !dim) viewport.scrollTop = 0
+      else if (row.top < frame.top + padding || row.bottom > frame.bottom - padding) {
+        viewport.scrollTop += row.top - frame.top - Math.max(0,(frame.height-row.height)/2)
       }
       if (note.left < frame.left || note.right > frame.right) {
         viewport.scrollLeft += note.left - frame.left - frame.width/3
@@ -103,7 +117,7 @@ export function ScoreView({ xml, bars, counts, report, index, zoom, ready, faile
       if (disposed) return
       const colors = getComputedStyle(host)
       view = new OpenSheetMusicDisplay(host, {
-        backend:'svg', autoResize:false, drawTitle:false, drawPartNames:false, drawCredits:false,
+        backend:'svg', autoResize:false, drawTitle:false, drawPartNames:!!dim, drawCredits:false,
         drawPartAbbreviations:false, drawComposer:false, drawLyricist:false, drawSubtitle:false,
         drawMeasureNumbers:true, drawMeasureNumbersOnlyAtSystemStart:true,
         followCursor:false, stretchLastSystemLine:true, newSystemFromXML:false,
@@ -129,7 +143,7 @@ export function ScoreView({ xml, bars, counts, report, index, zoom, ready, faile
       move.current = undefined
       view?.destroy()
     }
-  }, [xml, zoom, counts, ready, failed])
+  }, [xml, zoom, counts, ready, failed,dim])
 
   return <div ref={box} className="score-scroll" role="region" aria-label="Notenblatt" tabIndex={0}>
     <div ref={paper} className="score-paper" />

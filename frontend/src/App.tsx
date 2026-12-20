@@ -5,6 +5,8 @@ import { BottomSheet } from './ui/BottomSheet'
 import { VoiceCheck } from './ui/VoiceCheck'
 import { useScreenWakeLock } from './ui/useScreenWakeLock'
 import { useStandLayout } from './ui/useStandLayout'
+import { awakeStore, cachedTheme, themeStore } from './storage/preferences'
+import { usePreference } from './ui/usePreference'
 
 const pages = [
   { title: 'Probenraum', icon: Music2 },
@@ -12,20 +14,12 @@ const pages = [
 ] as const
 
 type Page = (typeof pages)[number]['title']
-type Theme = 'light' | 'dark'
-
-function readTheme(): Theme {
-  try {
-    return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
-  } catch {
-    return 'light'
-  }
-}
 
 export default function App() {
   const [page, setPage] = useState<Page>('Probenraum')
-  const [theme, setTheme] = useState(readTheme)
-  const [keepAwake, setKeepAwake] = useState(false)
+  const [initialTheme]=useState(cachedTheme)
+  const {value:theme,save:setTheme}=usePreference(themeStore,initialTheme)
+  const {value:keepAwake,save:setKeepAwake}=usePreference(awakeStore,false)
   const stand = useStandLayout()
   const inRoom = page === 'Probenraum'
   const unavailable = useScreenWakeLock(keepAwake && inRoom)

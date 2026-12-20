@@ -5,6 +5,7 @@ import type { SingerProfile } from '../core/types'
 export type BufferSize = SingerProfile['workletBufferSize']
 export type ProcessorConfig = { sampleRate: number, size: BufferSize }
 export type ProcessorEvent = { type: 'pitch', reading: Reading, level: number } | { type: 'clap', audioTime: number }
+  | {type:'samples', audioTime:number, samples:Float32Array}
 
 function rms(samples: Float32Array) {
   let sum = 0

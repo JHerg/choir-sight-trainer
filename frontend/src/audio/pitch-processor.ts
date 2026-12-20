@@ -10,13 +10,17 @@ declare function registerProcessor(name: string, processor: typeof PitchProcesso
 class PitchProcessor extends AudioWorkletProcessor {
   private analysis: PitchAnalysis
   private readonly claps = new ClapDetector()
+  private capture?: {from:number,to:number}
+  private readonly rate:number
 
   constructor({ processorOptions }: { processorOptions: ProcessorConfig }) {
     super()
     const { sampleRate, size } = processorOptions
+    this.rate=sampleRate
     this.analysis = new PitchAnalysis(sampleRate, size)
-    this.port.onmessage = ({ data }: MessageEvent<BufferSize>) => {
-      this.analysis = new PitchAnalysis(sampleRate, data)
+    this.port.onmessage = ({ data }: MessageEvent<BufferSize|{from:number,to:number}>) => {
+      if (typeof data==='number') this.analysis = new PitchAnalysis(sampleRate, data)
+      else this.capture=data
     }
   }
 
@@ -24,6 +28,9 @@ class PitchProcessor extends AudioWorkletProcessor {
     // An interrupted device can supply zero channels. Keep advancing with silence.
     const block = inputs[0]?.[0] ?? outputs[0]?.[0]
     if (!block) return true
+    if (this.capture && currentTime<this.capture.to && currentTime+block.length/this.rate>this.capture.from) {
+      this.port.postMessage({type:'samples',audioTime:currentTime,samples:block} satisfies ProcessorEvent)
+    }
     if (this.claps.detect(block, currentTime)) {
       this.port.postMessage({ type: 'clap', audioTime: currentTime } satisfies ProcessorEvent)
     }

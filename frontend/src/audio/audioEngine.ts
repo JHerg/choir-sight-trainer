@@ -7,6 +7,7 @@ import { LatencyCalibrator } from './latencyCalibrator'
 type Callbacks = {
   onReading: (frame: PitchFrame | null, raw: Reading, level: number) => void
   onClap?: (time: number) => void
+  onSamples?: (time:number, samples:Float32Array)=>void
   onBeat: (beat: number) => void
   onCalibration: (offset: number | null) => void
   onError: (message: string) => void
@@ -83,6 +84,10 @@ export class AudioEngine {
 
   private receive(event: ProcessorEvent) {
     if (this.disposed) return
+    if (event.type==='samples') {
+      this.callbacks.onSamples?.(event.audioTime,event.samples)
+      return
+    }
     if (event.type === 'clap') {
       this.calibration?.clap(event.audioTime)
       this.callbacks.onClap?.(event.audioTime)
@@ -100,6 +105,10 @@ export class AudioEngine {
       return
     }
     this.callbacks.onReading(this.filter.push(event.reading), event.reading, event.level)
+  }
+
+  record(from:number,to:number) {
+    this.processor?.port.postMessage({from,to})
   }
 
   setProfile(profile: SingerProfile) {

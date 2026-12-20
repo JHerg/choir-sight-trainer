@@ -1,12 +1,12 @@
 import { XMLBuilder, XMLParser, XMLValidator } from 'fast-xml-parser'
 import { strFromU8, unzipSync } from 'fflate'
-import type { ClefTrainingMode, SingingOctaveMode, TargetNote } from './types'
+import type { ClefTrainingMode, SingingOctaveMode, TargetNote, VoiceTrack, ClefType } from './types'
 import type { SingingVoice } from './pitchSmoothing'
 import type { HintMode } from './reading'
 import type { Bar } from './counting'
 
 export const maxScoreBytes = 5 * 1024 * 1024
-const invalid = 'Bitte wähle eine gültige MusicXML-Partitur mit einer singbaren ersten Stimme.'
+const invalid = 'Bitte wähle eine gültige MusicXML-Partitur mit mindestens einer singbaren Stimme.'
 
 // Keep ordering, including mid-score changes of key, clef and divisions.
 type Element = { [name: string]: Element[] | string | Record<string,string> | undefined }
@@ -51,6 +51,7 @@ export function decodeScore(bytes: Uint8Array): string {
 }
 
 interface Settings {
+  transpose?: number
   layout?: ClefTrainingMode
   voice?: SingingVoice
   octave?: SingingOctaveMode
@@ -116,6 +117,7 @@ function pitchInfo(pitch: Element[], tonic: number, fifths: number) {
 
 export function readMusicXml(source: string, settings: Settings = {}) {
   const score = children(parse(source), 'score-partwise')
+  if (settings.transpose) transposeScore(score,settings.transpose)
   const part = children(score,'part')
   const measures = part.filter(e => e.measure)
   if (!measures.length) throw Error(invalid)
@@ -125,7 +127,7 @@ export function readMusicXml(source: string, settings: Settings = {}) {
   let voice = ''
   for (const [index, bar] of measures.entries()) {
     const measure = children([bar],'measure')
-    // Gate 3 follows the first melodic line in written order, without unrolling repeats.
+    // The single-line reader receives one isolated voice in written order.
     const backup = measure.findIndex(e => e.backup)
     if (backup >= 0) measure.splice(backup)
     if (settings.layout) lower = arrange(measure,index,settings.layout)
@@ -202,4 +204,189 @@ export function readMusicXml(source: string, settings: Settings = {}) {
     { part:measures, ':@':{'@_id':'P1'} },
   ] }]
   return { notes, bars, title, xml: new XMLBuilder(options).build(result) as string }
+}
+
+function transposeScore(score: Element[], shift: number) {
+  if (!Number.isInteger(shift) || Math.abs(shift)>6) throw Error(invalid)
+  for (const part of score.filter(e=>e.part)) {
+    let fifths = 0
+    for (const bar of children([part],'part').filter(e=>e.measure)) {
+      for (const item of children([bar],'measure')) {
+        const key = children(children([item],'attributes'),'key')
+        if (key.length) {
+          fifths = Number(text(key,'fifths'))
+          if (!Number.isInteger(fifths) || Math.abs(fifths)>7) throw Error(invalid)
+          fifths += shift*7
+          while (fifths>6) fifths -= 12
+          while (fifths< -6) fifths += 12
+          key.splice(0,key.length,field('fifths',fifths),...key.filter(e=>e.mode))
+        }
+        const note = children([item],'note')
+        const pitch = children(note,'pitch')
+        if (!pitch.length) continue
+        const midi = pitchInfo(pitch,0,0).midi + shift
+        // Prefer spellings native to the destination key, including E♯ and C♭.
+        const spelling = semitones.map((base,i)=>{
+          const step = letters[i]!
+          const alter = ((midi-base+126)%12)-6
+          const signature = (fifths<0?'BEADGCF':'FCGDAEB').slice(0,Math.abs(fifths))
+          const expected = signature.includes(step) ? Math.sign(fifths) : 0
+          const cost = Math.abs(alter-expected)*4 + Math.abs(alter) + (alter*(fifths<0?-1:1)<0 ? .5 : 0)
+          return {step,alter,cost,octave:(midi-base-alter)/12-1}
+        }).sort((a,b)=>a.cost-b.cost)[0]!
+        pitch.splice(0,pitch.length,field('step',spelling.step),field('alter',spelling.alter),field('octave',spelling.octave))
+        item.note = note.filter(e=>!e.accidental)
+      }
+    }
+  }
+}
+
+export interface ChoirTrack extends VoiceTrack { notes: ReadingNote[] }
+export type Ensemble = ReturnType<typeof readMusicXml> & {tracks:ChoirTrack[], active:string}
+type Lane = {
+  id:string, part:string, name:string, staff:string, voice:string, partIndex:number,
+  sum:number, count:number,
+  events:Map<number,{start:number,beats:number,note:Element[]}[]>,
+  attributes:Element[][]
+}
+const ticks = 10080
+const satb = ['soprano','alto','tenor','bass'] as const
+const labels = {soprano:'Sopran',alto:'Alt',tenor:'Tenor',bass:'Bass',custom:'Stimme',piano:'Klavier'}
+
+function separate(score:Element[]) {
+  const lanes = new Map<string,Lane>()
+  const lengths:number[] = []
+  const list = children(score,'part-list')
+  for (const [p,part] of score.filter(e=>e.part).entries()) {
+    const id = attr(part,'id') || 'P'+(p+1)
+    const name = text(children(list.filter(e=>e['score-part'] && attr(e,'id')===id),'score-part'),'part-name')
+    let divisions = 1
+    const attributes:Element[][] = []
+    for (const [m,bar] of children([part],'part').filter(e=>e.measure).entries()) {
+      let time=0, chordStart=0, chordIndex=0
+      attributes[m]=[]
+      for (const item of children([bar],'measure')) {
+        if (item.attributes) {
+          const attrs=children([item],'attributes')
+          if (text(attrs,'divisions')) divisions=Number(text(attrs,'divisions'))
+          if (!(divisions>0 && Number.isFinite(divisions))) throw Error(invalid)
+          attributes[m]!.push(...attrs.filter(a=>a.key||a.time||a.clef))
+          continue
+        }
+        if (!item.note && !item.forward && !item.backup) continue
+        const note=children([item],item.note?'note':item.forward?'forward':'backup')
+        if (note.some(n=>n.grace)) continue
+        const beats=Number(text(note,'duration'))/divisions
+        if (!(beats>0 && beats<=256)) throw Error(invalid)
+        if (item.backup) { time=Math.max(0,time-beats); continue }
+        if (note.some(n=>n.chord)) chordIndex++
+        else { chordStart=time; time+=beats; chordIndex=0 }
+        lengths[m]=Math.max(lengths[m]??0,chordStart+beats)
+        if (item.forward) continue
+        const staff=text(note,'staff')||'1'
+        const voice=text(note,'voice')||'1'
+        const base=id+'-V'+voice+(staff==='1'?'':'-S'+staff)
+        let index=chordIndex
+        // Unnumbered overlapping voices after a backup also need distinct lanes.
+        for (;;) {
+          const key=base+(index?'-'+(index+1):'')
+          if (!lanes.has(key)) lanes.set(key,{id:key,part:id,name,staff,voice,partIndex:p,attributes,events:new Map(),sum:0,count:0})
+          const lane=lanes.get(key)!
+          const events=lane.events.get(m)??[]
+          const last=events.at(-1)
+          if (last && last.start+last.beats>chordStart+1e-6) { index++; continue }
+          events.push({start:chordStart,beats,note})
+          lane.events.set(m,events)
+          if (note.some(n=>n.pitch)) {
+            lane.sum+=pitchInfo(children(note,'pitch'),0,0).midi
+            lane.count++
+          }
+          break
+        }
+      }
+    }
+  }
+  // Keep explicit staff and voice numbers. For chords sharing both, use the
+  // average register across the piece, so a crossing doesn't swap singers.
+  const voices=[...lanes.values()].filter(l=>l.count)
+  voices.sort((a,b)=>a.partIndex-b.partIndex || Number(a.staff)-Number(b.staff) ||
+    a.voice.localeCompare(b.voice,'de',{numeric:true}) || b.sum/b.count-a.sum/a.count)
+  return {lanes:voices,lengths}
+}
+
+function lineXml(lane:Lane,lengths:number[]) {
+  const measures=lengths.map((length,m)=>{
+    const attrs=(lane.attributes[m]??[]).filter(a=>!attr(a,'number')||attr(a,'number')===lane.staff)
+      .map(a=>a.clef?{clef:a.clef}:a)
+    if (!m) attrs.unshift(field('divisions',ticks))
+    const measure:Element[]=attrs.length?[{attributes:attrs}]:[]
+    let cursor=0
+    function fill(to:number) {
+      const gap=Math.round(to*ticks)-cursor
+      if (gap>0) measure.push({note:[{rest:[]},field('duration',gap)]})
+    }
+    for (const event of lane.events.get(m)??[]) {
+      fill(event.start)
+      const note=event.note.filter(n=>!n.chord&&!n.staff&&!n.voice&&!n.stem)
+      const end=Math.round((event.start+event.beats)*ticks)
+      note.splice(note.findIndex(n=>n.duration),1,field('duration',end-Math.round(event.start*ticks)))
+      measure.push({note})
+      cursor=end
+    }
+    fill(length)
+    return {measure,':@':{'@_number':String(m+1)}}
+  })
+  return new XMLBuilder(options).build([{'score-partwise':[{part:measures}]}]) as string
+}
+
+function identify(name:string,clef:ClefType,rank:number,count:number,fallback?:VoiceTrack['role']):VoiceTrack['role'] {
+  const matches = [/sopran|^s$/i,/alt|^a$/i,/tenor|^t$/i,/bass|baß|^b$/i]
+  const found=satb.filter((_,i)=>matches[i]!.test(name))
+  if (count===1 && found.length===1) return found[0]!
+  if (count===1 && fallback) return fallback
+  if (count===4) return satb[rank]!
+  if (count===2) return (clef==='bass'||clef==='treble_8vb'||/T\W*B/i.test(name)) ?
+    (rank===0?'tenor':'bass') : (rank===0?'soprano':'alto')
+  if (clef==='treble_8vb') return 'tenor'
+  return clef==='bass'?'bass':'custom'
+}
+
+export function readEnsemble(source:string, settings:Settings & {active?:string,all?:boolean}={}):Ensemble {
+  const score=children(parse(source),'score-partwise')
+  const {lanes,lengths}=separate(score)
+  if (!lanes.length) throw Error(invalid)
+  const title=text(children(score,'work'),'work-title')||text(score,'movement-title')
+  const selected=lanes.find(l=>l.id===settings.active)??lanes[0]!
+  const lines=lanes.map((lane,order)=>{
+    const same=lanes.filter(l=>l.part===lane.part)
+    const staff=lane.attributes.flat().find(a=>a.clef && (!attr(a,'number')||attr(a,'number')===lane.staff))
+    const key=children(staff?[staff]:[],'clef')
+    const clef:ClefType=text(key,'sign')==='F'?'bass':text(key,'clef-octave-change')==='-1'?'treble_8vb':'treble'
+    const role=identify(lane.name,clef,same.indexOf(lane),same.length,lanes.length===4?satb[order]:undefined)
+    const single=lanes.length===1 && score.filter(e=>e.part).length===1
+    const line=readMusicXml(single?source:lineXml(lane,lengths),{
+      ...settings,layout:single?settings.layout:undefined,octave:single?settings.octave:'strict',
+      hints:lane===selected?settings.hints:'off',
+    })
+    const label=same.length===1 && lane.name ? lane.name : labels[role]
+    const track:ChoirTrack={id:lane.id,label,role,clef,notes:line.notes}
+    return {line,track}
+  })
+  const index=lanes.indexOf(selected)
+  const focus=lines[index]!.line
+  const tracks=lines.map(l=>l.track)
+  const duplicates=tracks.map(t=>t.label)
+  for (const [i,t] of tracks.entries()) {
+    if (duplicates.indexOf(t.label)!==duplicates.lastIndexOf(t.label)) t.label+=' '+(i+1)
+  }
+  if (!settings.all || tracks.length===1) return {...focus,title,tracks,active:selected.id}
+  const parts=lines.map(({line},i)=>({
+    part:children(children(parse(line.xml),'score-partwise'),'part'),':@':{'@_id':'P'+(i+1)}
+  }))
+  const names=tracks.map((t,i)=>({'score-part':[field('part-name',t.label)],':@':{'@_id':'P'+(i+1)}}))
+  const xml=new XMLBuilder(options).build([{'score-partwise':[{'part-list':names},...parts]}]) as string
+  const times=[...new Set(lines.flatMap(({line})=>line.bars.flatMap(b=>b.entries.map(e=>Math.round((b.start+e.beat)*ticks)))))].sort((a,b)=>a-b)
+  const cursors=new Map(times.map((time,i)=>[time,i]))
+  for (const note of focus.notes) note.cursor=cursors.get(Math.round(note.beatStart*ticks))!
+  return {xml,title,tracks,active:selected.id,notes:focus.notes,bars:focus.bars.map(b=>({...b,staff:index}))}
 }

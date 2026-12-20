@@ -1,0 +1,193 @@
+import { readFileSync } from 'node:fs'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { get, set, entries } from 'idb-keyval'
+import { decodeScore } from '../src/core/musicXmlParser'
+import { Reader } from '../src/ui/Reader'
+import { Library } from '../src/ui/Library'
+import { Practice } from '../src/ui/Practice'
+import App from '../src/App'
+import evening from '../src/abend.musicxml?raw'
+
+vi.mock('idb-keyval', () => ({ get:vi.fn(), set:vi.fn(), entries:vi.fn() }))
+vi.mock('../src/ui/ScoreView', () => ({ScoreView:({zoom}:{zoom:number})=><output data-testid="zoom">{zoom}</output>}))
+const db=new Map<IDBValidKey,unknown>()
+beforeEach(()=>{
+  db.clear()
+  vi.mocked(get).mockImplementation(async key=>db.get(key))
+  vi.mocked(set).mockImplementation(async (key,value)=>{db.set(key,structuredClone(value))})
+  vi.mocked(entries).mockResolvedValue([])
+})
+const solo={id:'6-C',builtIn:true,title:'Punktierter Tanz',xml:decodeScore(readFileSync('public/exercises/6-C.mxl'))}
+const choir={id:'abend',builtIn:false,title:'Abend',xml:evening}
+const chosen=(label:string)=>(screen.getByLabelText(label) as HTMLSelectElement).value
+const toggle=(label:string)=>screen.getByRole('switch',{name:label})
+async function open(piece=solo) {
+  const user=userEvent.setup()
+  const view=render(<Reader piece={piece} back={vi.fn()}/>)
+  await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+  return {user,close:view.unmount}
+}
+
+describe('Lokale Einstellungen',()=>{
+  it('übernimmt das frühere Farbschema und merkt sich die Displayeinstellung',async()=>{
+    localStorage.setItem('theme','dark')
+    const user=userEvent.setup()
+    const view=render(<App/>)
+    await user.click(screen.getByLabelText('Heller Modus'))
+    await user.click(screen.getByLabelText('Einstellungen'))
+    await user.click(toggle('Display im Probenraum wach halten'))
+    view.unmount()
+    localStorage.setItem('theme','dark')
+    render(<App/>)
+    await user.click(await screen.findByLabelText('Dunkler Modus'))
+    await user.click(screen.getByLabelText('Einstellungen'))
+    expect(toggle('Display im Probenraum wach halten').getAttribute('aria-checked')).toBe('true')
+  })
+  it('lässt eine verspätete Datenbankantwort keine neuere Filterwahl überschreiben',async()=>{
+    const pending=Promise.withResolvers<string>()
+    vi.mocked(get).mockReturnValueOnce(pending.promise)
+    const user=userEvent.setup()
+    render(<Library back={vi.fn()}/>)
+    await user.click(screen.getByText('G-Dur'))
+    pending.resolve('F')
+    await pending.promise
+    await waitFor(()=>expect(screen.getByText('G-Dur').getAttribute('aria-pressed')).toBe('true'))
+    expect(db.get('choir-library-v1')).toBe('G')
+  })
+  it('übernimmt alte Profildaten und behält die explizite Schlüsselwahl auch bei Profilwechsel',async()=>{
+    db.set('choir-voice-v1',{voice:'bass',offset:93})
+    db.set('choir-scoring-strictness-v1','relaxed')
+    const {user,close}=await open()
+    expect(chosen('Schlüssel')).toBe('bass')
+    expect(db.size).toBe(2)
+    await user.selectOptions(screen.getByLabelText('Schlüssel'),'Schlüsselwechsel')
+    await user.selectOptions(screen.getByLabelText('Training'),'Singen mit Bewertung')
+    expect(chosen('Bewertungsstrenge')).toBe('relaxed')
+    await user.selectOptions(screen.getByLabelText('Stufen'),'1–7 im ersten Durchlauf')
+    await user.selectOptions(screen.getByLabelText('Zählzeiten'),'Achtel')
+    for (const label of ['Nur im ersten Durchlauf','Leiser Achtelklick','Live-Notensystem','Klavierbegleitung']) await user.click(toggle(label))
+    await user.click(screen.getByLabelText('Schließen'))
+    await user.click(screen.getByLabelText('Noten vergrößern'))
+    close()
+    db.set('choir-voice-v1',{voice:'soprano',offset:93})
+    await open()
+    expect(chosen('Stimmlage')).toBe('soprano')
+    expect(chosen('Schlüssel')).toBe('combined_alternate')
+    expect(chosen('Training')).toBe('sing')
+    expect(chosen('Stufen')).toBe('auto_fade_hints')
+    expect(chosen('Zählzeiten')).toBe('eighth')
+    for (const label of ['Nur im ersten Durchlauf','Leiser Achtelklick','Live-Notensystem','Klavierbegleitung'])
+      expect(toggle(label).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('zoom').textContent).toBe('1.125')
+  })
+  it('speichert Loop, Stimme und Mischung nur für das aktuelle Stück und setzt die Regler dauerhaft zurück',async()=>{
+    db.set('choir-voice-v1',{voice:'soprano',offset:82})
+    db.set('sheet:test',solo)
+    const {user,close}=await open(choir)
+    await user.selectOptions(screen.getByLabelText('Training'),'Phrasen-Loop')
+    await user.selectOptions(screen.getByLabelText('Meine Stimme'),'Bass')
+    await user.selectOptions(screen.getByLabelText('Bewertungsstrenge'),'Präzise')
+    await user.selectOptions(screen.getByLabelText('Von Takt'),'5')
+    await user.selectOptions(screen.getByLabelText('Bis Takt'),'7')
+    await user.selectOptions(screen.getByLabelText('Transposition'),'-2')
+    await user.click(toggle('Tempo-Rampe'))
+    await user.selectOptions(screen.getByLabelText('Zieltempo'),'85')
+    await user.click(toggle('Eigenaufnahme'))
+    await user.click(screen.getByText('Stimmen mischen'))
+    await user.click(screen.getByText('Chor-Karaoke'))
+    close()
+    const other=await open()
+    expect(chosen('Schlüssel')).toBe('treble')
+    expect(chosen('Transposition')).toBe('0')
+    expect(chosen('Von Takt')).toBe('1')
+    expect(toggle('Eigenaufnahme').getAttribute('aria-checked')).toBe('false')
+    expect(chosen('Zieltempo')).toBe('85')
+    other.close()
+    const second=await open(choir)
+    expect(chosen('Von Takt')).toBe('5')
+    expect(chosen('Bis Takt')).toBe('7')
+    expect(chosen('Transposition')).toBe('-2')
+    expect(chosen('Meine Stimme')).toBe('P4-V1')
+    expect(toggle('Eigenaufnahme').getAttribute('aria-checked')).toBe('true')
+    expect((screen.getByLabelText('Lautstärke Bass') as HTMLInputElement).value).toBe('0')
+    await user.click(screen.getByText('Standard wiederherstellen'))
+    expect(chosen('Training')).toBe('wait')
+    second.close()
+    await open(choir)
+    expect(chosen('Training')).toBe('wait')
+    expect(chosen('Meine Stimme')).toBe('P1-V1')
+    expect(chosen('Transposition')).toBe('0')
+    expect(db.get('choir-voice-v1')).toEqual({voice:'soprano',offset:82})
+    expect(db.get('sheet:test')).toEqual(solo)
+    expect(db.get('choir-scoring-strictness-v1')).toBe('choir')
+  })
+  it('stellt die Bibliotheksfilter wieder her',async()=>{
+    const user=userEvent.setup()
+    const view=render(<Library back={vi.fn()}/>)
+    await user.click(await screen.findByText('F-Dur'))
+    view.unmount()
+    render(<Library back={vi.fn()}/>)
+    await waitFor(()=>expect(screen.getByText('F-Dur').getAttribute('aria-pressed')).toBe('true'))
+  })
+  it('verwendet bei alten Partituren den bestehenden IndexedDB-Schlüssel auch bei gleichem Titel',async()=>{
+    const user=userEvent.setup()
+    const legacy={title:'Chorstück',xml:evening,builtIn:false}
+    vi.mocked(entries).mockResolvedValue([['sheet:one',legacy],['sheet:two',legacy]])
+    render(<Library back={vi.fn()}/>)
+    async function select(index:number) {
+      await user.click((await screen.findAllByText('Chorstück'))[index]!)
+      await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+    }
+    async function back() {
+      await user.click(screen.getByLabelText('Schließen'))
+      await user.click(screen.getByLabelText('Zur Bibliothek'))
+    }
+    await select(0)
+    await user.selectOptions(screen.getByLabelText('Transposition'),'-3')
+    await back()
+    await select(1)
+    expect(chosen('Transposition')).toBe('0')
+    await back()
+    await select(0)
+    expect(chosen('Transposition')).toBe('-3')
+    expect([...db.keys()]).toEqual(['choir-piece-v1:sheet:one'])
+  })
+  it('merkt sich Einsingen und Metronom getrennt vom Notenblatt',async()=>{
+    const user=userEvent.setup()
+    const props={voice:'bass' as const,select:vi.fn(),back:vi.fn(),alreadyAwake:false}
+    const view=render(<Practice {...props}/>)
+    await user.click(await screen.findByLabelText('Übung einstellen'))
+    await user.click(screen.getByRole('button',{name:'Metronom'}))
+    await user.click(screen.getByLabelText('Schneller'))
+    await user.click(toggle('Leiser Achtelklick'))
+    view.unmount()
+    render(<Practice {...props}/>)
+    await user.click(await screen.findByLabelText('Übung einstellen'))
+    expect(screen.getByRole('button',{name:'Metronom'}).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('status').textContent).toBe('84 BPM')
+    expect(toggle('Leiser Achtelklick').getAttribute('aria-checked')).toBe('true')
+    await user.click(screen.getByText('Standard wiederherstellen'))
+    expect(screen.getByRole('button',{name:'Einsingen'}).getAttribute('aria-pressed')).toBe('true')
+  })
+  it('ignoriert ungültige Einzelfelder und behält gültige Werte',async()=>{
+    db.set('choir-reader-v1',{layout:'unknown',mode:'sing',zoom:999,bpm:-4,countMode:'eighth',live:'no'})
+    db.set('choir-piece-v1:6-C',{from:999,to:-1,transpose:50,custom:[null]})
+    await open()
+    expect(chosen('Schlüssel')).toBe('bass')
+    expect(chosen('Training')).toBe('sing')
+    expect(chosen('Zählzeiten')).toBe('eighth')
+    expect(chosen('Transposition')).toBe('0')
+    expect(screen.getByTestId('zoom').textContent).toBe('1')
+    expect(toggle('Live-Notensystem').getAttribute('aria-checked')).toBe('false')
+  })
+  it('bleibt bei gesperrtem Speicher bedienbar',async()=>{
+    vi.mocked(get).mockRejectedValue(new Error('blocked'))
+    vi.mocked(set).mockRejectedValue(new Error('blocked'))
+    const {user}=await open()
+    await user.selectOptions(screen.getByLabelText('Schlüssel'),'Violinschlüssel')
+    expect(chosen('Schlüssel')).toBe('treble')
+    expect(await screen.findByText(/nur für diese Sitzung/)).toBeTruthy()
+  })
+})

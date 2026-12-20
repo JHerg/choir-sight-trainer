@@ -8,6 +8,8 @@ import { majorKeys, type MajorKey } from '../core/theoryHelpers'
 import { BottomSheet } from './BottomSheet'
 import { NoteName } from './NoteName'
 import { useScreenWakeLock } from './useScreenWakeLock'
+import { practiceDefaults, practiceStore } from '../storage/preferences'
+import { usePreference } from './usePreference'
 import './practice.css'
 
 const modes = {
@@ -40,11 +42,9 @@ function countdown(seconds: number) {
 }
 
 export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
-  const [choices, setChoices] = useState<Omit<PracticeOptions, 'voice'>>({
-    mode: 'warmup', bpm: 80, key: 'C', prelude: true, click: true,
-  })
-  const { mode, bpm, key, prelude, click } = choices
-  const [subdivision,setSubdivision] = useState(false)
+  const settings=usePreference(practiceStore,practiceDefaults)
+  const choices=settings.value
+  const { mode, bpm, key, prelude, click, subdivision } = choices
   const plan = useMemo(() => createPractice({ ...choices, voice }), [choices, voice])
   const player = useRef<PracticePlayer | null>(null)
   const [state, setState] = useState<State>('idle')
@@ -54,7 +54,7 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
   useEffect(() => () => player.current?.stop(), [])
 
   function change(update: Partial<typeof choices>) {
-    setChoices(current => ({ ...current, ...update }))
+    settings.change(update)
     setState('idle')
   }
 
@@ -105,6 +105,7 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
     }
   }
 
+  if (!settings.ready) return null
   return (
     <main className="practice">
       <div className="practice-dial">
@@ -167,9 +168,11 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
             {!solo && <button role="switch" aria-checked={click} onClick={() => change({ click: !click })}>
               Metronom<span className="switch" />
             </button>}
-            {(solo || click) && <button role="switch" aria-checked={subdivision} onClick={() => setSubdivision(!subdivision)}>
+            {(solo || click) && <button role="switch" aria-checked={subdivision} onClick={() => change({subdivision:!subdivision})}>
               Leiser Achtelklick<span className="switch" />
             </button>}
+            {settings.failed && <p>Die Auswahl gilt nur für diese Sitzung.</p>}
+            <button className="restore-options" onClick={()=>change(practiceDefaults)}>Standard wiederherstellen</button>
           </fieldset>
         </BottomSheet>
       </div>

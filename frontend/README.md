@@ -1,6 +1,27 @@
-# Chorraum · Gate 4
+# Chorraum · Gate 5
 
-Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal, ohne Aufnahme oder Übertragung.
+Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal. Die optionale Eigenaufnahme im Lesetraining bleibt im Arbeitsspeicher.
+
+## Gespeicherte Einstellungen
+
+Auf demselben Gerät und unter derselben Browseradresse merkt sich Chorraum die zuletzt gewählte Tonart der Bibliothek, den Notenzoom, den Trainingsmodus, die Lernhilfen, die Bewertungsstrenge und die Tempoeinstellungen. Solange du keinen Schlüssel gewählt hast, beginnen die einstimmigen Übungen für Bass und Tenor im Bassschlüssel, für Alt und Sopran im Violinschlüssel. Deine eigene Schlüsselwahl hat Vorrang. Importierte Partituren behalten ihre notierten Schlüssel.
+
+Stimme und Mischung im Chor, Taktbereich, Transposition und der Schalter für die Eigenaufnahme gelten je Stück. Das Öffnen eines Stücks startet weder das Mikrofon noch eine Aufnahme. Die Audiodaten bleiben ausschließlich im Arbeitsspeicher.
+
+**Standard wiederherstellen** unten im Notenmenü setzt den Bibliotheksfilter, die allgemeinen Lesetrainingseinstellungen und die Auswahl für das aktuelle Stück zurück. Andere Stücke behalten ihre eigenen Einstellungen. Im Einsingmenü setzt die Schaltfläche nur die dortigen Übungseinstellungen zurück. Dein Stimmprofil, die Kalibrierung und deine Partituren bleiben erhalten.
+
+## Vierstimmige Chorprobe
+
+Öffne **Bibliothek → Chorprobe → Abend am Fluss · SATB** und setze Kopfhörer auf. Wähle **Im Takt** und öffne das Reglermenü. Unter **Meine Stimme** wählst du die Linie, die du singen willst. Die App zeigt zunächst nur deine Stimme. **Alle Stimmen zeigen** blendet die übrigen Stimmen mit 30 % Deckkraft ein. Über **Transposition** verschiebst du die gesamte Partitur und alle klingenden Stimmen um bis zu sechs Halbtöne.
+
+**Stimmen mischen** öffnet die Lautstärke für jede Stimme sowie Solo, Stumm und die Klangwahl zwischen Klavier, Cello und Fläche. Lautstärke und Schalter lassen sich auch während der Wiedergabe ändern. Die Werte für deine Stimme und die übrigen Stimmen sind bei **Solo lernen** 100 % / 0 %, bei **Fokus-Probe** 100 % / 25 %, bei **Stütze leise** 35 % / 75 % und bei **Chor-Karaoke** 0 % / 80 %.
+
+- **Phrasen-Loop** spielt die ausgewählten Takte vor, zählt einen Takt ein und bewertet das Nachsingen. Beginne mit Takt 5 bis 8 bei 80 BPM. Aktiviere die **Tempo-Rampe** mit Zieltempo 85 BPM. Ab 85 % der Punkte steigt das Tempo um 5 BPM bis zum Ziel. Ein erfolgreicher Durchlauf im Zieltempo beendet die Schleife. Ohne Rampe wiederholt sich die Phrase bis zum Stoppen.
+- **Führung ausblenden** führt durch drei Durchläufe mit 100 %, 35 % und 0 % Führungsstimme. Die anderen Stimmen folgen dem Mixer.
+- **Prüfungs-Durchlauf** spielt das ganze Stück ohne Führungsstimme. Tippe in der farbigen Taktübersicht der Auswertung auf einen Takt, um ihn als Phrase nachzuüben.
+- **Reibung & Halten** gibt dir den ersten Ton deiner Stimme vor. Halte ihn nach dem Einzählen acht Schläge gegen eine Gegenstimme, die bis auf einen Halbton an deinen Ton heranrückt.
+
+Aktiviere vor dem Singen bei Bedarf **Eigenaufnahme**. Unter **Auswertung** kannst du zwischen **A · Referenz** und **B · Aufnahme** umschalten. Die Begleitung läuft an derselben Stelle weiter. Die Klatsch-Kalibrierung gleicht die Mikrofonlatenz aus. Stoppen im Loop zeigt den letzten vollständigen Durchlauf. Beim nächsten Start, Ändern der Trainingsauswahl oder Verlassen der Partitur wird die Aufnahme verworfen.
 
 ## Vom Blatt singen
 
@@ -12,7 +33,7 @@ Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach ein
 
 ### Singen und Rhythmus auswerten
 
-Öffne **Bibliothek → Punktierter Tanz → Reglersymbol → Training**. Bei einer Bewertung gibt es einen Takt zum Vorzählen. Mit Metronom oder Klavier Kopfhörer verwenden. Die Klatsch-Kalibrierung aus dem Probenraum korrigiert die Einsatzzeit. Der Browser wertet die Übung lokal aus und speichert keine Mikrofonaufnahme.
+Öffne **Bibliothek → Punktierter Tanz → Reglersymbol → Training**. Bei einer Bewertung gibt es einen Takt zum Vorzählen. Mit Metronom oder Klavier Kopfhörer verwenden. Die Klatsch-Kalibrierung aus dem Probenraum korrigiert die Einsatzzeit. Der Browser wertet die Übung lokal aus. Die Eigenaufnahme ist standardmäßig ausgeschaltet.
 
 - **Singen mit Bewertung** prüft die Tonhöhe, die Tonruhe, den Einsatz und die Haltedauer. Die optionale Intonationskurve zeigt die letzten drei Sekunden relativ zum Zielton. Die Mitte entspricht der Zielhöhe, senkrechte Striche markieren Notenwechsel. Die Kurve teilt sich den Platz mit dem optionalen Live-Notensystem.
 - **Rhythmus · Ta** berücksichtigt Einsatz und Dauer unabhängig von der Tonhöhe. In Takt 2 und 5 von „Punktierter Tanz“ drei Schläge halten und auf der Vier schweigen.
@@ -33,7 +54,7 @@ Beim Legato bewertet die App jeden Ton einzeln. Kurze Atempausen sind erlaubt. E
 
 ### Eigene Noten
 
-Das Importsymbol in der Bibliothek öffnet lokale MusicXML-Dateien im Format `.xml`, `.musicxml` und `.mxl` (bis 5 MB). Die Partitur bleibt im Browser in IndexedDB. Für das Lesetraining die gewünschte Melodiestimme am besten einzeln als `score-partwise` exportieren. Bei mehrstimmigen Dateien liest die App die erste Linie der ersten Partie in geschriebener Reihenfolge, ohne Wiederholungen auszuspielen. Eigene Noten behalten ihre Schlüssel. Der Schlüsselwechsel als Übungsvariante ist für die 18 mitgelieferten Stücke verfügbar.
+Das Importsymbol in der Bibliothek öffnet lokale MusicXML-Dateien im Format `.xml`, `.musicxml` und `.mxl` (bis 5 MB). Exportiere den Chorsatz als `score-partwise`, möglichst mit benannten Stimmen. Die Partitur bleibt in IndexedDB. Die App trennt Partien, Notenzeilen und Stimmen, auch in gemeinsamen Systemen. Bei unbeschrifteten Stimmen wird die Zuordnung aus Reihenfolge, Schlüssel und Stimmlage abgeleitet. Prüfe sie über **Solo lernen**. Wiederholungen werden in geschriebener Reihenfolge gelesen. Die Originaldatei bleibt bei der Transposition und beim Üben unverändert. Die vier Schlüsselvarianten sind für die 18 einstimmigen Übungen verfügbar.
 
 Die Übungsdateien in `public/exercises/` und ihr Katalog lassen sich mit `node scripts/exercises.mjs` aus den enthaltenen Melodien neu erzeugen.
 
