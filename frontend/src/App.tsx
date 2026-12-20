@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, LibraryBig, Moon, Music2, SlidersHorizontal, Sun } from 'lucide-react'
+import { LibraryBig, Moon, Music2, SlidersHorizontal, Sun } from 'lucide-react'
+import { Library } from './ui/Library'
 import { BottomSheet } from './ui/BottomSheet'
 import { VoiceCheck } from './ui/VoiceCheck'
 import { useScreenWakeLock } from './ui/useScreenWakeLock'
@@ -98,16 +99,7 @@ export default function App() {
       {inRoom ? (
         <VoiceCheck openLibrary={() => setPage('Bibliothek')} alreadyAwake={keepAwake} />
       ) : (
-        <main>
-          <LibraryBig className="empty-library" aria-hidden="true" />
-          <div className="intro" aria-live="polite">
-            <h1 className="font-editorial">Deine Bibliothek</h1>
-            <p>Hier sind noch keine Partituren abgelegt.</p>
-          </div>
-          <button className="primary" onClick={() => setPage('Probenraum')}>
-            <ArrowLeft size={20} /> Zum Probenraum
-          </button>
-        </main>
+        <Library back={() => setPage('Probenraum')} />
       )}
     </div>
   )

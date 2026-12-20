@@ -29,6 +29,14 @@ function padSample(context: AudioContext, midi: number) {
   return buffer
 }
 
+export function loadPiano(context: AudioContext) {
+  return new SplendidGrandPiano(context, {
+    baseUrl: import.meta.env.BASE_URL + 'sounds/piano', formats: ['m4a'], detune: -7, decayTime: 0.16,
+    notesToLoad: { notes: pianoRoots, velocityRange: [76, 76], fallback: 'nearest' },
+    destination: channel(context, 0.65, 0), volume: 115,
+  })
+}
+
 export class MultiTrackMixer {
   private readonly context: AudioContext
   private readonly click: GainNode
@@ -44,11 +52,7 @@ export class MultiTrackMixer {
     }
     const base = import.meta.env.BASE_URL + 'sounds/'
     this.instruments = {
-      piano: new SplendidGrandPiano(context, {
-        baseUrl: base + 'piano', formats: ['m4a'], detune: -7, decayTime: 0.16,
-        notesToLoad: { notes: pianoRoots, velocityRange: [76, 76], fallback: 'nearest' },
-        destination: channel(context, 0.65, 0), volume: 115,
-      }),
+      piano: loadPiano(context),
       cello: new Sampler(context, {
         buffers: Object.fromEntries(celloRoots.map(n => [Note.fromMidi(n), base + 'cello/' + n + '.mp3'])),
         destination: channel(context, 2.4, -0.24), decayTime: 0.18, volume: 120,

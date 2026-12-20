@@ -1,0 +1,110 @@
+[
+  {
+    "title": "Erste Schritte",
+    "level": 1,
+    "key": "C",
+    "file": "1-C.mxl"
+  },
+  {
+    "title": "Erste Schritte",
+    "level": 1,
+    "key": "G",
+    "file": "1-G.mxl"
+  },
+  {
+    "title": "Erste Schritte",
+    "level": 1,
+    "key": "F",
+    "file": "1-F.mxl"
+  },
+  {
+    "title": "Die Tonleiter",
+    "level": 2,
+    "key": "C",
+    "file": "2-C.mxl"
+  },
+  {
+    "title": "Die Tonleiter",
+    "level": 2,
+    "key": "G",
+    "file": "2-G.mxl"
+  },
+  {
+    "title": "Die Tonleiter",
+    "level": 2,
+    "key": "F",
+    "file": "2-F.mxl"
+  },
+  {
+    "title": "Dreiklang",
+    "level": 3,
+    "key": "C",
+    "file": "3-C.mxl"
+  },
+  {
+    "title": "Dreiklang",
+    "level": 3,
+    "key": "G",
+    "file": "3-G.mxl"
+  },
+  {
+    "title": "Dreiklang",
+    "level": 3,
+    "key": "F",
+    "file": "3-F.mxl"
+  },
+  {
+    "title": "Terzen im Wechsel",
+    "level": 4,
+    "key": "C",
+    "file": "4-C.mxl"
+  },
+  {
+    "title": "Terzen im Wechsel",
+    "level": 4,
+    "key": "G",
+    "file": "4-G.mxl"
+  },
+  {
+    "title": "Terzen im Wechsel",
+    "level": 4,
+    "key": "F",
+    "file": "4-F.mxl"
+  },
+  {
+    "title": "Quarten und Quinten",
+    "level": 5,
+    "key": "C",
+    "file": "5-C.mxl"
+  },
+  {
+    "title": "Quarten und Quinten",
+    "level": 5,
+    "key": "G",
+    "file": "5-G.mxl"
+  },
+  {
+    "title": "Quarten und Quinten",
+    "level": 5,
+    "key": "F",
+    "file": "5-F.mxl"
+  },
+  {
+    "title": "Punktierter Tanz",
+    "level": 6,
+    "key": "C",
+    "file": "6-C.mxl"
+  },
+  {
+    "title": "Punktierter Tanz",
+    "level": 6,
+    "key": "G",
+    "file": "6-G.mxl"
+  },
+  {
+    "title": "Punktierter Tanz",
+    "level": 6,
+    "key": "F",
+    "file": "6-F.mxl"
+  }
+]

@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ChevronRight, FileMusic, Import } from 'lucide-react'
+import { entries, set } from 'idb-keyval'
+import catalog from '../exercises.json'
+import { decodeScore, maxScoreBytes, readMusicXml } from '../core/musicXmlParser'
+import { Reader } from './Reader'
+import './library.css'
+
+export interface Piece { title: string, xml: string, builtIn: boolean }
+
+export function Library({ back }: { back: () => void }) {
+  const [key, setKey] = useState('C')
+  const [selected, select] = useState<Piece>()
+  const [saved, setSaved] = useState<Piece[]>([])
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    let closed = false
+    void Promise.resolve().then(() => entries<string, Piece>()).then(items => {
+      if (!closed) setSaved(items.filter(([id]) => String(id).startsWith('sheet:')).map(([,piece]) => piece))
+    }).catch(() => {})
+    return () => { closed = true }
+  }, [])
+
+  async function open(item: File | typeof catalog[number]) {
+    setLoading(true)
+    setMessage('')
+    try {
+      const builtIn = 'file' in item
+      if (!builtIn && item.size > maxScoreBytes) throw Error('Bitte wähle eine Datei bis 5 MB.')
+      const data = builtIn ? await fetch(import.meta.env.BASE_URL+'exercises/'+item.file) : item
+      const xml = decodeScore(new Uint8Array(await data.arrayBuffer()))
+      const score = readMusicXml(xml)
+      const title = builtIn ? item.title + ' · ' + key + '-Dur' : score.title || item.name.replace(/\.[^.]+$/, '')
+      const piece = {xml, title, builtIn}
+      if (!builtIn && !saved.some(p => p.xml === xml)) {
+        setSaved(previous => [piece,...previous])
+        try { await set('sheet:' + crypto.randomUUID(),piece) }
+        catch { setMessage('Diese Partitur bleibt nur bis zum Verlassen der Bibliothek verfügbar.') }
+      }
+      select(piece)
+    } catch (reason) {
+      setMessage(reason instanceof Error && reason.message.startsWith('Bitte') ? reason.message :
+        'Partitur nicht lesbar. Bitte wähle eine MusicXML-Datei im Format XML oder MXL.')
+    } finally { setLoading(false) }
+  }
+
+  if (selected) return <Reader piece={selected} back={() => select(undefined)} />
+  return (
+    <main className="library">
+      <div className="library-head">
+        <button className="icon-button" aria-label="Zum Probenraum" onClick={back}><ArrowLeft /></button>
+        <h1 className="font-editorial">Deine Bibliothek</h1>
+        <button className="import" aria-label="MusicXML importieren" disabled={loading} onClick={() => file.current?.click()}>
+          <Import size={20} /><span>Importieren</span>
+        </button>
+        <input ref={file} type="file" hidden accept=".xml,.musicxml,.mxl" onChange={event => {
+          const picked = event.target.files?.[0]
+          event.target.value = ''
+          if (picked) void open(picked)
+        }} />
+      </div>
+      {(loading || message) && <p role="status">{loading ? 'Partitur wird geöffnet …' : message}</p>}
+      <div className="key-choice" role="group" aria-label="Tonart">
+        {['C','G','F'].map(k => <button key={k} aria-pressed={key === k} disabled={loading}
+          onClick={() => setKey(k)}>{k}-Dur</button>)}
+      </div>
+      {catalog.filter(item => item.key === key).map(item =>
+        <button className="piece-row" key={item.file} disabled={loading} onClick={() => void open(item)}>
+          <span className="level">0{item.level}</span>
+          <span>{item.title}</span>
+          <ChevronRight size={18} />
+        </button>
+      )}
+      <h2 className="font-editorial">Eigene Partituren</h2>
+      {!saved.length && <p>Öffne eine MusicXML-Datei (.xml oder .mxl) über das Importsymbol oben.</p>}
+      {saved.map((item,i) => <button className="piece-row" key={i} disabled={loading} onClick={() => select(item)}>
+        <FileMusic size={20} /><span>{item.title}</span><ChevronRight size={18} />
+      </button>)}
+    </main>
+  )
+}

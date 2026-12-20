@@ -6,14 +6,14 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ command, mode }) => ({
   // The worklet is loaded on demand. Prebundle its dependency before the first mic gesture.
-  optimizeDeps: { include: ['pitchy'] },
+  optimizeDeps: { include: ['pitchy', 'opensheetmusicdisplay'] },
   plugins: [
     react(),
     tailwindcss(),
     command === 'serve' && mode !== 'test' && mkcert(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/chorraum.svg', 'sounds/**/*.{m4a,mp3}'],
+      includeAssets: ['icons/chorraum.svg', 'sounds/**/*.{m4a,mp3}', 'exercises/*.mxl'],
       manifest: {
         name: 'Chorraum – Vom-Blatt-Singen',
         short_name: 'Chorraum',

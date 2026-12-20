@@ -1,6 +1,20 @@
-# Chorraum · Gate 2
+# Chorraum · Gate 3
 
-Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal, ohne Aufnahme oder Übertragung. Die Bibliothek ist noch leer.
+Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal, ohne Aufnahme oder Übertragung.
+
+## Vom Blatt singen
+
+1. In der **Bibliothek** eine Tonart und eine der sechs Schwierigkeitsstufen wählen. Der Einstieg **Erste Schritte** in C-Dur wechselt taktweise zwischen Violin- und Bassschlüssel.
+2. Unter dem Notenblatt **Im Takt** wählen und die Melodie am Klavier anhören. Der Cursor folgt der Audiouhr. Mit **−** und **+** die Notengröße anpassen. Drehen des Geräts setzt die Übung an derselben Stelle fort.
+3. Im Modus **Warten** das Mikrofon antippen. Der Cursor geht nach mindestens 300 ms auf dem Zielton weiter. Stille und falsche Töne unterbrechen die Haltezeit. Pausen werden im Warte-Modus übersprungen.
+4. Über das Reglersymbol unten rechts den Schlüssel, die Stimmlage, die Oktave und die Stufenhilfe einstellen. Im großen System wandert die Melodie zwischen zwei Notenzeilen. Bei angepasster Oktave singen Bass und Tenor die Violinschlüsselzeile eine Oktave tiefer, Alt und Sopran die Basszeile eine Oktave höher. Die Einstellung **Wie notiert** folgt der Partitur.
+5. **1–7 im ersten Durchlauf** blendet die Zahlen nach dem vollständigen Durchlauf aus. Alternativ bleiben Zahlen oder Do–Re–Mi sichtbar. Das kleine Live-Notensystem ist standardmäßig aus. Wenn du es beim Klavierspiel einschaltest, verwende Kopfhörer.
+
+### Eigene Noten
+
+Das Importsymbol in der Bibliothek öffnet lokale MusicXML-Dateien im Format `.xml`, `.musicxml` und `.mxl` (bis 5 MB). Die Partitur bleibt im Browser in IndexedDB. Für das Lesetraining die gewünschte Melodiestimme am besten einzeln als `score-partwise` exportieren. Bei mehrstimmigen Dateien liest die App die erste Linie der ersten Partie in geschriebener Reihenfolge, ohne Wiederholungen auszuspielen. Eigene Noten behalten ihre Schlüssel. Der Schlüsselwechsel als Übungsvariante ist für die 18 mitgelieferten Stücke verfügbar.
+
+Die Übungsdateien in `public/exercises/` und ihr Katalog lassen sich mit `node scripts/exercises.mjs` aus den enthaltenen Melodien neu erzeugen.
 
 ## Stimme und Kalibrierung
 

@@ -29,6 +29,8 @@ export class AudioEngine {
     this.callbacks = callbacks
   }
 
+  get audioContext() { return this.context }
+
   // Called directly from the start button so Safari still has user activation.
   async start() {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {

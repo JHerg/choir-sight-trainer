@@ -1,0 +1,44 @@
+.shell main.library {
+  display: block;
+  justify-items: stretch;
+  width: min(100%, 752px);
+  margin: 0 auto;
+  text-align: left;
+}
+.library-head, .piece-row, .key-choice { display: flex; align-items: center; gap: 16px; }
+.library-head h1 { flex: 1; }
+.library-head .icon-button { display: none; }
+.stand .library-head .icon-button { display: inline-flex; }
+.library .import { background: var(--bg-surface); color: var(--accent-primary); padding: 0 16px; border-radius: 32px; }
+.library .key-choice {
+  padding: 0;
+  gap: 0;
+  margin: 24px auto 16px;
+  background: var(--bg-surface);
+  border-radius: 32px;
+}
+.key-choice button { flex: 1; color: var(--text-secondary); border-radius: 32px; }
+.key-choice button[aria-pressed=true] { color: var(--bg-canvas); background: var(--accent-primary); }
+.piece-row {
+  border-radius: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  width: 100%;
+  min-height: 64px;
+  padding: 8px;
+  text-align: left;
+  font-size: 18px;
+}
+.piece-row span:not(.level) { flex: 1; overflow-wrap: anywhere; }
+.piece-row .level { color: var(--text-secondary); font-size: 15px; }
+.piece-row svg { color: var(--accent-primary); }
+.library h2 { font-size: 26px; margin-top: 32px; }
+.library p { margin: 8px 0; font-size: 16px; text-wrap: pretty; }
+@media (hover: hover) {
+  .piece-row:hover { background: var(--bg-surface); }
+}
+@media (max-width: 700px) {
+  .library .import { padding: 0; }
+  .library .import span { display: none; }
+  .library-head { gap: 8px; }
+  .library-head h1 { font-size: clamp(24px, 7.5vw, 32px); }
+}

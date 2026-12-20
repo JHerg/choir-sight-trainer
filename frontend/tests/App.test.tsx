@@ -5,13 +5,19 @@ import App from '../src/App'
 import { media } from './setup'
 
 describe('App-Shell', () => {
-  it('navigiert zwischen leerem Probenraum und Bibliothek', async () => {
+  it('navigiert zur Bibliothek und wechselt zwischen den sechs Übungen jeder Tonart', async () => {
     const user = userEvent.setup()
     render(<App />)
     expect(screen.getByText('Probenraum').getAttribute('aria-current')).toBe('page')
     await user.click(screen.getByRole('button', { name: 'Bibliothek' }))
     expect(screen.getByText('Bibliothek').getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('heading').textContent).toBe('Deine Bibliothek')
+    expect(screen.getByRole('heading',{level:1}).textContent).toBe('Deine Bibliothek')
+    for (const key of ['G-Dur','F-Dur','C-Dur']) {
+      const option = screen.getByRole('button',{name:key})
+      await user.click(option)
+      expect(option.getAttribute('aria-pressed')).toBe('true')
+      expect(screen.getAllByRole('button',{name:/^0[1-6]/})).toHaveLength(6)
+    }
     await user.click(screen.getByText('Probenraum'))
     expect(screen.getByRole('heading').textContent).toBe('Dein Probenraum')
   })
@@ -59,7 +65,7 @@ describe('App-Shell', () => {
         media.dispatchEvent(new Event('change'))
       })
       expect(container.firstElementChild?.classList.contains('stand')).toBe(matches)
-      expect(screen.getByRole('heading').textContent).toBe('Deine Bibliothek')
+      expect(screen.getByRole('heading',{level:1}).textContent).toBe('Deine Bibliothek')
     }
   })
 })
