@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.pfx
+.cert/
+*.log
+.DS_Store

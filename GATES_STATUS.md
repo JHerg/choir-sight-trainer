@@ -4,7 +4,7 @@
 
 | Gate | Bezeichnung | Status | Git-Commit | Bemerkungen / Testergebnis |
 | :--- | :--- | :--- | :--- | :--- |
-| **Gate 0** | Design-System, Projektgerüst & Mobile-First-Shell | `OFFEN` | – | Nächster Startpunkt |
+| **Gate 0** | Design-System, Projektgerüst & Mobile-First-Shell | `ABGENOMMEN` | `gate-0-design-system-shell` | Live-Abnahme und Screenshot-Review abgeschlossen. 8/8 Tests, Strict-Build, HTTPS und 31 Layout-Konfigurationen geprüft. |
 | **Gate 1** | Audio-Pipeline, Bass-Ringpuffer, Stimm-Profil & Klatsch-Kalibrierung | `OFFEN` | – | – |
 | **Gate 2** | Master-Clock, Mehrkanal-Audio, Kadenz-Vorspiel & 2-Min-Warmup | `OFFEN` | – | – |
 | **Gate 3** | OSMD-Notenbild, Schlüssel-Drills, Warte-Modus & Funktionsstufen | `OFFEN` | – | – |

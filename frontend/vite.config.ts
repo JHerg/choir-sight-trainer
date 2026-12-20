@@ -1,0 +1,32 @@
+import { defineConfig } from 'vitest/config'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import mkcert from 'vite-plugin-mkcert'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig(({ command, mode }) => ({
+  plugins: [
+    react(),
+    tailwindcss(),
+    command === 'serve' && mode !== 'test' && mkcert(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icons/chorraum.svg'],
+      manifest: {
+        name: 'Chorraum – Vom-Blatt-Singen',
+        short_name: 'Chorraum',
+        lang: 'de',
+        start_url: '/',
+        display: 'standalone',
+        background_color: '#FAF8F4',
+        theme_color: '#FAF8F4',
+        icons: [192, 512].map(size => ({
+          src: '/icons/chorraum-' + size + '.png',
+          type: 'image/png',
+          sizes: size + 'x' + size,
+        })),
+      },
+    }),
+  ],
+  test: { environment: 'jsdom', setupFiles: './tests/setup.ts' },
+}))
