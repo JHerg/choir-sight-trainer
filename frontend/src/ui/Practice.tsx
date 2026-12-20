@@ -44,6 +44,7 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
     mode: 'warmup', bpm: 80, key: 'C', prelude: true, click: true,
   })
   const { mode, bpm, key, prelude, click } = choices
+  const [subdivision,setSubdivision] = useState(false)
   const plan = useMemo(() => createPractice({ ...choices, voice }), [choices, voice])
   const player = useRef<PracticePlayer | null>(null)
   const [state, setState] = useState<State>('idle')
@@ -74,7 +75,7 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
       onEnd() { setState('done') },
       onError() { setState('error') },
     })
-    void player.current.start(plan)
+    void player.current.start(plan,subdivision)
   }
 
   const beat = plan.beats[index]
@@ -165,6 +166,9 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
             </button>}
             {!solo && <button role="switch" aria-checked={click} onClick={() => change({ click: !click })}>
               Metronom<span className="switch" />
+            </button>}
+            {(solo || click) && <button role="switch" aria-checked={subdivision} onClick={() => setSubdivision(!subdivision)}>
+              Leiser Achtelklick<span className="switch" />
             </button>}
           </fieldset>
         </BottomSheet>

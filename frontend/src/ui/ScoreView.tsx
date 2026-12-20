@@ -1,23 +1,36 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import type { Bar, CountMode } from '../core/counting'
+import type { Report } from '../core/scoringEngine'
+import { markScore } from './scoreMarks'
 
 interface Props {
   xml: string
+  bars: Bar[]
+  counts: CountMode
+  report?: Report
   index: number
   zoom: number
   ready: (value: boolean) => void
   failed: (message: string) => void
 }
 
-export function ScoreView({ xml, index, zoom, ready, failed }: Props) {
+export function ScoreView({ xml, bars, counts, report, index, zoom, ready, failed }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const move = useRef<() => void>(undefined)
   const target = useRef(index)
+  const reviewing = useRef(false)
+  const marks = useRef<() => void>(undefined)
   useLayoutEffect(() => {
+    marks.current = () => markScore(paper.current!,bars,counts,report)
+    if (move.current) marks.current()
+  }, [bars,counts,report])
+  useLayoutEffect(() => {
+    reviewing.current = !!report
     target.current = index
     move.current?.()
-  }, [index])
+  }, [index,report])
 
   useEffect(() => {
     const host = paper.current!
@@ -38,6 +51,12 @@ export function ScoreView({ xml, index, zoom, ready, failed }: Props) {
     function position() {
       if (!view || disposed) return
       const cursor = view.cursor
+      if (reviewing.current) {
+        cursor.hide()
+        viewport.scrollTop = 0
+        viewport.scrollLeft = 0
+        return
+      }
       if (current > target.current) {
         cursor.reset()
         current = 0
@@ -70,6 +89,7 @@ export function ScoreView({ xml, index, zoom, ready, failed }: Props) {
           view.Zoom = grand ? Math.min(scale, height / 233) : scale
           host.style.minWidth = Math.ceil(view.Zoom * 298) + 'px'
           view.render()
+          marks.current?.()
           view.cursor.reset()
           current = 0
           move.current = position
@@ -94,10 +114,11 @@ export function ScoreView({ xml, index, zoom, ready, failed }: Props) {
       const rules = view.EngravingRules
       rules.PageLeftMargin = grand ? 2.6 : 1
       rules.PageRightMargin = 1
-      rules.PageTopMargin = 2
+      rules.PageTopMargin = counts==='off' ? 2 : 5
       rules.PageBottomMargin = 2
-      rules.MinimumDistanceBetweenSystems = 5
+      rules.MinimumDistanceBetweenSystems = counts==='off' ? 5 : 8
       rules.LyricsHeight = 1.65
+      rules.FixedMeasureWidth = counts === 'eighth'
       await view.load(new DOMParser().parseFromString(xml,'application/xml'))
       if (!disposed) resize.observe(viewport)
     }
@@ -108,7 +129,7 @@ export function ScoreView({ xml, index, zoom, ready, failed }: Props) {
       move.current = undefined
       view?.destroy()
     }
-  }, [xml, zoom, ready, failed])
+  }, [xml, zoom, counts, ready, failed])
 
   return <div ref={box} className="score-scroll" role="region" aria-label="Notenblatt" tabIndex={0}>
     <div ref={paper} className="score-paper" />

@@ -80,12 +80,12 @@ export class MultiTrackMixer {
     }
   }
 
-  private tick(time: number, accent: boolean) {
+  tick(time: number, accent: boolean, subdivision = false) {
     const tone = this.context.createOscillator()
     const envelope = this.context.createGain()
-    tone.frequency.value = accent ? 1320 : 880
+    tone.frequency.value = subdivision ? 660 : accent ? 1320 : 880
     envelope.gain.setValueAtTime(0, time)
-    envelope.gain.linearRampToValueAtTime(accent ? 1 : 0.7, time + 0.002)
+    envelope.gain.linearRampToValueAtTime(subdivision ? 0.28 : accent ? 1 : 0.7, time + 0.002)
     envelope.gain.exponentialRampToValueAtTime(0.0001, time + 0.04)
     tone.connect(envelope).connect(this.click)
     tone.start(time)

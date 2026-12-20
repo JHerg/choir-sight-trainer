@@ -5,7 +5,8 @@ import type { ProcessorConfig, ProcessorEvent } from './pitchAnalysis'
 import { LatencyCalibrator } from './latencyCalibrator'
 
 type Callbacks = {
-  onReading: (frame: PitchFrame | null, raw: Reading) => void
+  onReading: (frame: PitchFrame | null, raw: Reading, level: number) => void
+  onClap?: (time: number) => void
   onBeat: (beat: number) => void
   onCalibration: (offset: number | null) => void
   onError: (message: string) => void
@@ -84,6 +85,7 @@ export class AudioEngine {
     if (this.disposed) return
     if (event.type === 'clap') {
       this.calibration?.clap(event.audioTime)
+      this.callbacks.onClap?.(event.audioTime)
       return
     }
     if (this.calibration) {
@@ -97,7 +99,7 @@ export class AudioEngine {
       }
       return
     }
-    this.callbacks.onReading(this.filter.push(event.reading), event.reading)
+    this.callbacks.onReading(this.filter.push(event.reading), event.reading, event.level)
   }
 
   setProfile(profile: SingerProfile) {

@@ -201,10 +201,16 @@ export interface NoteEvaluation {
 - **Abnahme:** Kombi-Übung (Violin/Bass) lässt sich im Warte-Modus ohne Zeitdruck Ton für Ton singen und im Takt-Modus synchron mit Klavier & Cursor abspielen.
 
 ### Gate 4 – Pitch-/Takt-Scoring, Rhythmus-Modus & Live-Pitch-Ribbon
+- **Zähl- und Haltedauer-Training** mit allen Optionen im Bottom-Sheet gemäß `DESIGN_SYSTEM.md`
+  - Zählzeiten direkt im Notenbild wahlweise aus, Viertel („1 2 3 4“) oder Achtel („1 + 2 + 3 + 4 +“). Auf Wunsch verschwinden sie ab Durchlauf 2. Eine ruhige Schlaganzeige betont die Eins.
+  - Das Metronom kann auf den Achtel-Zwischenzeiten („und“) leiser mitklicken.
+  - Im Modus `rhythm_only` gibt es neben dem Klatschen gesungene „Ta“-Silben auf beliebiger Tonhöhe. Trainiert werden Einsatz, Haltedauer langer und punktierter Noten sowie das rechtzeitige Absetzen vor Pausen.
+  - Die Auswertung nennt pro Note verständliche Hinweise wie „Einsatz zu früh“, „Einsatz zu spät“, „zu früh abgesetzt“, „zu lange gehalten“ oder „in die Pause gesungen“. Synthetische Vitest-Tests in `frontend/src/core/` sichern diese Fälle ab.
 - **Optionale Live-Referenz:** Mini-Notensystem und Pitch-Ribbon teilen sich den Bereich für Live-Feedback. Das Sichtbarkeitsbudget aus `DESIGN_SYSTEM.md` bleibt gewahrt. Im reinen Rhythmusmodus bleibt die Tonanzeige ausgeblendet.
 - **Umfang:** Vollständige `scoringEngine.ts` (100 % Vitest-getestet):
-  - **Intonation:** ±35 Cent Grün, ±36–60 Cent Gelb, >60 Cent Rot; 100–120 ms Einschwing- & 80 ms Auskling-Grace-Period; ab 65 % Trefferquote bestanden; systematischer Tendenz-Hinweis („im Schnitt X Cent zu tief/hoch“).
-  - **Rhythmus & Einsatz:** Onset-Delta ±90 ms (bereinigt um `calibratedLatencyMs`) + Haltedauer-Deckung.
+  - **Bewertungsstrenge** im Trainings-Bottom-Sheet mit lokaler Speicherung in IndexedDB. In der Reihenfolge Locker / Chor (Standard) / Präzise gelten die folgenden Grenzen.
+  - **Intonation** nach Median der Abweichung. Grün bis ±50 / 35 / 20 Cent, Gelb bis ±75 / 65 / 40 Cent. Einschwingen bis 150 ms (maximal 25 %), Ausklingen bis 80 ms (maximal 20 %). Grün zählt voll, Gelb zur Hälfte. Ab 65 % der Punkte ist der Durchlauf bestanden. Systematischer Tendenz-Hinweis („im Schnitt X Cent zu tief/hoch“).
+  - **Rhythmus und Einsatz** nach Korrektur um `calibratedLatencyMs`. Grün bis ±200 / 150 / 100 ms, Gelb bis ±320 / 260 / 180 ms. Sauber gehalten ab 55 / 65 / 80 % des Notenwerts. Überziehen zählt nur vor Pausen und am Stückende.
   - **Stabilität:** Tonruhe nach Einschwingphase.
   - Einfärbung der Notenköpfe in OSMD.
 - **Zusatz-Features:** **Isolierter Rhythmus- & Klatsch-Modus (`rhythm_only`)** ohne Pitch-Prüfung + **Live-Intonationskurve („Pitch-Ribbon“)** als ruhiges Canvas-Overlay.
@@ -216,6 +222,8 @@ export interface NoteEvaluation {
 - **Abnahme:** In einer 4-stimmigen Chor-MusicXML wird die Basslinie isoliert/fokussiert, Takte 5–8 mit Tempo-Rampe geübt, bewertet und per A/B-Vergleich im Chormix abgehört.
 
 ### Gate 6 – OMR-Scan-Pipeline (Kamera/PDF -> geprüftes MusicXML)
+- **Mehrseitige Chorsätze** ergänzen Einzelbilder und PDFs. Mehrere Seiten nacheinander fotografieren oder aus der Galerie wählen. Eine kurze Vorschau erlaubt es, die Reihenfolge zu prüfen und zu ändern, einzelne Seiten neu aufzunehmen oder zu löschen.
+- Das Frontend übergibt die zugeschnittenen und kontrastoptimierten Seiten in der bestätigten Reihenfolge als Stapel oder mehrseitiges PDF an den `omr-service`. Audiveris und `music21` erzeugen eine einzige durchgehende MusicXML-Partitur. Der `OmrQualityReport` ordnet Auffälligkeiten ihrer Quellseite und dem zugehörigen Takt in der Gesamtpartitur zu.
 - **Umfang:** Mobiler Kamera-/PDF-Upload (`accept="image/*"`, Rückkamera-Vorschlag) inkl. Zuschneiden, Perspektiv-Entzerrung und Kontrast-Optimierung im Browser (`jscanify`/Canvas). Separater Docker-Service (`omr-service/`): FastAPI + Audiveris + `music21`-Plausibilitätsprüfung (Taktsummen, Schlüssel, Vorzeichen) liefert MusicXML + `OmrQualityReport`. Gescannte Partituren werden in IndexedDB gespeichert, verdächtige Takte in OSMD gelb markiert und sofort vorspielbar gemacht.
 - **Abnahme:** Abfotografierte Notenseite wird in 10–20 Sekunden als spielbares MusicXML in OSMD gesetzt, Fehler-Takte sind gelb hervorgehoben.
 

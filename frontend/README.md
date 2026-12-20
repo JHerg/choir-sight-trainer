@@ -1,4 +1,4 @@
-# Chorraum · Gate 3
+# Chorraum · Gate 4
 
 Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal, ohne Aufnahme oder Übertragung.
 
@@ -9,6 +9,27 @@ Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach ein
 3. Im Modus **Warten** das Mikrofon antippen. Der Cursor geht nach mindestens 300 ms auf dem Zielton weiter. Stille und falsche Töne unterbrechen die Haltezeit. Pausen werden im Warte-Modus übersprungen.
 4. Über das Reglersymbol unten rechts den Schlüssel, die Stimmlage, die Oktave und die Stufenhilfe einstellen. Im großen System wandert die Melodie zwischen zwei Notenzeilen. Bei angepasster Oktave singen Bass und Tenor die Violinschlüsselzeile eine Oktave tiefer, Alt und Sopran die Basszeile eine Oktave höher. Die Einstellung **Wie notiert** folgt der Partitur.
 5. **1–7 im ersten Durchlauf** blendet die Zahlen nach dem vollständigen Durchlauf aus. Alternativ bleiben Zahlen oder Do–Re–Mi sichtbar. Das kleine Live-Notensystem ist standardmäßig aus. Wenn du es beim Klavierspiel einschaltest, verwende Kopfhörer.
+
+### Singen und Rhythmus auswerten
+
+Öffne **Bibliothek → Punktierter Tanz → Reglersymbol → Training**. Bei einer Bewertung gibt es einen Takt zum Vorzählen. Mit Metronom oder Klavier Kopfhörer verwenden. Die Klatsch-Kalibrierung aus dem Probenraum korrigiert die Einsatzzeit. Der Browser wertet die Übung lokal aus und speichert keine Mikrofonaufnahme.
+
+- **Singen mit Bewertung** prüft die Tonhöhe, die Tonruhe, den Einsatz und die Haltedauer. Die optionale Intonationskurve zeigt die letzten drei Sekunden relativ zum Zielton. Die Mitte entspricht der Zielhöhe, senkrechte Striche markieren Notenwechsel. Die Kurve teilt sich den Platz mit dem optionalen Live-Notensystem.
+- **Rhythmus · Ta** berücksichtigt Einsatz und Dauer unabhängig von der Tonhöhe. In Takt 2 und 5 von „Punktierter Tanz“ drei Schläge halten und auf der Vier schweigen.
+- **Rhythmus · Klatschen** erwartet einen Klatscher pro Note. Die Pausen bleiben frei. Die Tonhöhe und die Dauer des Klatschens spielen keine Rolle.
+- **Zählzeiten** schreibt Viertel oder Achtel über die Noten. **Nur im ersten Durchlauf** blendet diese Hilfe nach dem ersten vollständigen Durchlauf aus. Die betonte Eins, das Metronom und der leise Achtelklick lassen sich im selben Menü einstellen.
+
+Nach dem letzten Ton zeigen die Notenköpfe die Ergebnisse. **Auswertung** öffnet die Hinweise je Takt und Ton. Grün zählt voll, Gelb zur Hälfte. Rote und verpasste Noten bringen keine Punkte. Ab 65 % der möglichen Punkte ist der Durchlauf bestanden.
+
+Im Reglermenü erscheint bei bewerteten Übungen direkt unter **Training** die **Bewertungsstrenge**. Deine Wahl bleibt lokal in IndexedDB gespeichert. Beim Klatschen zählt nur der Einsatz, bei „Ta“ zusätzlich die Haltedauer.
+
+| Stufe | Tonhöhe grün / gelb bis | Einsatz grün / gelb bis | Sauber gehalten ab |
+| --- | --- | --- | --- |
+| Locker | ±50 / ±75 Cent | ±200 / ±320 ms | 55 % |
+| Chor (Standard) | ±35 / ±65 Cent | ±150 / ±260 ms | 65 % |
+| Präzise | ±20 / ±40 Cent | ±100 / ±180 ms | 80 % |
+
+Beim Legato bewertet die App jeden Ton einzeln. Kurze Atempausen sind erlaubt. Ein Überziehen zählt nur vor einer Pause oder am Stückende. Die Tonhöhe wird anhand der mittleren Abweichung (Median) beurteilt. Die ersten 150 ms und letzten 80 ms bleiben für Tonhöhe und Tonruhe außen vor, bei kurzen Noten höchstens 25 % am Anfang und 20 % am Ende.
 
 ### Eigene Noten
 
@@ -61,5 +82,6 @@ Die Abhängigkeiten sind nach der Ersteinrichtung bereits installiert. `npm run 
 ## Prüfen
 
 - `npm run test` startet Vitest einmalig.
+- `npm run test -- --coverage --coverage.include=src/core/scoringEngine.ts` misst zusätzlich die Testabdeckung der Auswertung.
 - `npm run build` prüft TypeScript im Strict-Modus und erzeugt die PWA in `dist/`.
 - `npm run preview` zeigt den letzten Build mit Manifest und Service Worker. Im normalen Entwicklungsmodus ist der Service Worker deaktiviert.

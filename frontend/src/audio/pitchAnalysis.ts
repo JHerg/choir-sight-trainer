@@ -1,10 +1,10 @@
 import { PitchDetector } from 'pitchy'
-import { minimumVolume, type Reading } from '../core/pitchSmoothing'
+import { minimumVolume, pitchHopSeconds, type Reading } from '../core/pitchSmoothing'
 import type { SingerProfile } from '../core/types'
 
 export type BufferSize = SingerProfile['workletBufferSize']
 export type ProcessorConfig = { sampleRate: number, size: BufferSize }
-export type ProcessorEvent = { type: 'pitch', reading: Reading } | { type: 'clap', audioTime: number }
+export type ProcessorEvent = { type: 'pitch', reading: Reading, level: number } | { type: 'clap', audioTime: number }
 
 function rms(samples: Float32Array) {
   let sum = 0
@@ -20,13 +20,16 @@ export class PitchAnalysis {
   private readonly hop: number
   private cursor = 0
   private remaining: number
+  private energy = 0
+  private count = 0
+  level = 0
 
   constructor(rate: number, size: BufferSize) {
     this.rate = rate
     this.ring = new Float32Array(size)
     this.samples = new Float32Array(size)
     this.detector = PitchDetector.forFloat32Array(size)
-    this.hop = Math.round(rate * 0.012)
+    this.hop = Math.round(rate * pitchHopSeconds)
     this.remaining = size
   }
 
@@ -34,9 +37,15 @@ export class PitchAnalysis {
     let reading: Reading | null = null
     for (let i = 0; i < block.length; i++) {
       this.ring[this.cursor] = block[i]!
+      this.energy += block[i]! ** 2
+      this.count++
       this.cursor = (this.cursor + 1) % this.ring.length
       if (--this.remaining > 0) continue
       this.remaining = this.hop
+      // Short envelope for attacks/releases, independent of the longer bass pitch window.
+      this.level = Math.sqrt(this.energy / this.count)
+      this.energy = 0
+      this.count = 0
       // The write cursor now points to the oldest sample.
       this.samples.set(this.ring.subarray(this.cursor))
       this.samples.set(this.ring.subarray(0, this.cursor), this.ring.length - this.cursor)

@@ -23,6 +23,18 @@ export function noteName(midiFloat: number) {
 }
 
 export const minimumVolume = 0.003
+export const pitchHopSeconds = .012
+
+function medianSize(voice: VoiceRole) {
+  return voice === 'bass' ? 5 : 3
+}
+
+// Pitch describes the centre of the analysis window and the median history.
+// The independent level envelope and the calibrated device latency stay unchanged.
+export function pitchDelaySeconds(profile: SingerProfile, sampleRate: number) {
+  const hop = Math.round(sampleRate * pitchHopSeconds)
+  return (profile.workletBufferSize/2 + Math.floor(medianSize(profile.voiceRole)/2)*hop)/sampleRate
+}
 
 export class PitchSmoother {
   private readonly profile: SingerProfile
@@ -42,7 +54,7 @@ export class PitchSmoother {
     }
 
     this.recent.push(hz)
-    if (this.recent.length > (voiceRole === 'bass' ? 5 : 3)) this.recent.shift()
+    if (this.recent.length > medianSize(voiceRole)) this.recent.shift()
     if (this.recent.length < 3) return null
     const sorted = [...this.recent].sort((a, b) => a - b)
     const frequencyHz = sorted[Math.floor(sorted.length / 2)]!

@@ -1,0 +1,41 @@
+export type CountMode = 'off' | 'quarter' | 'eighth'
+export interface Bar {
+  start: number
+  beats: number
+  entries: { beat: number, id: string }[]
+  staff: number
+}
+export interface Pulse { beat: number, label: string, accent: boolean }
+
+export function activeCounts(mode: CountMode, fade: boolean, run: number) {
+  return fade && run > 1 ? 'off' : mode
+}
+
+export function countGrid(bars: Pick<Bar,'start'|'beats'>[], mode: CountMode) {
+  const pulses: Pulse[] = []
+  if (mode === 'off') return pulses
+  for (const bar of bars) {
+    for (let b = 0; b < bar.beats - 1e-6; b += mode === 'eighth' ? 0.5 : 1) {
+      pulses.push({ beat:bar.start + b, label:Number.isInteger(b) ? String(b+1) : '+', accent:b===0 })
+    }
+  }
+  return pulses
+}
+
+export class ClickClock {
+  private next = 0
+  private readonly events
+
+  constructor(grid: Pulse[], bpm: number, origin: number) {
+    this.events = grid.map(p => ({ ...p, time:origin + p.beat * 60 / bpm }))
+  }
+
+  due(now: number) {
+    const result = []
+    while (this.next < this.events.length && this.events[this.next]!.time <= now + 0.1) {
+      const event = this.events[this.next++]!
+      if (event.time >= now) result.push(event)
+    }
+    return result
+  }
+}

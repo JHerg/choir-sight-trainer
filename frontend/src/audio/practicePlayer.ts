@@ -20,7 +20,7 @@ export class PracticePlayer {
   }
 
   // Enter synchronously from a user gesture. The voice check is off during playback.
-  async start(plan: PracticePlan) {
+  async start(plan: PracticePlan, subdivision = false) {
     try {
       const context = new AudioContext({ latencyHint: 'interactive' })
       this.context = context
@@ -46,6 +46,7 @@ export class PracticePlayer {
           }
           for (const event of clock.due(now)) {
             mixer.schedule(event.beat, event.time, 60 / plan.bpm, event.index)
+            if (subdivision && event.beat.click) mixer.tick(event.time + 30 / plan.bpm, false, true)
           }
           if (last !== index) {
             last = index

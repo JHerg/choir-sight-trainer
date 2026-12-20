@@ -3,6 +3,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import type { ClefTrainingMode, SingingOctaveMode, TargetNote } from './types'
 import type { SingingVoice } from './pitchSmoothing'
 import type { HintMode } from './reading'
+import type { Bar } from './counting'
 
 export const maxScoreBytes = 5 * 1024 * 1024
 const invalid = 'Bitte wähle eine gültige MusicXML-Partitur mit einer singbaren ersten Stimme.'
@@ -119,6 +120,7 @@ export function readMusicXml(source: string, settings: Settings = {}) {
   const measures = part.filter(e => e.measure)
   if (!measures.length) throw Error(invalid)
   const notes: ReadingNote[] = []
+  const bars: Bar[] = []
   let divisions = 1, position = 0, cursor = 0, tonic = 0, fifths = 0, lower = false, clefShift = 0
   let voice = ''
   for (const [index, bar] of measures.entries()) {
@@ -127,6 +129,7 @@ export function readMusicXml(source: string, settings: Settings = {}) {
     const backup = measure.findIndex(e => e.backup)
     if (backup >= 0) measure.splice(backup)
     if (settings.layout) lower = arrange(measure,index,settings.layout)
+    const barInfo: Bar = { start:position, beats:0, entries:[], staff:settings.layout==='combined_grand_staff' && lower ? 1 : 0 }
     const visible: Element[] = []
     for (const item of measure) {
       if (item.attributes) {
@@ -183,10 +186,13 @@ export function readMusicXml(source: string, settings: Settings = {}) {
       if (previous && previous.midi === target.midi && note.some(e=>e.tie && attr(e,'type')==='stop')) {
         previous.durationBeats += duration
       } else notes.push(target)
+      barInfo.entries.push({beat:position-barInfo.start,id:notes.at(-1)!.id})
       position += duration
       visible.push(item)
     }
     bar.measure = visible
+    barInfo.beats = position - barInfo.start
+    bars.push(barInfo)
   }
   if (!notes.some(n => n.midi !== null)) throw Error(invalid)
   const title = text(children(score,'work'),'work-title') || text(score,'movement-title')
@@ -195,5 +201,5 @@ export function readMusicXml(source: string, settings: Settings = {}) {
     { 'part-list':[{ 'score-part':first.length ? first : [field('part-name','Stimme')], ':@':{'@_id':'P1'} }] },
     { part:measures, ':@':{'@_id':'P1'} },
   ] }]
-  return { notes, title, xml: new XMLBuilder(options).build(result) as string }
+  return { notes, bars, title, xml: new XMLBuilder(options).build(result) as string }
 }

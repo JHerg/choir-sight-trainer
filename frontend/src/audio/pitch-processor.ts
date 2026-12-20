@@ -28,7 +28,7 @@ class PitchProcessor extends AudioWorkletProcessor {
       this.port.postMessage({ type: 'clap', audioTime: currentTime } satisfies ProcessorEvent)
     }
     const reading = this.analysis.process(block, currentTime)
-    if (reading) this.port.postMessage({ type: 'pitch', reading } satisfies ProcessorEvent)
+    if (reading) this.port.postMessage({ type: 'pitch', reading, level:this.analysis.level } satisfies ProcessorEvent)
     // The output remains silent. No microphone signal is routed to the speakers.
     return true
   }

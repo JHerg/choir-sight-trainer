@@ -61,8 +61,57 @@
 .score-actions .primary { margin: 0; min-width: 144px; padding: 0 16px; gap: 8px; align-self: center; height: 56px; }
 .score-actions .icon-button { background: var(--bg-surface); }
 .reader-options select { min-width: 0; max-width: 65%; }
-.live-reference { height: 80px; }
-.live-reference .mini-staff { height: 100%; }
+.live-reference { height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.live-reference .mini-staff { height: 100%; width: 96px; }
+.pitch-ribbon { height: 48px; width: min(320px,100%); min-width: 0; }
+.count-label { font-family: var(--font-sans); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pulse-row, .result-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin: 0 auto 8px;
+  color: var(--text-secondary);
+}
+.pulse-row { flex-shrink: 0; }
+.beat-number {
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  line-height: 24px;
+}
+.beat-number:first-of-type, .pulse-row span:not(.beat-number) + .beat-number { font-weight: 750; }
+.beat-number[data-current=true] {
+  background: color-mix(in srgb,var(--accent-primary) 16%,var(--bg-canvas));
+  color: var(--accent-primary);
+}
+.beat-number[data-current=true]:first-of-type,
+.pulse-row span:not(.beat-number) + .beat-number[data-current=true] {
+  background: var(--accent-primary);
+  color: var(--bg-canvas);
+}
+.result-button { color: var(--accent-primary); padding: 0 16px; }
+.results { margin: 16px 0; }
+.results li { position: relative; border-top: 1px solid var(--border-subtle); padding: 16px 0 16px 24px; }
+.results li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--feedback-bad);
+}
+.results [data-status=green]::before { background: var(--feedback-good); }
+.results [data-status=yellow]::before { background: var(--feedback-warn); }
+.results div { color: var(--text-secondary); font-size: 14px; }
+.results strong { font-weight: 550; }
+@media (max-width: 380px) {
+  .pulse-row { gap: 4px; font-size: 14px; }
+}
 @media (max-width: 520px), (max-height: 450px) {
   .score-actions { gap: 8px; }
   .score-actions .primary { padding: 0; min-width: 56px; }
@@ -78,7 +127,18 @@
   .score-head h1 { font-size: 20px; }
   .score-controls { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 0 8px; }
   .score-controls p { margin: 0; font-size: 14px; }
-  .live-reference { width: 96px; height: 56px; }
+  .live-reference { width: min(30vw,320px); height: 48px; min-width: 0; }
+  .live-reference .mini-staff { width: 72px; }
+  .pitch-ribbon { height: 40px; }
+  .pulse-row, .result-button { margin: 0; gap: 4px; font-size: 14px; }
+  .score-controls:has(.pulse-row span:not(.beat-number)) .live-reference { display: none; }
+  .score-actions { flex-shrink: 0; }
   .live-reference + p[role=status] { display: none; }
   .score-actions .primary { min-width: 48px; height: 48px; }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .score-controls { gap: 8px; }
+  .score-controls .pulse-row:has(span:not(.beat-number)) { flex-wrap: wrap; flex-shrink: 1; }
+  .pulse-row span:not(.beat-number) { width: 100%; }
+  .pulse-row .beat-number { width: 20px; height: 20px; line-height: 20px; }
 }
