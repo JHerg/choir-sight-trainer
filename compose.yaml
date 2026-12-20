@@ -1,0 +1,15 @@
+services:
+  omr-service:
+    platform: linux/amd64
+    build: ./omr-service
+    ports:
+      - "127.0.0.1:8000:8000"
+    init: true
+    mem_limit: 4g
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3

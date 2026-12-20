@@ -7,15 +7,18 @@ import evening from '../abend.musicxml?raw'
 import { Reader } from './Reader'
 import { libraryStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
+import { ScanSheet } from './ScanSheet'
+import type { OmrQualityReport } from '../core/types'
 import './library.css'
 
-export interface Piece { id?:string, title: string, xml: string, builtIn: boolean }
+export interface Piece { id?:string, report?:OmrQualityReport, title: string, xml: string, builtIn: boolean }
 const keys = ['C','G','F'] as const
 
 export function Library({ back }: { back: () => void }) {
   const filter=usePreference(libraryStore,'C' as const)
   const key=filter.value
   const [selected, select] = useState<Piece>()
+  const [preview,setPreview] = useState(false)
   const [saved, setSaved] = useState<Piece[]>([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -54,7 +57,16 @@ export function Library({ back }: { back: () => void }) {
     } finally { setLoading(false) }
   }
 
-  if (selected) return <Reader piece={selected} back={() => select(undefined)} resetFilter={()=>filter.save('C')} />
+  async function openScan(piece:Piece) {
+    try { await set(piece.id!,piece) }
+    catch { throw Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.') }
+    setMessage('')
+    setSaved(previous=>[piece,...previous])
+    setPreview(true)
+    select(piece)
+  }
+
+  if (selected) return <Reader piece={selected} preview={preview} back={() => {setPreview(false); select(undefined)}} resetFilter={()=>filter.save('C')} />
   return (
     <main className="library">
       <div className="library-head">
@@ -86,6 +98,7 @@ export function Library({ back }: { back: () => void }) {
         <FileMusic size={20}/><span>Abend am Fluss · SATB</span><ChevronRight size={18}/>
       </button>
       <h2 className="font-editorial">Eigene Partituren</h2>
+      <ScanSheet open={openScan} disabled={loading}/>
       {!saved.length && <p>Öffne eine MusicXML-Datei (.xml oder .mxl) über das Importsymbol oben.</p>}
       {saved.map((item,i) => <button className="piece-row" key={i} disabled={loading} onClick={() => select(item)}>
         <FileMusic size={20} /><span>{item.title}</span><ChevronRight size={18} />

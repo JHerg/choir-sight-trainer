@@ -2,9 +2,12 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Bar, CountMode } from '../core/counting'
 import type { Report } from '../core/scoringEngine'
+import type { OmrQualityReport } from '../core/types'
 import { markScore } from './scoreMarks'
 
 interface Props {
+  parts?:Array<string|undefined>
+  scan?:OmrQualityReport
   dim?:boolean
   measure?:number
   xml: string
@@ -17,7 +20,7 @@ interface Props {
   failed: (message: string) => void
 }
 
-export function ScoreView({ xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
+export function ScoreView({ parts, scan, xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const move = useRef<() => void>(undefined)
@@ -34,10 +37,10 @@ export function ScoreView({ xml, bars, counts, report, index, zoom, ready, faile
           if (staff) group.style.opacity=Number(staff)===bars[0]?.staff?'1':'.3'
         })
       }
-      markScore(sheet,bars,counts,report)
+      markScore(sheet,bars,counts,report,scan,parts)
     }
     if (move.current) marks.current()
-  }, [bars,counts,report,dim])
+  }, [bars,counts,report,dim,scan,parts])
   useLayoutEffect(() => {
     focus.current=dim && measure ? '#osmd-m'+(measure-1)+'-'+bars[0]?.staff : ''
     reviewing.current = !!report

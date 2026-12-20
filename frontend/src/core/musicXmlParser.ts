@@ -241,7 +241,7 @@ function transposeScore(score: Element[], shift: number) {
   }
 }
 
-export interface ChoirTrack extends VoiceTrack { notes: ReadingNote[] }
+export interface ChoirTrack extends VoiceTrack { sourcePartId?:string, notes: ReadingNote[] }
 export type Ensemble = ReturnType<typeof readMusicXml> & {tracks:ChoirTrack[], active:string}
 type Lane = {
   id:string, part:string, name:string, staff:string, voice:string, partIndex:number,
@@ -253,23 +253,27 @@ const ticks = 10080
 const satb = ['soprano','alto','tenor','bass'] as const
 const labels = {soprano:'Sopran',alto:'Alt',tenor:'Tenor',bass:'Bass',custom:'Stimme',piano:'Klavier'}
 
-function separate(score:Element[]) {
+function separate(score:Element[], scan=false) {
   const lanes = new Map<string,Lane>()
   const lengths:number[] = []
+  const votes = new Map<number,number[]>()
+  const parts = score.filter(e=>e.part)
   const list = children(score,'part-list')
-  for (const [p,part] of score.filter(e=>e.part).entries()) {
+  for (const [p,part] of parts.entries()) {
     const id = attr(part,'id') || 'P'+(p+1)
     const name = text(children(list.filter(e=>e['score-part'] && attr(e,'id')===id),'score-part'),'part-name')
-    let divisions = 1
+    let divisions = 1, meter = 0
     const attributes:Element[][] = []
     for (const [m,bar] of children([part],'part').filter(e=>e.measure).entries()) {
-      let time=0, chordStart=0, chordIndex=0
+      let time=0, chordStart=0, chordIndex=0, extent=0
       attributes[m]=[]
       for (const item of children([bar],'measure')) {
         if (item.attributes) {
           const attrs=children([item],'attributes')
           if (text(attrs,'divisions')) divisions=Number(text(attrs,'divisions'))
           if (!(divisions>0 && Number.isFinite(divisions))) throw Error(invalid)
+          const signature = children(attrs,'time')
+          if (signature.length) meter = 4*Number(text(signature,'beats'))/Number(text(signature,'beat-type'))
           attributes[m]!.push(...attrs.filter(a=>a.key||a.time||a.clef))
           continue
         }
@@ -281,7 +285,7 @@ function separate(score:Element[]) {
         if (item.backup) { time=Math.max(0,time-beats); continue }
         if (note.some(n=>n.chord)) chordIndex++
         else { chordStart=time; time+=beats; chordIndex=0 }
-        lengths[m]=Math.max(lengths[m]??0,chordStart+beats)
+        extent=Math.max(extent,chordStart+beats)
         if (item.forward) continue
         const staff=text(note,'staff')||'1'
         const voice=text(note,'voice')||'1'
@@ -304,7 +308,19 @@ function separate(score:Element[]) {
           break
         }
       }
+      lengths[m]=Math.max(lengths[m]??0,extent)
+      if (scan && meter>0 && Math.abs(extent-meter)<1e-6) {
+        const matches = votes.get(m)??[]
+        matches.push(meter)
+        votes.set(m,matches)
+      }
     }
+  }
+  // A single stray OMR event must not add rests to all other voices.
+  // Limit playback only when a strict majority actually fills the printed meter.
+  for (const [m,meters] of votes) {
+    const agreed=meters.find(value=>meters.filter(v=>v===value).length>parts.length/2)
+    if (agreed) lengths[m]=agreed
   }
   // Keep explicit staff and voice numbers. For chords sharing both, use the
   // average register across the piece, so a crossing doesn't swap singers.
@@ -326,9 +342,11 @@ function lineXml(lane:Lane,lengths:number[]) {
       if (gap>0) measure.push({note:[{rest:[]},field('duration',gap)]})
     }
     for (const event of lane.events.get(m)??[]) {
+      if (event.start>=length-1e-6) continue
       fill(event.start)
-      const note=event.note.filter(n=>!n.chord&&!n.staff&&!n.voice&&!n.stem)
-      const end=Math.round((event.start+event.beats)*ticks)
+      const clipped=event.start+event.beats>length+1e-6
+      const note=event.note.filter(n=>!n.chord&&!n.staff&&!n.voice&&!n.stem && !(clipped && (n.type||n.dot)))
+      const end=Math.round(Math.min(length,event.start+event.beats)*ticks)
       note.splice(note.findIndex(n=>n.duration),1,field('duration',end-Math.round(event.start*ticks)))
       measure.push({note})
       cursor=end
@@ -351,9 +369,9 @@ function identify(name:string,clef:ClefType,rank:number,count:number,fallback?:V
   return clef==='bass'?'bass':'custom'
 }
 
-export function readEnsemble(source:string, settings:Settings & {active?:string,all?:boolean}={}):Ensemble {
+export function readEnsemble(source:string, settings:Settings & {active?:string,all?:boolean,scan?:boolean}={}):Ensemble {
   const score=children(parse(source),'score-partwise')
-  const {lanes,lengths}=separate(score)
+  const {lanes,lengths}=separate(score,settings.scan)
   if (!lanes.length) throw Error(invalid)
   const title=text(children(score,'work'),'work-title')||text(score,'movement-title')
   const selected=lanes.find(l=>l.id===settings.active)??lanes[0]!
@@ -368,8 +386,10 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
       ...settings,layout:single?settings.layout:undefined,octave:single?settings.octave:'strict',
       hints:lane===selected?settings.hints:'off',
     })
-    const label=same.length===1 && lane.name ? lane.name : labels[role]
+    const generic= settings.scan && /^(voice|part|stimme)(\s*\d+)?$/i.test(lane.name.trim())
+    const label=same.length===1 && lane.name && !generic ? lane.name : labels[role]
     const track:ChoirTrack={id:lane.id,label,role,clef,notes:line.notes}
+    if (settings.scan) track.sourcePartId=lane.part
     return {line,track}
   })
   const index=lanes.indexOf(selected)

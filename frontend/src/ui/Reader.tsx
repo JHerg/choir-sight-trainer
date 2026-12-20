@@ -12,6 +12,7 @@ import type { SingingVoice } from '../core/pitchSmoothing'
 import { ScoreSession } from '../audio/scoreSession'
 import { readVoice, type VoiceSettings } from '../storage/voiceProfile'
 import { readStrictness, saveStrictness } from '../storage/scoringSettings'
+import { ScanReport } from './ScanSheet'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
 import { ScoreView } from './ScoreView'
@@ -71,15 +72,21 @@ function Choice<T extends string>({ label, value, options, change }: {
 
 const strictnessStore={read:readStrictness,save:saveStrictness}
 
-export function Reader({piece, back, resetFilter}: {piece: Piece, back: () => void, resetFilter?:()=>void}) {
-  const original=useMemo(()=>readEnsemble(piece.xml),[piece])
+export function Reader({piece, back, resetFilter,preview}: {piece: Piece, preview?:boolean, back: () => void, resetFilter?:()=>void}) {
+  const original=useMemo(()=>readEnsemble(piece.xml,{scan:!!piece.report}),[piece])
   const choir=original.tracks.length>1
   const localStore=useMemo(()=>pieceStore(piece.id??piece.title,original),[piece,original])
   const global=usePreference(readerStore,readerDefaults)
   const local=usePreference(localStore,pieceDefaults)
   const rating=usePreference(strictnessStore,defaultStrictness)
   const [profile,setProfile]=useState<VoiceSettings>()
-  const {octave,hint,zoom,mode,all,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
+  const [audition,setAudition] = useState(!!preview)
+  const mode = audition ? 'listen' : global.value.mode
+  function selectMode(mode:typeof global.value.mode) {
+    setAudition(false)
+    global.change({mode})
+  }
+  const {octave,hint,zoom,all,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
   const {trackId,transpose,from,to,custom,record}=local.value
   const voice=(choir?local.value.voice:undefined)??global.value.voice??profile?.voice??'bass'
   const layout=global.value.layout??(voice==='bass'||voice==='tenor'?'bass':'treble')
@@ -111,7 +118,7 @@ export function Reader({piece, back, resetFilter}: {piece: Piece, back: () => vo
   const score=useMemo(()=>{
     if (!hydrated) return original
     const ensemble=readEnsemble(piece.xml,{
-      layout:piece.builtIn?layout:undefined,voice,octave,hints:degree,active:focus,all,transpose,
+      scan:!!piece.report,layout:piece.builtIn?layout:undefined,voice,octave,hints:degree,active:focus,all,transpose,
     })
     if (!friction) return ensemble
     const midi=ensemble.notes.find(n=>n.midi!==null)!.midi!
@@ -119,6 +126,8 @@ export function Reader({piece, back, resetFilter}: {piece: Piece, back: () => vo
   },[piece,layout,voice,octave,degree,focus,all,transpose,friction,hydrated,original])
   const ensembleMix=choir && !friction
   const selected=score.tracks.find(t=>t.id===score.active)!
+  const displayedParts=useMemo(()=>piece.report && !friction ?
+    (all?score.tracks:[selected]).map(t=>t.sourcePartId) : undefined,[piece,friction,all,score,selected])
   const mix=ensembleMix && custom ? custom : mixPreset(score.tracks,score.active,friction?'karaoke':'focus')
   const lastMeasure=to??score.bars.length
   const playing=mode==='listen'||!!training||(mode==='sing'&&(choir||accompany||record))
@@ -138,6 +147,7 @@ export function Reader({piece, back, resetFilter}: {piece: Piece, back: () => vo
   function restore() {
     reset()
     setRun(1)
+    setAudition(false)
     global.save(readerDefaults)
     local.save(pieceDefaults)
     rating.save(defaultStrictness)
@@ -242,7 +252,7 @@ export function Reader({piece, back, resetFilter}: {piece: Piece, back: () => vo
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
     </div>
-    <ScoreView dim={ensembleMix&&all} measure={score.notes[index]?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
+    <ScoreView parts={displayedParts} scan={friction?undefined:piece.report} dim={ensembleMix&&all} measure={score.notes[index]?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
       index={score.notes[index]?.cursor??0} zoom={zoom} ready={setReady} failed={setError}/>
     <div className="score-controls">
       {(showStaff || showRibbon) && <div className="live-reference">
@@ -257,11 +267,11 @@ export function Reader({piece, back, resetFilter}: {piece: Piece, back: () => vo
           {pulse.total <= 8 ? Array.from({length:pulse.total},(_,i) =>
             <span className="beat-number" data-current={pulse.number===i+1} key={i}>{i+1}</span>)
             : <span>{pulse.number} / {pulse.total}</span>}
-        </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + profiles[voice]) + (wait ? '' : ' · '+bpm+' BPM') : 'Noten werden gesetzt …'}</p>}
+        </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + (piece.report && ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') : 'Noten werden gesetzt …'}</p>}
       <div className="score-actions">
         <div className="mode-choice" role="group" aria-label="Übungsmodus">
-          <button aria-pressed={wait} disabled={active} onClick={() => {reset(); global.change({mode:'wait'})}}>Warten</button>
-          <button aria-pressed={!wait} disabled={active} onClick={() => {reset(); global.change({mode:'listen'})}}>Im Takt</button>
+          <button aria-pressed={wait} disabled={active} onClick={() => {reset(); selectMode('wait')}}>Warten</button>
+          <button aria-pressed={!wait} disabled={active} onClick={() => {reset(); selectMode('listen')}}>Im Takt</button>
         </div>
         <button className="primary" aria-label={active ? 'Stoppen' : start} disabled={!ready && !active} onClick={()=>toggle()}>
           {active ? <Square size={18} fill="currentColor"/> : mode!=='listen' ? <Mic size={22}/> : <Play size={18} fill="currentColor"/>}
@@ -270,11 +280,12 @@ export function Reader({piece, back, resetFilter}: {piece: Piece, back: () => vo
         <BottomSheet title="Noten üben" trigger={<button className="icon-button" aria-label="Lesetraining einstellen"><SlidersVertical size={20}/></button>}>
           <p>{active ? ensembleMix && playing ? 'Passe die Mischung während der Probe an.' : 'Stoppe die Übung, um die Einstellungen zu ändern.' :
             choir && mode==='listen'?'Höre die Stimmen zusammen oder einzeln über den Mixer.':help[mode]}</p>
+          {piece.report && <ScanReport report={piece.report} tracks={original.tracks}/>}
           {ensembleMix && playing && <ChoirControls tracks={score.tracks} focus={score.active}
             playing={active} forced={mode==='guided_fadeout'||mode==='exam_run'} mix={mix}
             change={next=>{local.change({custom:next,trackId:score.active});session.current?.updateMix(next)}}/>}
           <fieldset className="practice-options reader-options" disabled={active} onChange={() => {reset(); setRun(1)}}>
-            <Choice label="Training" options={choir?{...modes,listen:'Chor anhören'}:modes} value={mode} change={mode=>global.change({mode})}/>
+            <Choice label="Training" options={choir?{...modes,listen:'Chor anhören'}:modes} value={mode} change={selectMode}/>
             {assessment && <Choice label="Bewertungsstrenge" options={levels} value={strictness} change={rating.save}/>}
             {ensembleMix && <>
               <Choice label="Meine Stimme" value={score.active} change={selectTrack}

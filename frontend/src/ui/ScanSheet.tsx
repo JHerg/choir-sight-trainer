@@ -1,0 +1,190 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Camera, ChevronRight, Crop, Images, RotateCw, ScanLine, Trash2 } from 'lucide-react'
+import { fullPage, reorder, scanResult, type Corners, type Point } from '../core/scan'
+import { readEnsemble, type ChoirTrack } from '../core/musicXmlParser'
+import type { OmrQualityReport } from '../core/types'
+import { BottomSheet } from './BottomSheet'
+import type { Piece } from './Library'
+import { maxPages, preparePages, renderPage, type ScanPage } from './scanImages'
+import './scan.css'
+
+function Preview({blob}:{blob:Blob}) {
+  const ref = useRef<HTMLImageElement>(null)
+  useEffect(()=>{
+    const url = URL.createObjectURL(blob)
+    ref.current!.src = url
+    return ()=>URL.revokeObjectURL(url)
+  },[blob])
+  return <img ref={ref} alt="" draggable={false}/>
+}
+
+const cornerNames = ['oben links','oben rechts','unten rechts','unten links']
+const clamp = (n:number) => Math.max(0,Math.min(1,n))
+
+function CropPage({page,save,cancel}:{page:ScanPage,save:(corners:Corners,contrast:boolean)=>void,cancel:()=>void}) {
+  const [corners,setCorners] = useState(page.corners)
+  const [contrast,setContrast] = useState(page.contrast)
+  function move(i:number, point:Point) {
+    const next:Corners = [...corners]
+    next[i] = point
+    setCorners(next)
+  }
+  return <>
+    <p>Ziehe die vier Punkte an die Blattecken. Die Vorschau zeigt danach die entzerrte Seite.</p>
+    <div className="scan-crop" style={{width:'min(100%, '+(page.width/page.height*47)+'dvh)'}}>
+      <Preview blob={page.source}/>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points={corners.map(p=>p.map(n=>n*100).join(',')).join(' ')}/>
+      </svg>
+      {corners.map(([x,y],i)=><button key={i} style={{left:x*100+'%',top:y*100+'%'}}
+        aria-label={'Ecke '+cornerNames[i]}
+        onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={e=>{
+          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+          const box=e.currentTarget.parentElement!.getBoundingClientRect()
+          move(i,[clamp((e.clientX-box.x)/box.width),clamp((e.clientY-box.y)/box.height)])
+        }}
+        onKeyDown={e=>{
+          if (!e.key.startsWith('Arrow')) return
+          e.preventDefault()
+          move(i,[clamp(x+(e.key==='ArrowRight'?.01:e.key==='ArrowLeft'?-.01:0)),
+            clamp(y+(e.key==='ArrowDown'?.01:e.key==='ArrowUp'?-.01:0))])
+        }}/>)}
+    </div>
+    <div className="scan-tools">
+      <label><input type="checkbox" checked={contrast} onChange={e=>setContrast(e.target.checked)}/> Kontrast verstärken</label>
+      <button onClick={()=>setCorners(fullPage)}>Ganzes Blatt</button>
+    </div>
+    <div className="scan-tools">
+      <button onClick={cancel}>Abbrechen</button>
+      <button className="primary" onClick={()=>save(corners,contrast)}>Übernehmen</button>
+    </div>
+  </>
+}
+
+export function ScanReport({report,tracks}:{report:OmrQualityReport,tracks:ChoirTrack[]}) {
+  const partName = (id?:string) => id ? tracks.filter(track=>track.sourcePartId===id).map(t=>t.label).join(' / ') : ''
+  const notes = [...new Set(report.flaggedMeasures.map(item=>
+    'Seite '+item.page+' · Takt '+item.measure+' · '+(partName(item.voiceId) ? partName(item.voiceId)+' · ' : '')+item.reason))]
+  return <details className="scan-report">
+    <summary>Scan prüfen · {notes.length ? 'Gelbe Takte' : 'Keine Auffälligkeiten'}</summary>
+    {report.pages.map(range=><p key={range.page}>Seite {range.page} · Takt {range.from}{range.to!==range.from?'–'+range.to:''}</p>)}
+    <ul>{notes.map(note=><li key={note}>{note}</li>)}</ul>
+    <p>Vergleiche das Notenbild beim Anhören mit deiner Vorlage.</p>
+  </details>
+}
+
+async function recognize(pages:ScanPage[], title:string, signal:AbortSignal):Promise<Piece> {
+  if (pages.reduce((total,page)=>total+page.image.size,0)>48*1024*1024)
+    throw Error('Der Stapel ist zu groß. Bitte weniger Seiten zusammen scannen.')
+  const body = new FormData()
+  pages.forEach(({image},i)=>body.append('pages',image,'Seite-'+(i+1)+'.jpg'))
+  const response = await fetch('/api/omr/scan',{method:'POST',body,signal})
+  const data = await response.json().catch(()=>null)
+  if (!response.ok || !data?.musicXml) throw Error(typeof data?.detail==='string' ? data.detail :
+    'Der lokale Scan-Dienst ist nicht erreichbar. Bitte prüfe die Verbindung zum Computer.')
+  const score = readEnsemble(data.musicXml,{scan:true})
+  const report = scanResult(data,pages.length,score.bars.length)
+  return {id:'sheet:'+crypto.randomUUID(),title:title.trim() || score.title || 'Notenscan',
+    xml:data.musicXml, builtIn:false, report}
+}
+
+export function ScanSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,disabled:boolean}) {
+  const [pages,setPages] = useState<ScanPage[]>([])
+  const [title,setTitle] = useState('')
+  const [editing,edit] = useState<number>()
+  const [status,setStatus] = useState('')
+  const [error,setError] = useState('')
+  const camera = useRef<HTMLInputElement>(null)
+  const gallery = useRef<HTMLInputElement>(null)
+  const replace = useRef<number>(undefined)
+  const request = useRef<AbortController>(undefined)
+  useEffect(()=>()=>request.current?.abort(),[])
+
+  async function work(message:string, job:()=>Promise<void>) {
+    setStatus(message)
+    setError('')
+    try { await job() }
+    catch (e) {
+      if (e instanceof Error && e.name==='AbortError') return
+      setError(e instanceof Error && e.name==='Error' ? e.message :
+        message.startsWith('Noten') ? 'Bitte prüfe die Verbindung zum lokalen Scan-Dienst.' :
+        'Diese Datei konnte nicht gelesen werden. Bitte wähle ein Foto oder ein ungeschütztes PDF.')
+    } finally { setStatus('') }
+  }
+  function pick(input:HTMLInputElement,index?:number) {
+    const files = Array.from(input.files??[])
+    input.value=''
+    if (!files.length) return
+    void work('Seiten werden vorbereitet …', async()=>{
+      const next = await preparePages(files,index===undefined ? maxPages-pages.length : 1)
+      if (index!==undefined) setPages(pages.map((p,i)=>index===i?next[0]!:p))
+      else {
+        setPages([...pages,...next])
+        if (!pages.length && !title && files[0]?.type==='application/pdf') setTitle(files[0].name.replace(/\.pdf$/i,''))
+      }
+    })
+  }
+  function update(i:number,corners:Corners,contrast:boolean,turn:number) {
+    void work('Seite wird ausgerichtet …',async()=>{
+      const next = await renderPage(pages[i]!.source,corners,turn,contrast)
+      setPages(pages.map((p,n)=>n===i?next:p))
+      edit(undefined)
+    })
+  }
+  function scan() {
+    void work('Noten werden erkannt …',async()=>{
+      const controller = new AbortController()
+      request.current = controller
+      try {
+        const piece = await recognize(pages,title,controller.signal)
+        if (!controller.signal.aborted) await open(piece)
+      } finally { request.current = undefined }
+    })
+  }
+
+  return <BottomSheet title={editing===undefined?'Noten scannen':'Seite '+(editing+1)+' zuschneiden'}
+    trigger={<button className="piece-row" disabled={disabled}><ScanLine size={20}/><span>Noten scannen</span><ChevronRight size={18}/></button>}>
+    <fieldset className="scan" disabled={!!status}>
+      {editing!==undefined ? <CropPage page={pages[editing]!} cancel={()=>{edit(undefined);setError('')}}
+        save={(c,k)=>update(editing,c,k,pages[editing]!.turn)}/> : <>
+        <p>{pages.length ? 'Prüfe Ausschnitt und Reihenfolge. Alle Seiten ergeben eine Partitur.' :
+          'Fotografiere jede Seite einzeln oder wähle Fotos und PDFs. Bis zu zwölf Seiten passen in eine Partitur.'}</p>
+        <input hidden type="file" ref={camera} accept="image/*" capture="environment" aria-label="Kamera"
+          onChange={e=>pick(e.target,replace.current)}/>
+        <input hidden type="file" ref={gallery} multiple accept="image/*,application/pdf,.pdf" aria-label="Dateien"
+          onChange={e=>pick(e.target)}/>
+        {pages.length<maxPages && <div className="scan-tools">
+          <button onClick={()=>{replace.current=undefined;camera.current?.click()}}><Camera size={20}/>Foto</button>
+          <button onClick={()=>gallery.current?.click()}><Images size={20}/>Galerie / PDF</button>
+        </div>}
+        {pages.length>0 && <>
+          <input type="text" aria-label="Titel der Partitur" placeholder="Titel der Partitur" maxLength={100}
+            value={title} onChange={e=>setTitle(e.target.value)}/>
+          <ol>{pages.map((page,i)=>{
+            const label = 'Seite '+(i+1)
+            return <li key={i}>
+              <button className="scan-preview" aria-label={label+' zuschneiden'} onClick={()=>{edit(i);setError('')}}>
+                <Preview blob={page.preview}/><Crop size={16}/>
+              </button>
+              <div>
+                <div className="scan-order">
+                  <strong>{label}</strong>
+                  <button disabled={!i} aria-label={label+' nach oben'} onClick={()=>setPages(reorder(pages,i,i-1))}><ArrowUp/></button>
+                  <button disabled={i===pages.length-1} aria-label={label+' nach unten'} onClick={()=>setPages(reorder(pages,i,i+1))}><ArrowDown/></button>
+                </div>
+                <button aria-label={label+' drehen'} onClick={()=>update(i,page.corners,page.contrast,(page.turn+1)%4)}><RotateCw/></button>
+                <button aria-label={label+' neu aufnehmen'} onClick={()=>{replace.current=i;camera.current?.click()}}><Camera/></button>
+                <button aria-label={label+' löschen'} onClick={()=>{setPages(pages.filter(p=>p!==page));setError('')}}><Trash2/></button>
+              </div>
+            </li>
+          })}</ol>
+          <p>Die Seiten gehen zum lokalen Scan-Dienst auf deinem Computer. Die Partitur bleibt in dieser Bibliothek.</p>
+          <button className="primary" onClick={scan}>Partitur erkennen</button>
+        </>}
+      </>}
+    </fieldset>
+    {status && <p role="status">{status}</p>}
+    {error && <p role="alert">{error}</p>}
+  </BottomSheet>
+}

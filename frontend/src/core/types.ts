@@ -56,7 +56,10 @@ export interface ScoreAnnotation {
 
 export interface OmrQualityReport {
   sourceFilename: string;
+  pages: Array<{ page: number; from: number; to: number }>;
   flaggedMeasures: Array<{
+    page: number;
+    pageMeasure: number;
     measure: number;
     voiceId?: string;
     reason: string;

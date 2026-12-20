@@ -14,6 +14,25 @@ const sample = xml(part('P1',n('C',5)+back+n('E',4,2))+part('P2',n('C',4)+back+n
 const demo = () => readFileSync('src/abend.musicxml','utf8')
 
 describe('Chorsatz',()=>{
+  it('hält bei Scans das gemeinsame Metrum trotz eines überlangen Fremdtakts und benennt die Basszeile',()=>{
+    const row=(id:string,step:string,oct:number,sign='G',extra='')=>part(id,n(step,oct)+n(step,oct)+extra,sign)
+      .replace('<clef>','<time><beats>4</beats><beat-type>4</beat-type></time><clef>')
+      .replace('</part>','<measure number="2"><print new-system="yes"/>'+n(step,oct)+n(step,oct)+'</measure></part>')
+    const source=xml(row('P1','C',5)+row('P2','G',4)+row('P3','E',4)+row('P4','D',4,'G',n('C',4))+
+      row('P5','A',4)+row('P6','G',2,'F')).replace('<part-list>', '<part-list><score-part id="P6"><part-name>Voice</part-name></score-part>')
+    const bass=readEnsemble(source,{scan:true,active:'P6-V1'})
+    expect(bass.tracks).toHaveLength(6)
+    expect(bass.tracks[5]).toMatchObject({role:'bass',label:'Bass',clef:'bass',sourcePartId:'P6'})
+    expect(bass.notes.map(n=>[n.midi,n.beatStart])).toEqual([[43,0],[43,2],[43,4],[43,6]])
+    expect(bass.xml).not.toContain('<rest')
+    expect(bass.tracks.every(t=>t.notes.find(n=>n.measure===2)?.beatStart===4)).toBe(true)
+    expect(readEnsemble(source).bars[0]!.beats).toBe(6)
+  })
+  it('behält beim Scan einen gemeinsamen Auftakt bei',()=>{
+    const source=xml(part('S',n('C',5))+part('A',n('G',4))+part('B',n('G',2),'F'))
+      .replaceAll('<clef>','<time><beats>4</beats><beat-type>4</beat-type></time><clef>')
+    expect(readEnsemble(source,{scan:true}).bars[0]!.beats).toBe(2)
+  })
   it('weist zu große Dateien und MXL ohne Dokumentpfad ab',()=>{
     expect(()=>decodeScore(new Uint8Array(maxScoreBytes+1))).toThrow(/5 MB/)
     const data=zipSync({'META-INF/container.xml':strToU8('<container><rootfiles/></container>')})

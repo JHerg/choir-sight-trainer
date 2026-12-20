@@ -1,6 +1,26 @@
-# Chorraum · Gate 5
+# Chorraum · Gate 6
 
 Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal. Die optionale Eigenaufnahme im Lesetraining bleibt im Arbeitsspeicher.
+
+## Noten scannen
+
+Starte Docker Desktop im Linux-Container-Modus. Führe im Projektstamm `docker compose up -d --build --wait omr-service` aus. Der erste Build lädt [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) und die Python-Pakete. Starte anschließend im Ordner `frontend` die App wie unten beschrieben. Zum Beenden des Dienstes dient `docker compose stop omr-service` im Projektstamm.
+
+1. Öffne **Bibliothek → Eigene Partituren → Noten scannen**. Fotografiere je eine Seite mit allen Stimmen oder wähle mehrere Bilder und PDFs. Der Browser bereitet die Seiten einzeln auf. Ein Stapel darf bis zu zwölf Seiten und nach der Aufbereitung bis zu 48 MB umfassen.
+2. Tippe auf das Vorschaubild, ziehe die vier Punkte an die Blattecken und prüfe den Kontrast. **Übernehmen** entzerrt die Seite. Die Pfeile verschieben sie. Die weiteren Symbole drehen, ersetzen per Kamera oder entfernen eine Seite.
+3. Vergib einen Titel und tippe auf **Partitur erkennen**. Lass die Bibliothek während der Erkennung geöffnet. Die App speichert das Ergebnis mit dem Prüfbericht in IndexedDB. Über **Abspielen** hörst du den Scan. Im Reglermenü unter **Scan prüfen** findest du die Seitenbereiche und Hinweise zu gelben Takten. Die Nummern laufen über alle Seiten hinweg. Ein verkürzter erster Takt kann ein gewollter Auftakt sein. Der Prüfbericht kann musikalisch plausible Lesefehler übersehen.
+
+Bei mehrstimmigen Chorsätzen müssen die Klammer links und die Taktstriche rechts vollständig im Bild sein. Der Dienst verfolgt die Linien und richtet zusammengehörige Systeme gemeinsam aus. Wenn Zeilenzahl und Umbrüche der erkannten Partitur der ermittelten Seitenstruktur widersprechen, fordert die App eine neue Aufnahme an. Bereits gespeicherte Scans bleiben unverändert.
+
+Unter **Meine Stimme** steht bei fehlender Stimmenbezeichnung und erkanntem Bassschlüssel **Bass**. Die Einzelansicht zeigt die gelben Hinweise der betreffenden Stimme. **Scan prüfen** enthält weiterhin den vollständigen Bericht. Wenn die Mehrheit der Stimmen die angegebene Taktlänge exakt bestätigt, begrenzt die App überlange Ereignisse anderer Stimmen für die Vorschau und Wiedergabe auf die Taktgrenze. Das gespeicherte MusicXML bleibt erhalten.
+
+### Lokaler Scan-Dienst
+
+Vite leitet `POST /api/omr/scan` über dieselbe Adresse an `http://127.0.0.1:8000/scan` weiter. Das Smartphone braucht Zugriff auf den Vite-Server im privaten WLAN. Für ein separat bereitgestelltes Frontend muss der Webserver die gleiche Weiterleitung einrichten. Der Dienst hat keine Benutzeranmeldung und ist für das private Netz gedacht. Bereits gespeicherte Partituren bleiben auch ohne laufenden Scan-Dienst lesbar.
+
+Die Schnittstelle erhält in der Reihenfolge des Stapels je ein Multipart-Feld `pages` (JPEG, PNG, WebP oder PDF). Die [Audiveris-Kommandozeile](https://audiveris.github.io/audiveris/_pages/guides/advanced/cli/) verarbeitet die Seiten in einem Stapellauf. Der Dienst führt die Stimmen in Systemreihenfolge zusammen. Die Seiten müssen dieselbe Stimmenzahl und Reihenfolge haben und an Taktgrenzen wechseln. music21 prüft Taktdauern, Schlüssel und Vorzeichen. Die Antwort enthält `musicXml` und `report` mit Seitenbereichen, Gesamt- und Seitentaktnummern. Die temporären Bild- und Exportdateien werden nach dem Auftrag gelöscht. Bei einem Fehler bleibt die Vorschau zum erneuten Versuch geöffnet.
+
+Die Diensttests laufen im Projektstamm mit `docker build --target tests -t chorraum-omr-tests omr-service` und `docker run --rm chorraum-omr-tests`.
 
 ## Gespeicherte Einstellungen
 

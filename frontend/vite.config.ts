@@ -7,11 +7,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig(({ command, mode }) => ({
   // The worklet is loaded on demand. Prebundle its dependency before the first mic gesture.
   optimizeDeps: { include: ['pitchy', 'opensheetmusicdisplay'] },
+  server: {
+    proxy: { '/api/omr/scan': { target:'http://127.0.0.1:8000', rewrite:()=>'/scan' } },
+  },
   plugins: [
     react(),
     tailwindcss(),
     command === 'serve' && mode !== 'test' && mkcert(),
     VitePWA({
+      workbox: { globPatterns:['**/*.{js,mjs,css,html,ico,png,svg,woff2}'] },
       registerType: 'autoUpdate',
       includeAssets: ['icons/chorraum.svg', 'sounds/**/*.{m4a,mp3}', 'exercises/*.mxl'],
       manifest: {
