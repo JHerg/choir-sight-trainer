@@ -77,7 +77,7 @@ export default function App() {
       <header>
         <div className="header-inner">
           <div className="brand font-editorial">
-            <img src="/icons/chorraum.svg" alt="" width="40" height="40" />
+            <img src={import.meta.env.BASE_URL+'icons/chorraum.svg'} alt="" width="40" height="40" />
             Chorraum
           </div>
           {navigation}

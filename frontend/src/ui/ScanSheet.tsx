@@ -80,6 +80,8 @@ export function ScanReport({report,tracks}:{report:OmrQualityReport,tracks:Choir
 
 type Scope = NonNullable<Piece['scanScope']>
 
+const scanHint = 'Neue Blätter scannst du in der lokalen App mit dem Scan-Dienst auf deinem PC. Üben, Offline-Wiedergabe und MusicXML-Import funktionieren auch ohne diesen Dienst.'
+
 async function recognize(pages:ScanPage[], title:string, signal:AbortSignal,
                          scanVoice:SingingVoice, scanScope:Scope, existing?:Piece):Promise<Piece> {
   if (pages.reduce((total,page)=>total+page.image.size,0)>48*1024*1024)
@@ -95,10 +97,13 @@ async function recognize(pages:ScanPage[], title:string, signal:AbortSignal,
     body.append('contrast',String(contrast))
     body.append('pages',image,'Seite-'+(i+1)+(image.type==='image/png'?'.png':'.jpg'))
   })
-  const response = await fetch('/api/omr/scan',{method:'POST',body,signal})
+  const response = await fetch('/api/omr/scan',{method:'POST',body,signal}).catch(error=>{
+    if (signal.aborted) throw error
+    throw Error(scanHint)
+  })
   const data = await response.json().catch(()=>null)
   if (!response.ok || !data?.musicXml) throw Error(typeof data?.detail==='string' ? data.detail :
-    'Der lokale Scan-Dienst ist nicht erreichbar. Bitte prüfe die Verbindung zum Computer.')
+    scanHint)
   const score = readEnsemble(data.musicXml,{scan:true})
   const report = scanResult(data,pages.length+(existing?1:0),score.bars.length)
   if (existing) {
@@ -111,8 +116,22 @@ async function recognize(pages:ScanPage[], title:string, signal:AbortSignal,
     xml:data.musicXml, builtIn:false, report, scanVoice, scanScope}
 }
 
-export function ScanSheet({open,disabled,existing}:{existing?:Piece,open:(piece:Piece)=>Promise<void>,disabled:boolean}) {
-  const action=existing?'Seiten ergänzen':'Noten scannen'
+interface ScanProps {
+  existing?:Piece
+  open:(piece:Piece)=>Promise<void>
+  disabled:boolean
+}
+
+export function ScanSheet(props:ScanProps) {
+  const action=props.existing?'Seiten ergänzen':'Noten scannen'
+  const trigger=<button className="piece-row" disabled={props.disabled}><ScanLine size={20}/><span>{action}</span><ChevronRight size={18}/></button>
+  if (import.meta.env.PROD) return <BottomSheet title={action} trigger={trigger}>
+    <p>{scanHint}</p>
+  </BottomSheet>
+  return <LocalScan {...props} action={action} trigger={trigger}/>
+}
+
+function LocalScan({open,existing,action,trigger}:ScanProps & {action:string,trigger:React.ReactElement}) {
   const [pages,setPages] = useState<ScanPage[]>([])
   const [profile,setProfile] = useState<SingingVoice>('bass')
   const [voice,setVoice] = useState<SingingVoice>()
@@ -174,7 +193,7 @@ export function ScanSheet({open,disabled,existing}:{existing?:Piece,open:(piece:
     if (!visible) request.current?.abort()
     else if (!existing) void readVoice().then(saved=>setProfile(saved?.voice??'bass')).catch(()=>{})
   }} title={editing===undefined?action:'Seite '+(editing+1)+' zuschneiden'}
-    trigger={<button className="piece-row" disabled={disabled}><ScanLine size={20}/><span>{action}</span><ChevronRight size={18}/></button>}>
+    trigger={trigger}>
     <fieldset className="scan" disabled={!!status}>
       {editing!==undefined ? <CropPage page={pages[editing]!} cancel={()=>{edit(undefined);setError('')}}
         save={(c,k)=>update(editing,c,k,pages[editing]!.turn)}/> : <>

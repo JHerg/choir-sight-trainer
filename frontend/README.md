@@ -1,4 +1,4 @@
-# Chorraum · Gate 7
+# Chorraum
 
 Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal. Die optionale Eigenaufnahme im Lesetraining bleibt im Arbeitsspeicher.
 
@@ -28,7 +28,7 @@ Bei zwei gemeinsam genutzten Notenzeilen erhältst du unter **Meine Stimme** Sop
 
 ### Lokaler Scan-Dienst
 
-Vite leitet `POST /api/omr/scan` über dieselbe Adresse an `http://127.0.0.1:8000/scan` weiter. Das Smartphone braucht Zugriff auf den Vite-Server im privaten WLAN. Für ein separat bereitgestelltes Frontend muss der Webserver die gleiche Weiterleitung einrichten. Der Dienst hat keine Benutzeranmeldung und ist für das private Netz gedacht. Bereits gespeicherte Partituren bleiben auch ohne laufenden Scan-Dienst lesbar.
+Bei `npm run dev:lan` leitet Vite `POST /api/omr/scan` an `http://127.0.0.1:8000/scan` weiter. Das Smartphone braucht Zugriff auf den Vite-Server im privaten WLAN. Der Dienst hat keine Benutzeranmeldung und bleibt lokal. In der Produktionsversion erklären „Noten scannen“ und „Seiten ergänzen“, wie du die lokale App nutzt. Dort kannst du Stücke als MusicXML exportieren und anschließend in der Pages-Version importieren. Die beiden Adressen haben getrennte Browser-Speicher.
 
 Die Schnittstelle erhält in der Reihenfolge des Stapels je ein Multipart-Feld `pages` (JPEG, PNG, WebP oder PDF). Die optionalen Felder `target` (`soprano`, `alto`, `tenor`, `bass`), `scope` (`all`, `target`) und `contrast` (ein Wahrheitswert je Datei) steuern die Erkennung. Die [Audiveris-Kommandozeile](https://audiveris.github.io/audiveris/_pages/guides/advanced/cli/) verarbeitet die Seiten in einem Stapellauf. Der Dienst führt die Stimmen in Systemreihenfolge zusammen. Die Seiten müssen dieselbe Stimmenzahl und Reihenfolge haben und an Taktgrenzen wechseln. music21 prüft Taktdauern, Schlüssel und Vorzeichen. Die Antwort enthält `musicXml` und `report` mit Seitenbereichen, Gesamt- und Seitentaktnummern. Die temporären Bild- und Exportdateien werden nach dem Auftrag gelöscht. Bei einem Fehler bleibt die Vorschau zum erneuten Versuch geöffnet.
 
@@ -136,9 +136,18 @@ Die Abhängigkeiten sind nach der Ersteinrichtung bereits installiert. `npm run 
 3. Am Smartphone die von Vite unter `Network` ausgegebene HTTPS-Adresse des WLAN-Adapters öffnen. Bei einer Zertifikatswarnung die Adresse und das Vertrauen zum Zertifikat prüfen. Im Querformat bleiben die Einstellungen unten rechts erreichbar.
 4. Zum Beenden im Terminal `Strg+C` drücken.
 
+## GitHub Pages
+
+Zieladresse ist [Chorraum auf GitHub Pages](https://jherg.github.io/choir-sight-trainer/). Vor der Freigabe den Git-Verlauf einschließlich der Autorendaten prüfen. Dateien in `public/` werden mit ausgeliefert. Der Build akzeptiert dort nur die vorgesehenen App-Icons, Übungen und Klänge. Private Scans außerhalb des Projekts aufbewahren.
+
+Nach der Freigabe im Repository unter **Settings → Pages → Build and deployment → Source** die Option **GitHub Actions** wählen. Der Workflow `deploy-pages.yml` läuft bei einem Push auf `main` oder manuell über **Actions**. Er verwendet Node 24, installiert den Stand aus der Lockdatei, prüft TypeScript und Vitest und veröffentlicht ausschließlich `frontend/dist`.
+
+Die Produktionsversion läuft unter `/choir-sight-trainer/`. Der lokale Entwicklungsserver bleibt unter `/`. Die Navigation erfolgt innerhalb der App ohne URL-Wechsel. Für den Offline-Test zuerst online öffnen und die Installation des Service Workers abwarten. Dann offline erneut öffnen und ein Stück abspielen.
+
 ## Prüfen
 
 - `npm run test` startet Vitest einmalig.
 - `npm run test -- --coverage --coverage.include=src/core/scoringEngine.ts` misst zusätzlich die Testabdeckung der Auswertung.
 - `npm run build` prüft TypeScript im Strict-Modus und erzeugt die PWA in `dist/`.
-- `npm run preview` zeigt den letzten Build mit Manifest und Service Worker. Im normalen Entwicklungsmodus ist der Service Worker deaktiviert.
+- `npm run preview` zeigt den letzten Build mit Manifest und Service Worker unter `/choir-sight-trainer/`. Im normalen Entwicklungsmodus ist der Service Worker deaktiviert.
+- `npm run test:mobile` prüft den letzten Build in einem frischen lokalen Chrome-Profil mit Testmikrofon, einschließlich aller Dateien, Hoch- und Querformat, Scan-Hinweis und Offline-Neustart. Dafür muss Chrome installiert sein.

@@ -175,7 +175,7 @@ export interface NoteEvaluation {
 
 ---
 
-## 5. Der 9-Stufen-Plan (Gate 0 bis Gate 8)
+## 5. Der 10-Stufen-Plan (Gate 0 bis Gate 9)
 
 ### Gate 0 – Design-System, Projektgerüst & Mobile-First-Shell
 - **Umfang:** Vite + React + TypeScript + PWA-Manifest + Vitest + Tailwind/Radix/Lucide aufsetzen. Alle Design-Tokens (Farben, Notenpapier-Light- & Probenraum-Dark-Mode, Typografie, 8-px-Raster, Bottom-Sheet-Komponente, Querformat-Layout-Hook, Screen-Wake-Lock-Helper) aus `DESIGN_SYSTEM.md` implementieren. Eine leere, ästhetische App-Shell mit Beispiel-Navigation und `src/core/types.ts` erstellen.
@@ -239,3 +239,11 @@ export interface NoteEvaluation {
 ### Gate 8 – Visual Polish, Mikro-Animationen & Bühnen-/Probenraum-Feinschliff
 - **Umfang:** Keine neue Kernlogik – reiner Feinschliff für „Kauf-App-Qualität“: sanftes Canvas-Easing im Pitch-Ribbon, flüssige Bottom-Sheet-Übergänge, Kontrast-Audit im Probenraum-Dark-Mode, saubere Einbindung finaler PWA-Icons/Splashscreens, vollständiger Smartphone-End-to-End-Check in Hoch- und Querformat.
 - **Abnahme:** Alle Kernabläufe laufen auf dem Smartphone mit ruhiger Optik, null Layout-Brüchen und angenehmer Einhand-Bedienung.
+
+### Gate 9 – GitHub Pages und Prüfung vor der Veröffentlichung
+- **Ziel:** Die PWA unter https://jherg.github.io/choir-sight-trainer/ bereitstellen. Vor der Freigabe den Arbeitsbaum und die Git-Historie auf private Daten, Zugangsdaten, Zertifikate, Scans und Nutzungsrechte prüfen. Funde dokumentieren und lokale Dateien ausschließen.
+- **Betrieb:** Produktionsbuild einschließlich Manifest, Startbildern, Service Worker, Offline-Cache, AudioWorklet, Klängen und Übungen auf den Projektpfad begrenzen. Lokale Entwicklung über HTTPS bleibt unter `/`. Die öffentliche App benötigt keine besonderen Server-Header. Der Scan-Dialog erklärt die lokale PC-Voraussetzung. Auf Pages gibt es keine Anfragen an den Scan-Dienst.
+- **Auslieferung:** GitHub Actions prüft nach Push auf `main` oder manuellem Start den gesperrten Abhängigkeitsstand mit `npm ci`, TypeScript Strict und Vitest. Nur `frontend/dist` wird als Pages-Artefakt ausgeliefert. Der Docker-Dienst bleibt lokal.
+- **Abnahme:** Die Produktionsvorschau lädt unter dem Projektpfad ohne fehlende Dateien. Installation, Offline-Neustart nach dem ersten Laden, Mikrofon, Wiedergabe, MusicXML-Import und Scan-Hinweis prüfen. Veröffentlichung und Änderungen der Repository-Sichtbarkeit erfolgen erst nach Freigabe.
+
+Geplanter Nachfolger ist Gate 10 (Liedtext-Scan). Die Umsetzung ist noch nicht gestartet.

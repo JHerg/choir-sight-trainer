@@ -22,6 +22,21 @@ const report = {sourceFilename:'Buch',manuallyVerified:false,
   pages:[{page:1,from:1,to:4},{page:2,from:5,to:8}],
   flaggedMeasures:[{page:2,pageMeasure:1,measure:5,reason:'Schlüssel prüfen'}]}
 
+it('erklärt auf Pages das lokale Scannen ohne Kamera, Upload oder Dienstanfrage',async()=>{
+  vi.stubEnv('PROD',true)
+  try {
+    const request=vi.fn()
+    vi.stubGlobal('fetch',request)
+    vi.mocked(entries).mockResolvedValue([])
+    render(<Library back={vi.fn()}/>)
+    await userEvent.setup().click(screen.getByText('Noten scannen'))
+    expect(screen.getByText(/Scan-Dienst auf deinem PC.*Offline-Wiedergabe.*MusicXML-Import/)).toBeTruthy()
+    expect(screen.queryByLabelText('Kamera')).toBeNull()
+    expect(screen.queryByLabelText('Dateien')).toBeNull()
+    expect(request).not.toHaveBeenCalled()
+  } finally { vi.unstubAllEnvs() }
+})
+
 it('übernimmt Kamera und Galerie in der Vorschau-Reihenfolge und lädt den Bericht nach Neustart',async()=>{
   const user = userEvent.setup()
   vi.mocked(entries).mockResolvedValue([])
@@ -43,13 +58,17 @@ it('übernimmt Kamera und Galerie in der Vorschau-Reihenfolge und lädt den Beri
   await user.click(screen.getByLabelText('Seite 2 neu aufnehmen'))
   await user.upload(camera,image(4))
   await user.type(screen.getByLabelText('Titel der Partitur'),'Chorheft')
+  request.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await user.click(screen.getByText('Partitur erkennen'))
+  await screen.findByText(/Scan-Dienst auf deinem PC/)
+  expect(screen.getByLabelText('Seite 1 zuschneiden')).toBeTruthy()
   request.mockResolvedValueOnce(new Response(JSON.stringify({detail:'Seite 2 prüfen'}),{status:422}))
   await user.click(screen.getByText('Partitur erkennen'))
   await screen.findByText('Seite 2 prüfen')
   expect(set).not.toHaveBeenCalled()
   await user.click(screen.getByText('Partitur erkennen'))
   await screen.findByLabelText('Abspielen')
-  const form = request.mock.calls[1]![1].body as FormData
+  const form = request.mock.calls[2]![1].body as FormData
   expect(form.getAll('pages').map(f=>(f as File).size)).toEqual([2,4])
   expect(form.get('target')).toBe('tenor')
   expect(form.get('scope')).toBe('all')

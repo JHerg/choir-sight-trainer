@@ -1,11 +1,13 @@
 // Run after npm run build. A fresh profile keeps the user's library and settings untouched.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
-const server = await preview({configFile:false, preview:{host:'127.0.0.1',port:4188}})
-const url = server.resolvedUrls.local[0]
+const base = '/choir-sight-trainer/'
+// A static host must return real files, never a successful HTML fallback for missing assets.
+const server = await preview({configFile:false, base, appType:'mpa', preview:{host:'127.0.0.1',port:4188}})
+const url = new URL(base,server.resolvedUrls.local[0]).href
 let browser
 try {
   browser = await chromium.launch({
@@ -16,6 +18,13 @@ try {
   const page = await browser.newPage({viewport:phone,isMobile:true,hasTouch:true,deviceScaleFactor:2})
   const errors = []
   page.on('pageerror', e=>errors.push(e.message))
+  page.context().on('request',req=>{
+    if (req.url().startsWith('http') && (!req.url().startsWith(url) || /\/(health|api)\//.test(req.url()+'/')))
+      errors.push('Unerwartete Anfrage '+req.url())
+  })
+  page.context().on('response',resp=>{
+    if (resp.status()>=400) errors.push(resp.status()+' '+resp.url())
+  })
   page.setDefaultTimeout(10000)
   const button = name=>page.getByRole('button',{name,exact:true})
   const tap = name=>button(name).tap()
@@ -52,16 +61,35 @@ try {
     }
   }
 
-  await page.goto(url)
-  const manifest = JSON.parse(readFileSync('dist/manifest.webmanifest','utf8'))
+  const response = await page.goto(url)
+  assert.equal(response.status(),200)
+  assert.equal(await page.evaluate(()=>crossOriginIsolated),false)
+  const manifestUrl = await page.locator('link[rel=manifest]').getAttribute('href')
+  assert.equal(manifestUrl,base+'manifest.webmanifest')
+  const manifest = await (await page.request.get(new URL(manifestUrl,url).href)).json()
+  for (const key of ['start_url','id','scope']) assert.equal(manifest[key],base)
+  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),base+'icons/chorraum.svg')
+  assert.equal(await page.locator('.brand img').getAttribute('src'),base+'icons/chorraum.svg')
+  const files = readdirSync('dist',{recursive:true}).map(f=>f.replaceAll('\\','/'))
+    .filter(f=>statSync('dist/'+f).isFile())
+  for (const file of files) {
+    const asset = await page.request.get(new URL(file,url).href,{maxRedirects:0})
+    assert.equal(asset.status(),200,file)
+    assert.ok((await asset.body()).equals(readFileSync('dist/'+file)),file)
+  }
+  assert.ok(files.some(f=>f.includes('pitch-processor')))
+  assert.equal(files.filter(f=>f.endsWith('.mxl')).length,18)
+  assert.equal(files.filter(f=>/\.(mp3|m4a)$/.test(f)).length,17)
+  console.log(files.length+' ausgelieferte Dateien unter '+base+' geprüft')
   assert.equal(manifest.display,'standalone')
   assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'))
   const startup = await page.locator('link[rel=apple-touch-startup-image]').evaluateAll(links=>
     links.map(link=>({src:link.getAttribute('href'),sizes:link.href.match(/(\d+x\d+)-/)[1]})))
-  assert.ok(startup.length && startup.length%4===0)
+  assert.equal(new Set(startup.map(item=>item.src)).size,48)
   const apple = await page.locator('link[rel=apple-touch-icon]').getAttribute('href')
   for (const {src,sizes} of [...manifest.icons,...startup,{src:apple,sizes:'180x180'}]) {
-    const png=readFileSync('dist'+src)
+    assert.ok(src.startsWith(base),src)
+    const png=readFileSync('dist/'+src.slice(base.length))
     assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes,src)
   }
   await check('Start',phone)
@@ -90,13 +118,10 @@ try {
   await tap('Zurück zum Stimm-Check')
   await tap('Bibliothek')
   await tap('Noten scannen')
-  // Local image fixtures exercise preview and cropping without transmitting a scan.
-  await page.getByLabel('Dateien').setInputFiles(['dist/icons/chorraum-512.png','dist/icons/apple-touch.png'])
-  await tap('Seite 2 nach oben')
+  await sheet.getByText(/Scan-Dienst auf deinem PC/).waitFor()
+  assert.equal(await sheet.locator('input[type=file]').count(),0)
   await check('Scan',phone)
-  await tap('Seite 1 zuschneiden')
   await check('Scan-quer',stand)
-  await tap('Abbrechen')
   await close()
   await page.getByText('Abend am Fluss · SATB').tap()
   await page.locator('.vf-notehead').first().waitFor()
@@ -158,13 +183,39 @@ try {
   assert.equal(await sheet.evaluate(el=>getComputedStyle(el).animationName),'none')
   await close()
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
+  assert.equal(await page.evaluate(async ()=>(await navigator.serviceWorker.ready).scope),url)
+  assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL),url+'sw.js')
   await page.context().setOffline(true)
   await page.reload()
   await button('Heller Modus').waitFor()
   await check('Offline',phone)
+  const missing = await page.evaluate(async files=>{
+    const missing=[]
+    for (const f of files) {
+      try {
+        const response=await fetch(f)
+        if (!response.ok || !(await response.arrayBuffer()).byteLength) missing.push(f)
+      } catch { missing.push(f) }
+    }
+    return missing
+  },files.filter(f=>!/^sw\.js$|^workbox-/.test(f)))
+  assert.deepEqual(missing,[])
+  await tap('Mikrofon starten')
+  await page.locator('[data-mic="listening"]').waitFor()
+  await tap('Stoppen')
   await tap('Bibliothek')
   await page.locator('.piece-row').first().tap()
   await page.locator('.vf-notehead').first().waitFor()
+  await tap('Im Takt')
+  await tap('Abspielen')
+  await page.locator('.pulse-row .beat-number[data-current=true]').filter({hasText:/^2$/}).waitFor()
+  await tap('Stoppen')
+  await tap('Zur Bibliothek')
+  await page.locator('.library input[type=file]').setInputFiles('src/abend.musicxml')
+  await page.locator('.vf-notehead').first().waitFor()
+  await tap('Stück-Menü')
+  await tap('Seiten ergänzen')
+  await page.getByText(/Scan-Dienst auf deinem PC/).waitFor()
   assert.deepEqual(errors,[])
   console.log('Offline-Start, Darstellung und Notenblatt OK')
 } finally {

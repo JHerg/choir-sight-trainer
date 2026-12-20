@@ -9,7 +9,7 @@ const screens = [
   [430,932,3], [440,956,3],
 ] as const
 
-export function startupImages(): Plugin {
+export function startupImages(base: string): Plugin {
   const links: HtmlTagDescriptor[] = []
   return {
     name: 'chorraum-startup-images',
@@ -26,7 +26,7 @@ export function startupImages(): Plugin {
       }
       emit('icons/apple-touch.png',180,180,180,'#1E3A5F')
       emit('icons/maskable.png',512,512,448,'#1E3A5F')
-      links.push({tag:'link',attrs:{rel:'apple-touch-icon',sizes:'180x180',href:'/icons/apple-touch.png'}})
+      links.push({tag:'link',attrs:{rel:'apple-touch-icon',sizes:'180x180',href:base+'icons/apple-touch.png'}})
       for (const [w,h,dpr] of screens) {
         for (const landscape of [false,true]) {
           const width = (landscape ? h : w)*dpr
@@ -38,7 +38,7 @@ export function startupImages(): Plugin {
               `(device-width: ${w}px)`, `(device-height: ${h}px)`, `(-webkit-device-pixel-ratio: ${dpr})`,
               `(orientation: ${landscape?'landscape':'portrait'})`, `(prefers-color-scheme: ${scheme})`,
             ].join(' and ')
-            links.push({tag:'link',attrs:{rel:'apple-touch-startup-image',media,href:'/'+path}})
+            links.push({tag:'link',attrs:{rel:'apple-touch-startup-image',media,href:base+path}})
           }
         }
       }
