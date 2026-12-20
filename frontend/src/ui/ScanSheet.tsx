@@ -8,6 +8,7 @@ import type { SingingVoice } from '../core/pitchSmoothing'
 import { readVoice } from '../storage/voiceProfile'
 import { ownPiece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
+import { ScanGuide } from './LibraryTools'
 import type { Piece } from './Library'
 import { maxPages, preparePages, renderPage, type ScanPage } from './scanImages'
 import './scan.css'
@@ -118,6 +119,7 @@ async function recognize(pages:ScanPage[], title:string, signal:AbortSignal,
 
 interface ScanProps {
   existing?:Piece
+  onImport?:()=>void
   open:(piece:Piece)=>Promise<void>
   disabled:boolean
 }
@@ -127,6 +129,7 @@ export function ScanSheet(props:ScanProps) {
   const trigger=<button className="piece-row" disabled={props.disabled}><ScanLine size={20}/><span>{action}</span><ChevronRight size={18}/></button>
   if (import.meta.env.PROD) return <BottomSheet title={action} trigger={trigger}>
     <p>{scanHint}</p>
+    {props.onImport && <ScanGuide onImport={props.onImport}/>}
   </BottomSheet>
   return <LocalScan {...props} action={action} trigger={trigger}/>
 }

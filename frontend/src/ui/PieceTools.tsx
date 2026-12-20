@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bookmark, ChevronDown, Download, Pencil, Trash2, Volume2 } from 'lucide-react'
+import { Bookmark, ChevronDown, Download, Pencil, Share2, Trash2, Volume2 } from 'lucide-react'
 import { annotationAfterDelete, checkReport, correct, durations, inspectBar, pitchMidi, pitchName, shiftPitch,
   type Change, type Pitch, type Selection } from '../core/editor'
 import type { ChoirTrack } from '../core/musicXmlParser'
@@ -8,6 +8,7 @@ import { NotePreview } from '../audio/notePreview'
 import { ownPiece, type Piece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
+import { download, musicFile, shareOrDownload } from './libraryFiles'
 import './editor.css'
 
 type Mark = ScoreAnnotation
@@ -18,14 +19,6 @@ interface Tools {
   editing:boolean
   edit:(enabled:boolean)=>void
   save:(next:Piece,marks:Mark[])=>Promise<void>
-}
-
-function download(piece:Piece) {
-  const link=document.createElement('a')
-  link.download=piece.title.replace(/[^\p{L}\p{N} _-]/gu,'_')+'.musicxml'
-  link.href=URL.createObjectURL(new Blob([piece.xml],{type:'application/vnd.recordare.musicxml+xml'}))
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
 
 export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled}:Tools & {jump:(n:number)=>void,disabled:boolean}) {
@@ -42,8 +35,12 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       </button>}
       {own && <>
         {!legacyScan && <ScanSheet existing={piece} disabled={disabled} open={async next=>{await save(next,marks);setOpen(false)}}/>}
-        <button className="piece-row" onClick={()=>download(piece)}><Download size={20}/><span>MusicXML exportieren</span></button>
-        <p>In MuseScore bearbeiten und über „Importieren“ in der Bibliothek als eigene Fassung öffnen.</p>
+        <button className="piece-row" onClick={()=>download(musicFile(piece))}><Download size={20}/><span>MusicXML exportieren</span></button>
+        <button className="piece-row" onClick={()=>void shareOrDownload(musicFile(piece))
+          .catch(()=>setError('Die Datei konnte nicht gespeichert werden.'))}>
+          <Share2 size={20}/><span>Teilen</span>
+        </button>
+        <p>MusicXML enthält deine Notenkorrekturen. Für Markierungen und Einstellungen nutze „Bibliothek sichern“.</p>
         {piece.report?.manuallyVerified && <p>Partitur geprüft</p>}
       </>}
       <h3>Markierungen</h3>

@@ -28,11 +28,21 @@ it('erklärt auf Pages das lokale Scannen ohne Kamera, Upload oder Dienstanfrage
     const request=vi.fn()
     vi.stubGlobal('fetch',request)
     vi.mocked(entries).mockResolvedValue([])
-    render(<Library back={vi.fn()}/>)
-    await userEvent.setup().click(screen.getByText('Noten scannen'))
+    const user=userEvent.setup()
+    const {container}=render(<Library back={vi.fn()}/>)
+    await user.click(screen.getByText('Noten scannen'))
     expect(screen.getByText(/Scan-Dienst auf deinem PC.*Offline-Wiedergabe.*MusicXML-Import/)).toBeTruthy()
     expect(screen.queryByLabelText('Kamera')).toBeNull()
     expect(screen.queryByLabelText('Dateien')).toBeNull()
+    await user.click(screen.getByText('So scannst du neue Blätter am PC'))
+    for (const command of ['docker compose up -d','npm run dev:lan']) {
+      await user.click(screen.getByLabelText(command+' kopieren'))
+      expect(await navigator.clipboard.readText()).toBe(command)
+    }
+    expect(screen.getAllByText('Kopiert')).toHaveLength(2)
+    const picker=vi.spyOn(container.querySelector<HTMLInputElement>('input[type=file]')!,'click')
+    await user.click(screen.getByRole('button',{name:'Importieren'}))
+    expect(picker).toHaveBeenCalledOnce()
     expect(request).not.toHaveBeenCalled()
   } finally { vi.unstubAllEnvs() }
 })

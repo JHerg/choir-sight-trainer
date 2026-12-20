@@ -106,7 +106,7 @@ function mixer(raw:unknown,score:Ensemble) {
   return channels
 }
 
-function pieceSettings(raw:unknown,score:Ensemble):PieceSettings {
+export function pieceSettings(raw:unknown,score:Ensemble):PieceSettings {
   const d=fields(raw)
   const from=number(d.from,1,score.bars.length)??1
   const trackId=score.tracks.find(track=>track.id===d.trackId)?.id

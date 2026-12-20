@@ -8,6 +8,8 @@ import { Reader } from './Reader'
 import { libraryStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import { ScanSheet } from './ScanSheet'
+import { BackupSheet, SearchSheet } from './LibraryTools'
+import { musicAccept } from './libraryFiles'
 import { deletePiece, ownPiece, type Piece } from '../storage/pieces'
 import './library.css'
 
@@ -23,6 +25,7 @@ export function Library({ back }: { back: () => void }) {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const file = useRef<HTMLInputElement>(null)
+  const pickScore=()=>file.current?.click()
   useEffect(() => {
     let closed = false
     void Promise.resolve().then(() => entries<string, Piece>()).then(items => {
@@ -87,10 +90,10 @@ export function Library({ back }: { back: () => void }) {
       <div className="library-head">
         <button className="icon-button" aria-label="Zum Probenraum" onClick={back}><ArrowLeft /></button>
         <h1 className="font-editorial">Deine Bibliothek</h1>
-        <button className="import" aria-label="MusicXML importieren" disabled={loading} onClick={() => file.current?.click()}>
+        <button className="import" aria-label="MusicXML importieren" disabled={loading} onClick={pickScore}>
           <Import size={20} /><span>Importieren</span>
         </button>
-        <input ref={file} type="file" hidden accept=".xml,.musicxml,.mxl" onChange={event => {
+        <input ref={file} type="file" hidden accept={musicAccept()} onChange={event => {
           const picked = event.target.files?.[0]
           event.target.value = ''
           if (picked) void open(picked)
@@ -112,9 +115,13 @@ export function Library({ back }: { back: () => void }) {
       <button className="piece-row" disabled={loading} onClick={()=>select({id:'demo:abend',title:'Abend am Fluss',xml:evening,builtIn:false})}>
         <FileMusic size={20}/><span>Abend am Fluss · SATB</span><ChevronRight size={18}/>
       </button>
-      <h2 className="font-editorial">Eigene Partituren</h2>
-      <ScanSheet open={openScan} disabled={loading}/>
-      {!saved.length && <p>Öffne eine MusicXML-Datei (.xml oder .mxl) über das Importsymbol oben.</p>}
+      <div className="owned-heading">
+        <h2 className="font-editorial">Eigene Partituren</h2>
+        <BackupSheet onRestore={pieces=>setSaved(items=>[...pieces,...items])}/>
+      </div>
+      <ScanSheet open={openScan} disabled={loading} onImport={pickScore}/>
+      <SearchSheet onImport={pickScore}/>
+      {!saved.length && <p>Über „Importieren“ öffnest du .mxl-, .musicxml- oder .xml-Dateien.</p>}
       {saved.map(item => <div className="own-row" key={item.id}>
         <button className="piece-row" disabled={loading} onClick={() => select(item)}>
         <FileMusic size={20} /><span>{item.title}</span><ChevronRight size={18} />
