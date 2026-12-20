@@ -1,4 +1,4 @@
-# Chorraum · Gate 1
+# Chorraum · Gate 2
 
 Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach einer ausdrücklichen Aktion. Die Analyse läuft lokal, ohne Aufnahme oder Übertragung. Die Bibliothek ist noch leer.
 
@@ -10,6 +10,21 @@ Im Probenraum zeigt die App den gesungenen Ton an. Das Mikrofon startet nach ein
 4. Stimmlage und Messwert werden im Browser in IndexedDB gespeichert. Nach einem Wechsel der Kopfhörer oder des Mikrofons erneut kalibrieren.
 
 Das Worklet liegt unter `src/audio/pitch-processor.ts`. Vite bündelt es mit `pitchy` als lokale Datei für `audioWorklet.addModule()`.
+
+## Einsingen und Wiedergabe
+
+Im Probenraum bei ausgeschaltetem Mikrofon **Einsingen** öffnen. Über das Reglersymbol neben **Starten** lassen sich Übung und Tempo einstellen. Alle drei Übungen dauern jeweils zwei Minuten. Das Tempo ist in Viererschritten von 60 bis 120 BPM wählbar, damit die letzte Phrase vollständig bleibt. Für Änderungen die Wiedergabe stoppen. Beim Üben bleibt das Mikrofon aus.
+
+- **Einsingen** beginnt auf Wunsch mit der Kadenz I–IV–V–I. Vor dem Start der zwei Minuten hörst du den ersten Einsatzton für zwei Schläge und hast zwei Schläge zum Einatmen. Singe den Dreiklang auf und ab und halte den Grundton bis einschließlich Schlag sechs. Auf Schlag sieben spielt das Klavier den Grundton der nächsten Stufe. Atme auf Schlag acht ein und singe auf der nächsten Eins wieder mit. Die letzten beiden Schläge der Übung bleiben frei. Das Metronom läuft bei Bedarf durch.
+- **Mehrspurtest** kombiniert Klavier, Cello und eine weiche Klangfläche. Für den Taktvergleich das Metronom bei 80 BPM eingeschaltet lassen und während der Wiedergabe in den Übungseinstellungen scrollen.
+- **Metronom** spielt allein im Viervierteltakt. Die Eins klingt höher.
+
+### Klänge
+
+Die App lädt die Samples lokal aus `public/sounds/`. Der Service Worker nimmt sie in den Offline-Cache auf. Die Klangfläche entsteht im Browser aus leicht gegeneinander verstimmten Sinustönen.
+
+- Klavier aus [Splendid Grand Piano](https://github.com/sfzinstruments/SplendidGrandPiano) (Public Domain), elf Mp-Samples im [M4A-Format für smplr](https://github.com/smpldsnds/sfzinstruments-splendid-grand-piano).
+- Cello aus [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (CC0), sechs Aufnahmen aus `Strings/Cello Section/susvib` mit der Endung `_v1_1.wav`. Der Vorlauf wurde gekürzt, die ersten vier Sekunden mit einer Ausblendung am Ende als Mono-MP3 gespeichert.
 
 ## Lokal starten
 

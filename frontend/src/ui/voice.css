@@ -29,7 +29,7 @@
   letter-spacing: normal;
 }
 
-.note-sharp { align-self: start; font-size: .66em; margin-top: .08em; }
+.note-accidental { align-self: start; font-size: .66em; margin-top: .08em; }
 .note-octave { font-family: var(--font-sans); font-size: .58em; }
 
 .voice-check[data-mic="listening"] {

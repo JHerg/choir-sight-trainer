@@ -13,7 +13,7 @@ export default defineConfig(({ command, mode }) => ({
     command === 'serve' && mode !== 'test' && mkcert(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/chorraum.svg'],
+      includeAssets: ['icons/chorraum.svg', 'sounds/**/*.{m4a,mp3}'],
       manifest: {
         name: 'Chorraum – Vom-Blatt-Singen',
         short_name: 'Chorraum',

@@ -1,6 +1,9 @@
-import { ChevronDown, Headphones, LibraryBig, Mic, Music2, Square } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, Headphones, LibraryBig, Mic, Music2, Piano, Square } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
+import { NoteName } from './NoteName'
+import { Practice } from './Practice'
 import { ScoreIllustration } from './ScoreIllustration'
 import { useVoiceCheck } from './useVoiceCheck'
 import { useScreenWakeLock } from './useScreenWakeLock'
@@ -13,22 +16,16 @@ interface Props {
   alreadyAwake: boolean
 }
 
-function NoteName({ note }: { note: string }) {
-  return (
-    <span className="note-name">
-      <span>{note[0]}</span>
-      {note.includes('♯') && <span className="note-sharp">♯</span>}
-      <span className="note-octave">{note.slice(-1)}</span>
-    </span>
-  )
-}
-
 export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
   const { mic, note, error, profile, raw, beat, failed, settings, sessionOnly, start, stop, select } = useVoiceCheck()
   const active = mic !== 'off'
   const busy = mic === 'starting' || mic === 'calibrating'
   const voice = labels[settings.voice]
+  const [practice, setPractice] = useState(false)
   useScreenWakeLock(active && !alreadyAwake)
+
+  if (practice) return <Practice voice={settings.voice} select={select}
+    back={() => setPractice(false)} alreadyAwake={alreadyAwake} />
 
   const title = {
     off: 'Dein Probenraum',
@@ -110,6 +107,9 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
               : <><Mic size={20} />Mikrofon starten</>}
           </button>
         </div>
+        {!active && <button className="practice-link" onClick={() => setPractice(true)}>
+          <Piano size={20} />Einsingen
+        </button>}
         {!active && (
           <button className="icon-button library-link" onClick={openLibrary} aria-label="Bibliothek öffnen">
             <LibraryBig />
