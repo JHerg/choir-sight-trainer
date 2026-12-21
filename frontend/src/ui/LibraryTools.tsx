@@ -40,13 +40,18 @@ export function ScanGuide({onImport}:ImportProps) {
     <details>
       <summary>So scannst du neue Blätter am PC</summary>
       <ol>
-        <li>Öffne Docker Desktop. Starte im Terminal im Projektordner den Scan-Dienst.
+        <li>Starte Docker Desktop. Öffne im <strong>Hauptordner des Projekts</strong> ein Terminal oder die Eingabeaufforderung. Starte dort den Scan-Dienst.
           <Command text="docker compose up -d"/>
         </li>
-        <li>Wechsle ins Verzeichnis <code>frontend</code> und starte die lokale App.
-          <Command text="npm run dev:lan"/>
+        <li>Starte die lokale App im selben Terminal und lass es geöffnet.
+          <Command text="npm --prefix frontend run dev:lan"/>
         </li>
-        <li>Öffne am PC <code>https://localhost:5173/</code> oder am Smartphone im selben WLAN die im Terminal angezeigte WLAN-Adresse. Wähle in der Bibliothek „Noten scannen“.</li>
+        <li>Öffne die App <strong>im Browser</strong>. Am PC funktioniert meist dieser Link.
+          <a className="scan-local-link" href="https://localhost:5173/" target="_blank" rel="noopener noreferrer">
+            https://localhost:5173/ <ExternalLink size={16} aria-hidden="true"/>
+          </a>
+          Falls im Terminal unter „Local“ eine andere Adresse steht, öffne diese. Am Smartphone im selben WLAN öffnest du im Browser die WLAN-Adresse unter „Network“. Wähle in der Bibliothek „Noten scannen“.
+        </li>
         <li>Wähle im Stück-Menü „Teilen“ oder „MusicXML exportieren“. Öffne die Datei hier über „Importieren“. Für mehrere Stücke nutze „Sicherung“ in beiden Bibliotheken.</li>
       </ol>
     </details>

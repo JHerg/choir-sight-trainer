@@ -66,6 +66,11 @@
 .scan-guide ol { list-style: decimal; padding-inline-start: 24px; }
 .scan-guide li { margin-bottom: 16px; }
 .scan-guide li::marker { color: var(--accent-primary); font-weight: 600; }
+.scan-local-link {
+  display: flex; align-items: center; gap: 8px; min-height: 48px;
+  color: var(--accent-primary); text-decoration: underline; text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
 .scan-guide code { font-size: 14px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .scan-command {
   display: flex; align-items: center; justify-content: space-between;

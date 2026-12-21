@@ -35,7 +35,17 @@ it('erklärt auf Pages das lokale Scannen ohne Kamera, Upload oder Dienstanfrage
     expect(screen.queryByLabelText('Kamera')).toBeNull()
     expect(screen.queryByLabelText('Dateien')).toBeNull()
     await user.click(screen.getByText('So scannst du neue Blätter am PC'))
-    for (const command of ['docker compose up -d','npm run dev:lan']) {
+    const steps=screen.getAllByRole('listitem')
+    expect(steps[0]?.textContent).toMatch(/Hauptordner des Projekts.*Terminal.*docker compose up -d/s)
+    expect(steps[1]?.textContent).toContain('im selben Terminal')
+    expect(steps[2]?.textContent).toMatch(/im Browser.*Local.*Smartphone.*WLAN-Adresse.*Network/s)
+    const link=screen.getByRole('link',{name:'https://localhost:5173/'})
+    expect(link.getAttribute('href')).toBe('https://localhost:5173/')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(link.closest('li')).toBe(steps[2])
+    expect(screen.getAllByRole('button',{name:/ kopieren$/})).toHaveLength(2)
+    for (const command of ['docker compose up -d','npm --prefix frontend run dev:lan']) {
       await user.click(screen.getByLabelText(command+' kopieren'))
       expect(await navigator.clipboard.readText()).toBe(command)
     }
