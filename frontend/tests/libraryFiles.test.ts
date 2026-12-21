@@ -37,11 +37,11 @@ it('lädt die Datei bei fehlender Unterstützung oder abgelehntem Format genau e
 it('kodiert Sonderzeichen in vier Suchzielen und schaltet den Chorfilter ab',()=>{
   const query='Bach & Söhne #1?'
   const sources=searchSources(query,true).map(item=>new URL(item.href))
-  expect(sources.map(url=>url.hostname)).toEqual(['www.cpdl.org','musescore.com','imslp.org','www.google.com'])
+  expect(sources.map(url=>url.hostname)).toEqual(['www.cpdl.org','www.google.com','imslp.org','musescore.com'])
   expect(sources[0]!.searchParams.get('search')).toContain(query)
-  expect(sources[1]!.searchParams.get('text')).toBe(query+' SATB')
+  expect(sources[3]!.searchParams.get('text')).toBe(query+' SATB')
   expect(sources[2]!.searchParams.get('search')).toContain('choir')
-  expect(sources[3]!.searchParams.get('q')).toContain('filetype:mxl OR filetype:musicxml')
+  expect(sources[1]!.searchParams.get('q')).toContain(query+' SATB kostenlos (filetype:mxl OR filetype:musicxml OR filetype:xml)')
   for (const {href} of searchSources(query,false)){
     expect(href).not.toMatch(/SATB|choir/i)
     expect(new URL(href).hash).toBe('')

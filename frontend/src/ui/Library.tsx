@@ -34,7 +34,7 @@ export function Library({ back }: { back: () => void }) {
     return () => { closed = true }
   }, [])
 
-  async function open(item: File | typeof catalog[number]) {
+  async function open(item: File | typeof catalog[number],fromSearch=false) {
     setLoading(true)
     setMessage('')
     try {
@@ -45,7 +45,7 @@ export function Library({ back }: { back: () => void }) {
       const score = readEnsemble(xml)
       const title = builtIn ? item.title + ' · ' + key + '-Dur' : score.title || item.name.replace(/\.[^.]+$/, '')
       const previous=!builtIn && saved.find(p=>p.xml===xml)
-      if (previous) { select(previous); return }
+      if (previous) { select(previous); return true }
       const id=builtIn?'exercise:'+item.file:'sheet:'+crypto.randomUUID()
       const piece = {id,xml, title, builtIn}
       if (!builtIn) {
@@ -54,9 +54,11 @@ export function Library({ back }: { back: () => void }) {
         catch { setMessage('Diese Partitur bleibt nur bis zum Verlassen der Bibliothek verfügbar.') }
       }
       select(piece)
+      return true
     } catch (reason) {
-      setMessage(reason instanceof Error && reason.message.startsWith('Bitte') ? reason.message :
+      if (!fromSearch) setMessage(reason instanceof Error && reason.message.startsWith('Bitte') ? reason.message :
         'Partitur nicht lesbar. Bitte wähle eine MusicXML-Datei im Format XML oder MXL.')
+      return false
     } finally { setLoading(false) }
   }
 
@@ -120,7 +122,7 @@ export function Library({ back }: { back: () => void }) {
         <BackupSheet onRestore={pieces=>setSaved(items=>[...pieces,...items])}/>
       </div>
       <ScanSheet open={openScan} disabled={loading} onImport={pickScore}/>
-      <SearchSheet onImport={pickScore}/>
+      <SearchSheet onImport={pickScore} onScore={file=>open(file,true)}/>
       {!saved.length && <p>Über „Importieren“ öffnest du .mxl-, .musicxml- oder .xml-Dateien.</p>}
       {saved.map(item => <div className="own-row" key={item.id}>
         <button className="piece-row" disabled={loading} onClick={() => select(item)}>

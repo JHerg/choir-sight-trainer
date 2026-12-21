@@ -5,7 +5,7 @@ import { buildBackup, previewBackup, restoreMissing } from '../storage/libraryBa
 import type { Piece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
 import { shareOrDownload } from './libraryFiles'
-import { searchSources } from './scoreSearch'
+import { downloadScore, searchScores, searchSources, type ScoreFile } from './scoreSearch'
 
 type ImportProps={onImport:()=>void}
 
@@ -59,41 +59,124 @@ export function ScanGuide({onImport}:ImportProps) {
   </div>
 }
 
-function SearchForm({onImport}:ImportProps) {
+type SearchProps=ImportProps & {onScore:(file:File)=>Promise<boolean>}
+type Matches=Awaited<ReturnType<typeof searchScores>>
+
+function SearchForm({onImport,onScore}:SearchProps) {
   const [query,setQuery]=useState('')
   const [choir,setChoir]=useState(true)
   const [online,setOnline]=useState(navigator.onLine)
+  const [matches,setMatches]=useState<Matches>()
+  const [limit,setLimit]=useState(5)
+  const [busy,setBusy]=useState<'search'|'import'>()
+  const [message,setMessage]=useState('')
+  const pending=useRef<AbortController|null>(null)
+  const box=useRef<HTMLInputElement>(null)
+
+  function clearResults() {
+    pending.current?.abort()
+    pending.current=null
+    setBusy(undefined)
+    setMessage('')
+    setMatches(undefined)
+    setLimit(5)
+  }
+
   useEffect(()=>{
-    const update=()=>setOnline(navigator.onLine)
+    function update() {
+      if (!navigator.onLine) clearResults()
+      setOnline(navigator.onLine)
+    }
     window.addEventListener('online',update)
     window.addEventListener('offline',update)
     return ()=>{
+      pending.current?.abort()
       window.removeEventListener('online',update)
       window.removeEventListener('offline',update)
     }
   },[])
+
+  async function run(file?:ScoreFile) {
+    const title=query.trim()
+    if (!online || !title || pending.current) return
+    if (!file) clearResults()
+    box.current?.blur()
+    const controller=new AbortController()
+    pending.current=controller
+    const timeout=setTimeout(()=>controller.abort(),12000)
+    setBusy(file?'import':'search')
+    setMessage('')
+    try {
+      if (file) {
+        const score=await downloadScore(file,controller.signal)
+        if (pending.current===controller && !await onScore(score)) setMessage('Die Notendatei ist nicht lesbar.')
+      } else {
+        const result=await searchScores(title,choir,controller.signal)
+        if (pending.current!==controller) return
+        setMatches(result)
+        if (result.unavailable) setMessage(result.unavailable+' ist gerade nicht erreichbar. Die externen Links bleiben verfügbar.')
+        else if (!result.files.length && !result.pages.length)
+          setMessage('Keine Treffer. '+(choir?'Versuche es ohne Chorfilter oder über die Links unten.':'Probiere die Links unten.'))
+      }
+    } catch {
+      if (pending.current===controller) setMessage(file?'Import fehlgeschlagen. Bitte versuche es erneut.':
+        'Suche fehlgeschlagen. Versuche es erneut oder nutze die Links unten.')
+    } finally {
+      clearTimeout(timeout)
+      if (pending.current===controller) {
+        pending.current=null
+        setBusy(undefined)
+      }
+    }
+  }
+
+  const links=(sources:ReturnType<typeof searchSources>)=>sources.map(source=>
+    <a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer">
+      <span>{source.name}<small>{source.hint}</small></span><ExternalLink size={18}/>
+    </a>)
+
   return <div className="score-search">
-    <label>Titel oder Komponist
-      <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="z. B. Stille Nacht, Bach"/>
-    </label>
-    <button className="choir-filter" role="switch" aria-checked={choir} onClick={()=>setChoir(!choir)}>
-      SATB / Chor<span className="switch"/>
-    </button>
-    {!online && <p role="status">Für die Notensuche im Netz brauchst du eine Internetverbindung.</p>}
-    {searchSources(query,choir).map(source=>
-      <a key={source.name} href={online?source.href:undefined} aria-disabled={!online} target="_blank" rel="noopener noreferrer">
-        <span>{source.name}<small>{source.hint}</small></span><ExternalLink size={18}/>
-      </a>)}
+    <form onSubmit={event=>{event.preventDefault(); void run()}}>
+      <label htmlFor="score-query">Titel oder Komponist</label>
+      <div className="search-entry">
+        <input ref={box} id="score-query" type="search" enterKeyHint="search" spellCheck={false}
+          value={query} disabled={busy==='import'} placeholder="z. B. Bach"
+          onChange={event=>{clearResults(); setQuery(event.target.value)}}/>
+        <button type="submit" disabled={!online || !query.trim() || !!busy}>Suchen</button>
+      </div>
+      <button type="button" className="choir-filter" role="switch" aria-checked={choir} disabled={busy==='import'}
+        onClick={()=>{clearResults(); setChoir(!choir)}}>
+        SATB / Chor<span className="switch"/>
+      </button>
+    </form>
+    <p role="status">{!online?'Für die Suche und die externen Seiten brauchst du eine Internetverbindung.':
+      busy==='search'?'Suche läuft …':busy==='import'?'Partitur wird importiert …':message ||
+      (!matches?'Die Suche prüft Bachs Choräle und sendet den Suchbegriff für weitere Werkseiten an Wikidata.':'')}</p>
+    {matches && matches.files.length>0 && <>
+      <h3>Kostenlose MusicXML-Dateien</h3>
+      {matches.files.slice(0,limit).map(file=>
+        <button key={file.id} className="search-file" disabled={!!busy} onClick={()=>void run(file)}>
+          <span>{file.title}<small>J. S. Bach · Chorale-Corpus · {file.id}</small></span>
+          <span>Importieren</span>
+        </button>)}
+      {matches.files.length>limit && <button className="search-more" onClick={()=>setLimit(limit+5)}>Weitere Treffer anzeigen</button>}
+    </>}
+    {matches && matches.pages.length>0 && <>
+      <h3>Werkseiten</h3>
+      {links(matches.pages)}
+    </>}
+    <h3>Extern weitersuchen</h3>
+    {links(searchSources(query,choir))}
     <p>Lade dort eine .mxl-, .musicxml- oder .xml-Datei herunter und öffne sie anschließend hier über „Importieren“.</p>
     <ImportButton onImport={onImport}/>
   </div>
 }
 
-export function SearchSheet({onImport}:ImportProps) {
+export function SearchSheet(props:SearchProps) {
   return <BottomSheet title="Noten im Netz suchen" trigger={
     <button className="piece-row"><Search size={20}/><span>Noten im Netz suchen</span><ChevronRight size={18}/></button>
   }>
-    <SearchForm onImport={onImport}/>
+    <SearchForm {...props}/>
   </BottomSheet>
 }
 
