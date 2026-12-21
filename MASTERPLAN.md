@@ -303,3 +303,28 @@ Nach dem ausdrücklichen Wechsel in den Bearbeitungsmodus bleibt oben der aktuel
 #### Speicherung und Umfang der ersten Version
 - **Speicherung.** Reguläres MusicXML in IndexedDB nutzt die bestehenden Funktionen für Abspielen, Mitsingen, Intonationskurve, Export, Teilen und Sicherung.
 - **Abgrenzung.** Neue Blätter bleiben einstimmig. Mehrstimmige Eingabe, Akkorde, komplette SATB-Sätze, Sechzehntel, Triolen, Verzierungen, Bindebögen, Dynamikzeichen (`p`/`f`), Wiederholungszeichen und direktes Drag-and-Drop auf Notenlinien sind nicht Teil der ersten Version.
+
+## 7. Ausbau für den Choralltag (Gate 12 bis Gate 15)
+
+Alle vier Ausbaustufen laufen vollständig im Browser auf GitHub Pages und benötigen keinen eigenen Server. Sie gelten für selbst erstellte und bereits vorhandene Chorblätter.
+
+### Gate 12 – Druck & PDF-Export (geplant, klein)
+- **Druckansicht.** `@media print` zeigt die OSMD-Partitur immer im hellen Modus mit Titel und Strophen. Navigation und Bedienelemente des Editors entfallen. Proben-Notizen lassen sich für den Ausdruck ein- oder ausblenden.
+- **Seitenumbrüche.** Seiten nur zwischen vollständigen Systemen umbrechen. Zusammengehörige Notenzeilen und ihre Strophen bleiben auf derselben Seite.
+- **Ausgabe.** Die native Druckfunktion des Browsers für Papier und PDF nutzen. Die SVG-Noten bleiben als scharfe Vektorgrafik erhalten. Auf iOS führt der Weg über „Teilen → Drucken → PDF“.
+
+### Gate 13 – Notenständer-Modus (geplant, klein–mittel)
+- **Ansicht.** In Probe und Auftritt füllt die Partitur den Bildschirm. Ganze Seiten passen in die sichtbare Fläche und lassen sich ohne Nachscrollen lesen.
+- **Umblättern.** Ein Tipp am linken Rand blättert eine Seite zurück, am rechten Rand eine Seite vor. Wischgesten, Tastatur und Bluetooth-Pedal lösen dieselben Aktionen aus. `ArrowLeft` und `PageUp` blättern zurück, `ArrowRight` und `PageDown` vor.
+- **Bildschirm wachhalten.** Screen Wake Lock lässt sich im Notenständer-Modus optional einschalten, sofern der Browser die Funktion unterstützt.
+
+### Gate 14 – Vortragszeichen & Rhythmus (geplant, mittel)
+- **Durchstich 1.** Im Editor Halte- und Bindebögen, Wiederholungszeichen, Fermaten und Sechzehntel ergänzen. Für die Dynamik stehen `pp` bis `ff` sowie Crescendo (`<`) und Decrescendo (`>`) zur Verfügung.
+- **Wiedergabe ab Durchstich 1.** Der Player lässt mit Haltebogen verbundene Töne gleicher Höhe über ihre gesamte Dauer durchklingen, auch über Taktgrenzen. Unter einem Bindebogen bleiben die einzelnen Tonhöhen hörbar. Wiederholungen führen zum zugehörigen Anfang zurück. Nach dem letzten Durchlauf setzt die Wiedergabe hinter dem Wiederholungszeichen fort.
+- **Durchstich 2.** Triolen separat ergänzen, damit Taktsumme und Wiedergabe dieselbe exakte Dauer verwenden. Drei Achtel einer Achteltriole belegen zusammen genau einen Viertelschlag.
+
+### Gate 15 – Mehrstimmige Blätter / SATB im Editor (geplant, groß)
+- **Start-Assistent.** Beim Anlegen eines Blatts zwischen „Einstimmig“, „SATB“ und einer eigenen Auswahl der Chorstimmen wählen.
+- **Fokus-Takt.** Über `S | A | T | B` die aktive Stimme wechseln. Nur diese Stimme wird bearbeitet. Zur Orientierung bei Einsätzen lässt sich eine zweite Stimme dezent im Hintergrund einblenden.
+- **Offene UX-Entscheidung vor dem Start.** Vor der Implementierung mit dem Nutzer klären, ob alle vier Stimmen standardmäßig denselben Liedtext teilen oder jede Stimme einen eigenen Text erhält.
+- **Abgrenzung.** Der Editor bleibt ein einfacher Chor-Baukasten. Vollständiger Notensatz für komplexe Partituren wie in MuseScore liegt außerhalb des Umfangs.
