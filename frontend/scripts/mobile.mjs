@@ -297,6 +297,36 @@ try {
   }
   assert.equal(await page.locator('.own-row').count(),2)
   console.log('Sicherung, Wiederherstellung, Duplikatschutz und Neustart OK')
+  // Synthetic words, offline import, actual OSMD glyphs in dark mode.
+  const notes=['C','D','E','F'].map((step,i)=>
+    '<note><pitch><step>'+step+'</step><octave>3</octave></pitch><duration>1</duration><type>quarter</type>'+
+    '<lyric number="1"><syllabic>'+['begin','end','single','single'][i]+'</syllabic><text>'+['Klin','gen','hell','heut'][i]+'</text></lyric>'+
+    '<lyric number="2"><syllabic>single</syllabic><text>'+['Sing','mit','uns','hier'][i]+'</text></lyric></note>').join('')
+  const music='<score-partwise version="4.0"><part-list><score-part id="B"><part-name>Bass</part-name></score-part></part-list>'+
+    '<part id="B"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>'+
+    '<clef><sign>F</sign><line>4</line></clef></attributes>'+notes+'</measure></part></score-partwise>'
+  await page.locator('.library input[type=file]').first().setInputFiles({
+    name:'Strophen.musicxml',mimeType:'application/xml',buffer:Buffer.from(music),
+  })
+  const words=page.locator('.osmd-lyrics text')
+  await words.first().waitFor()
+  for (const [name,size] of [['Liedtext',phone],['Liedtext-quer',stand]]) {
+    await check(name,size,true)
+    const boxes=await words.evaluateAll(nodes=>nodes.map(node=>{
+      const {top,bottom,left,right}=node.getBoundingClientRect()
+      return {top,bottom,left,right,fill:getComputedStyle(node).fill}
+    }))
+    assert.ok(boxes.length>=8)
+    assert.equal(boxes[0].fill,'rgb(237, 234, 228)')
+    for (const [i,a] of boxes.entries()) for (const b of boxes.slice(i+1))
+      assert.ok(a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top,'Überlappende Silben')
+  }
+  await tap('Lesetraining einstellen')
+  await page.getByRole('switch',{name:'Text anzeigen'}).tap()
+  await close()
+  await words.first().waitFor({state:'detached'})
+  await page.locator('.vf-notehead').first().waitFor()
+  console.log('Zwei Strophen, Kontrast, Abstände und Ausblenden OK')
   assert.deepEqual(errors,[])
   console.log('Offline-Start, Darstellung und Notenblatt OK')
 } finally {

@@ -48,11 +48,11 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
     if (move.current) marks.current()
   }, [bars,counts,report,dim,scan,parts,annotations,tracks,editing])
   useLayoutEffect(() => {
-    focus.current=dim && measure ? '#osmd-m'+(measure-1)+'-'+bars[0]?.staff : ''
+    focus.current=measure && (dim || xml.includes('<lyric')) ? '#osmd-m'+(measure-1)+'-'+bars[measure-1]?.staff : ''
     reviewing.current = !!report
     target.current = index
     move.current?.()
-  }, [index,report,dim,measure,bars])
+  }, [index,report,dim,measure,bars,xml])
 
   useEffect(() => {
     const host = paper.current!
@@ -90,7 +90,10 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       cursor.show()
       const note = cursor.cursorElement.getBoundingClientRect()
       const frame = viewport.getBoundingClientRect()
-      const row = focus.current ? host.querySelector(focus.current)?.getBoundingClientRect() ?? note : note
+      // OSMD draws the words beside the measure group, inside its staff line.
+      const bar = focus.current ? host.querySelector(focus.current) : null
+      const staff = bar?.closest('.osmd-staffline')
+      const row = (staff?.querySelector('.osmd-lyrics') ? staff : bar)?.getBoundingClientRect() ?? note
       const padding = Math.min(32, Math.max(0,(frame.height-row.height)/2))
       if (current === 0 && !dim) viewport.scrollTop = 0
       else if (row.top < frame.top + padding || row.bottom > frame.bottom - padding) {
@@ -140,7 +143,12 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       rules.PageTopMargin = annotated ? 7 : counts==='off' ? 2 : 5
       rules.PageBottomMargin = 2
       rules.MinimumDistanceBetweenSystems = annotated ? 10 : counts==='off' ? 5 : 8
+      rules.RenderLyrics = true
+      rules.DefaultColorLyrics = colors.getPropertyValue('--text-primary').trim()
       rules.LyricsHeight = 1.65
+      rules.VerticalBetweenLyricsDistance = 0.6
+      rules.LyricsUseXPaddingForLongLyrics = true
+      rules.LyricsXPaddingForLastNoteInMeasure = true
       rules.FixedMeasureWidth = counts === 'eighth'
       await view.load(new DOMParser().parseFromString(xml,'application/xml'))
       if (!disposed) resize.observe(viewport)

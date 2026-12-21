@@ -31,6 +31,19 @@ async function open(piece=solo) {
 }
 
 describe('Lokale Einstellungen',()=>{
+  it('zeigt Liedtext bei alten Einstellungen und speichert Ausblenden und Zurücksetzen',async()=>{
+    db.set('choir-reader-v1',{zoom:1})
+    const first=await open(choir)
+    expect(toggle('Text anzeigen').getAttribute('aria-checked')).toBe('true')
+    await first.user.click(toggle('Text anzeigen'))
+    first.close()
+    const second=await open()
+    expect(toggle('Text anzeigen').getAttribute('aria-checked')).toBe('false')
+    await second.user.click(screen.getByText('Standard wiederherstellen'))
+    second.close()
+    await open(choir)
+    expect(toggle('Text anzeigen').getAttribute('aria-checked')).toBe('true')
+  })
   it('übernimmt das frühere Farbschema und merkt sich die Displayeinstellung',async()=>{
     localStorage.setItem('theme','dark')
     const user=userEvent.setup()

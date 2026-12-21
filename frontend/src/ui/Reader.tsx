@@ -100,7 +100,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
     setAudition(false)
     global.change({mode})
   }
-  const {octave,hint,zoom,all,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
+  const {octave,hint,zoom,all,showLyrics,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
   const {trackId,transpose,from,to,custom,record}=local.value
   const voice=(choir||piece.scanVoice?local.value.voice:undefined)??piece.scanVoice??global.value.voice??profile?.voice??'bass'
   const layout=global.value.layout??(voice==='bass'||voice==='tenor'?'bass':'treble')
@@ -133,12 +133,12 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
     if (!hydrated) return original
     const ensemble=readEnsemble(piece.xml,{
       scan:!!piece.report,editing,layout:piece.builtIn?layout:undefined,voice,octave:editing?'strict':octave,
-      hints:editing?'off':degree,active:focus,all,transpose:editing?0:transpose,
+      hints:editing?'off':degree,active:focus,all,showLyrics,transpose:editing?0:transpose,
     })
     if (!friction) return ensemble
     const midi=ensemble.notes.find(n=>n.midi!==null)!.midi!
     return holdDrill(midi)
-  },[piece,layout,voice,octave,degree,focus,all,transpose,friction,hydrated,original,editing])
+  },[piece,layout,voice,octave,degree,focus,all,showLyrics,transpose,friction,hydrated,original,editing])
   const ensembleMix=choir && !friction
   const selected=score.tracks.find(t=>t.id===score.active)!
   const visibleTracks=useMemo(()=>(all && ensembleMix ? score.tracks : [selected]).map(t=>t.id),[all,score,selected,ensembleMix])
@@ -368,6 +368,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
             <label>Transposition<select value={transpose} onChange={e=>local.change({transpose:Number(e.target.value)})}>
               {Array.from({length:13},(_,i)=><option key={i} value={i-6}>{i===6?'Original':(i>6?'+':'')+(i-6)+(Math.abs(i-6)===1?' Halbton':' Halbtöne')}</option>)}
             </select></label>
+            <Switch label="Text anzeigen" value={showLyrics} change={showLyrics=>global.change({showLyrics})}/>
             <Choice label="Zählzeiten" options={counting} value={countMode} change={countMode=>global.change({countMode})}/>
             {countMode!=='off' && <Switch label="Nur im ersten Durchlauf" value={fade} change={v=>{global.change({fade:v});setRun(1)}}/>}
             {!wait && <>

@@ -104,7 +104,12 @@ def recognize(paths):
     timeout = 120 + 35 * (len(paths)-1)
     start = perf_counter()
     try:
-        result = run([os.environ["OMR_BIN"], "-batch", "-export", "-output", str(output),
+        # One transcription for both languages. A score without lyrics is valid.
+        result = run([os.environ["OMR_BIN"], "-batch", "-export",
+                      "-constant", "org.audiveris.omr.text.tesseract.TesseractOCR.useOCR=true",
+                      "-constant", "org.audiveris.omr.text.Language.defaultSpecification=deu+eng",
+                      "-constant", "org.audiveris.omr.sheet.ProcessingSwitches.lyrics=true",
+                      "-output", str(output),
                       "--", *map(str, paths)], cwd=paths[0].parent, timeout=timeout, capture_output=True)
     except TimeoutExpired as exc:
         log("audiveris",duration_ms=elapsed(start),exit_code="timeout",timeout_s=timeout,
@@ -133,6 +138,9 @@ def recognize(paths):
     finally:
         failed = result.returncode or len(exports)!=len(paths)
         log("audiveris",duration_ms=duration,timeout_s=timeout,exit_code=int(result.returncode),
+            ocr_init_failed=any(b"Could not initialize TessBaseAPI" in (stream or b"")
+                                for stream in (result.stdout,result.stderr)),
+            lyric_entries=[data.count(b"<lyric ") + data.count(b"<lyric>") for data in exports],
             exports=[[item.name for item in files] for files in files_by_page],
             **(streams if failed else {}))
     return exports

@@ -32,6 +32,25 @@ def test_timeout_not_reported_as_missing_export(capsys):
     assert events[-1]['status'] == 504
 
 
+def test_one_bilingual_pass_without_lyrics(capsys):
+    def execute(args, **kwargs):
+        constants = {args[i+1] for i, arg in enumerate(args) if arg == "-constant"}
+        assert "org.audiveris.omr.text.Language.defaultSpecification=deu+eng" in constants
+        assert "org.audiveris.omr.sheet.ProcessingSwitches.lyrics=true" in constants
+        assert "org.audiveris.omr.text.tesseract.TesseractOCR.useOCR=true" in constants
+        folder = Path(args[args.index("-output")+1])
+        folder.mkdir(exist_ok=True)
+        (folder / "page001.musicxml").write_bytes(page())
+        # Audiveris can export valid notes even when the OCR engine failed.
+        return CompletedProcess(args, 0, b'Could not initialize TessBaseAPI', b'')
+    with patch('main.run', side_effect=execute) as process:
+        response = client.post('/scan', files={'pages': ('scan.png', image())})
+    assert response.status_code == 200
+    process.assert_called_once()
+    run = next(e for e in logs(capsys) if e["event"] == "audiveris")
+    assert run["ocr_init_failed"] and run["lyric_entries"] == [0]
+
+
 def test_large_exif_and_final_raster_bound(tmp_path,capsys):
     raw = Image.new("RGB",(4000,3000),"white")
     exif = Image.Exif()

@@ -65,6 +65,45 @@ def choir(combined=False):
 
 
 class ChoirTests(TestCase):
+    def test_tied_bass_does_not_repeat_tenor_syllable(self):
+        tenor = note("C4",4,voice=1)
+        bass = note("C3",2,"down",6)
+        raw = choir().decode().replace(tenor,tenor.replace("</note>",'<lyric number="1"><text>La</text></lyric></note>'))
+        tied = raw.replace(bass,bass.replace("<voice>",'<tie type="stop"/><voice>'))
+        parts = ET.fromstring(assemble([tied])["musicXml"]).findall("part")
+        self.assertEqual(parts[2].findtext(".//lyric/text"),"La")
+        self.assertIsNone(parts[3].find(".//lyric"))
+
+    def test_shared_lyrics_and_independent_verses_survive_split_and_append(self):
+        def sung(event, word, kind):
+            return event.replace("</note>", f'<lyric number="1"><syllabic>{kind}</syllabic>'
+                                 f'<text>{word}</text></lyric></note>')
+
+        # Only the middle note of this chord has the shared words.
+        middle = note("E3",4)
+        chord = sung(middle,"Klin","begin").replace("</note>",
+            '<lyric number="2"><syllabic>single</syllabic><text>Schön</text></lyric></note>')
+        raw = choir().decode().replace(middle,chord)
+        for event, word, kind in [(note("C4",4,voice=1),"Ton","single"),
+                                  (note("C3",2,"down",6),"Sin","begin"),
+                                  (note("B2",2,"down",6),"gen","end"),
+                                  (note("C3",3),"gen","end")]:
+            raw = raw.replace(event,sung(event,word,kind))
+
+        def lyrics(part):
+            return [(v.get("number"),v.findtext("syllabic"),v.findtext("text"))
+                    for v in part.findall("measure/note/lyric")]
+
+        parts = ET.fromstring(assemble([raw])["musicXml"]).findall("part")
+        shared = [("1","begin","Klin"),("2","single","Schön"),("1","end","gen")]
+        bass = [("1","begin","Sin"),("1","end","gen"),*shared]
+        self.assertEqual(lyrics(parts[2]),[("1","single","Ton"),*shared])
+        self.assertEqual(lyrics(parts[3]),bass)
+        self.assertFalse(lyrics(parts[0]) or lyrics(parts[1]))
+        xml = assemble([raw],scope="target",target="bass")["musicXml"]
+        added = assemble([raw],existing=xml,scope="target",target="bass")
+        self.assertEqual(lyrics(ET.fromstring(added["musicXml"]).find("part")),bass*2)
+
     def test_split_both_encodings_through_final_bar(self):
         result = assemble([choir(),choir(True)], [(2,1),(2,1)])
         root = ET.fromstring(result["musicXml"])

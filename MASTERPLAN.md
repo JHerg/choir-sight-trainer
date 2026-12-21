@@ -175,7 +175,7 @@ export interface NoteEvaluation {
 
 ---
 
-## 5. Der 10-Stufen-Plan (Gate 0 bis Gate 9)
+## 5. Stufenplan (Gate 0 bis Gate 10)
 
 ### Gate 0 – Design-System, Projektgerüst & Mobile-First-Shell
 - **Umfang:** Vite + React + TypeScript + PWA-Manifest + Vitest + Tailwind/Radix/Lucide aufsetzen. Alle Design-Tokens (Farben, Notenpapier-Light- & Probenraum-Dark-Mode, Typografie, 8-px-Raster, Bottom-Sheet-Komponente, Querformat-Layout-Hook, Screen-Wake-Lock-Helper) aus `DESIGN_SYSTEM.md` implementieren. Eine leere, ästhetische App-Shell mit Beispiel-Navigation und `src/core/types.ts` erstellen.
@@ -246,4 +246,8 @@ export interface NoteEvaluation {
 - **Auslieferung:** GitHub Actions prüft nach Push auf `main` oder manuellem Start den gesperrten Abhängigkeitsstand mit `npm ci`, TypeScript Strict und Vitest. Nur `frontend/dist` wird als Pages-Artefakt ausgeliefert. Der Docker-Dienst bleibt lokal.
 - **Abnahme:** Die Produktionsvorschau lädt unter dem Projektpfad ohne fehlende Dateien. Installation, Offline-Neustart nach dem ersten Laden, Mikrofon, Wiedergabe, MusicXML-Import und Scan-Hinweis prüfen. Veröffentlichung und Änderungen der Repository-Sichtbarkeit erfolgen erst nach Freigabe.
 
-Geplanter Nachfolger ist Gate 10 (Liedtext-Scan). Die Umsetzung ist noch nicht gestartet.
+### Gate 10 – Liedtext-Scan und Anzeige (Durchstich 1)
+- **Scan und Import** berücksichtigen vorhandene Liedtexte. Audiveris erkennt Deutsch und Englisch lokal in einem Durchlauf. Fehlender Text verhindert den Notenscan nicht.
+- **Stimmen und Export** erhalten Strophennummern und Silbentypen. Gemeinsam gesetzte Silben bleiben auch in der Bassansicht sichtbar.
+- **Lesetraining** zeigt die Strophen unter den Noten. „Text anzeigen“ ist anfangs aktiv und wird lokal gespeichert. Das Ausblenden verändert die Partitur nicht.
+- **Abnahme** umfasst Scan, MusicXML- und MXL-Import, Stimmenwechsel und erneuten Export sowie die Lesbarkeit in beiden Ausrichtungen und Farbmodi. Über einen eigenen Texteditor wird erst nach dem Praxistest entschieden.

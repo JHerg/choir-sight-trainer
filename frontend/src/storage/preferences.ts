@@ -21,6 +21,7 @@ export interface ReaderSettings {
   target:number
   ramp:boolean
   all:boolean
+  showLyrics:boolean
   fade:boolean
   beatVisible:boolean
   click:boolean
@@ -42,6 +43,7 @@ export interface PieceSettings {
 
 type PracticeSettings = Omit<PracticeOptions,'voice'> & {subdivision:boolean}
 export const readerDefaults:ReaderSettings={
+  showLyrics:true,
   mode:'wait', octave:'adapt_to_voice',hint:'off',countMode:'off',zoom:1,bpm:80,target:100,
   ramp:false,all:false,fade:false,beatVisible:true,click:true,subdivision:false,accompany:false,ribbon:true,live:false,
 }
@@ -68,6 +70,7 @@ function readerSettings(raw:unknown):ReaderSettings {
   const d=fields(raw)
   const base=readerDefaults
   return {
+    showLyrics:flag(d.showLyrics,base.showLyrics),
     layout:option(d.layout,['treble','bass','combined_alternate','combined_grand_staff']),
     voice:voice(d.voice),
     mode:option(d.mode,['wait','listen','sing','ta','clap','phrase_loop','guided_fadeout','exam_run','friction_hold'])??base.mode,

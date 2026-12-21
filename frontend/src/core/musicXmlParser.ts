@@ -51,6 +51,7 @@ export function decodeScore(bytes: Uint8Array): string {
 }
 
 interface Settings {
+  showLyrics?: boolean
   transpose?: number
   layout?: ClefTrainingMode
   voice?: SingingVoice
@@ -115,12 +116,29 @@ function pitchInfo(pitch: Element[], tonic: number, fifths: number) {
   return { midi, degree, accidental }
 }
 
+// Reserve one verse across the whole line, even where individual stanzas
+// have gaps. This applies to the display copy only.
+function hintVerse(measures:Element[]) {
+  let last=0
+  for (const bar of measures) for (const item of children([bar],'measure')) {
+    const lyrics=children([item],'note').filter(n=>n.lyric)
+    last=Math.max(last,lyrics.length)
+    for (const lyric of lyrics) {
+      const number=Number(attr(lyric,'number'))
+      if (Number.isSafeInteger(number)) last=Math.max(last,number)
+    }
+  }
+  return String(last+1)
+}
+
 export function readMusicXml(source: string, settings: Settings = {}) {
   const score = children(parse(source), 'score-partwise')
   if (settings.transpose) transposeScore(score,settings.transpose)
   const part = children(score,'part')
   const measures = part.filter(e => e.measure)
   if (!measures.length) throw Error(invalid)
+  const hints=settings.hints && settings.hints!=='off'
+  const verse=hints && settings.showLyrics!==false ? hintVerse(measures) : '1'
   const notes: ReadingNote[] = []
   const bars: Bar[] = []
   let divisions = 1, position = 0, cursor = 0, tonic = 0, fifths = 0, lower = false, clefShift = 0
@@ -171,17 +189,21 @@ export function readMusicXml(source: string, settings: Settings = {}) {
       if (!Number.isFinite(duration) || duration <= 0 || duration > 256) throw Error(invalid)
       const target: ReadingNote = {id:'m'+(index+1)+'n'+cursor, measure:index+1, cursor:cursor++,
         beatStart:position, durationBeats:duration, midi:null}
-      if (!note.some(e => e.rest)) {
+      const rest=note.some(e => e.rest)
+      const lyric = text(children(note,'lyric'),'text')
+      if (settings.showLyrics===false || rest) {
+        for (let i=note.length-1;i>=0;i--) if (note[i]!.lyric) note.splice(i,1)
+      }
+      if (!rest) {
         const info = pitchInfo(children(note,'pitch'),tonic,fifths)
         const lowVoice = settings.voice === 'bass' || settings.voice === 'tenor'
         const shift = settings.octave !== 'adapt_to_voice' ? clefShift : lower ? (lowVoice ? 0 : 12) : (lowVoice ? -12 : 0)
         target.midi = info.midi + shift
         target.scaleDegree = info.accidental + (info.degree+1)
-        const lyric = text(children(note,'lyric'),'text')
         if (lyric) target.lyric = lyric
-        if (settings.hints && settings.hints !== 'off') {
+        if (hints) {
           const label = settings.hints === 'numbers_1_7' ? target.scaleDegree : info.accidental + syllables[info.degree]
-          note.push({ lyric:[field('text',label)], ':@':{'@_number':lyric?'2':'1'} })
+          note.push({ lyric:[field('text',label)], ':@':{'@_number':verse} })
         }
       }
       const previous = notes.at(-1)
@@ -331,6 +353,26 @@ function separate(score:Element[], scan=false, includeRests=false) {
   return {lanes:voices,lengths}
 }
 
+// A shared staff often carries words on just one chord member or voice.
+// Borrow only at matching attacks, never across staves or over independent text.
+function shareLyrics(lanes:Lane[]) {
+  const attacks=new Map<string,Element[] | null>()
+  const key=(lane:Lane,m:number,event:LaneEvent)=>
+    [lane.part,lane.staff,m,Math.round(event.start*ticks)].join(':')
+  for (const lane of lanes) for (const [m,events] of lane.events) for (const event of events) {
+    const lyrics=event.note.filter(n=>n.lyric)
+    if (!lyrics.length || !event.note.some(n=>n.pitch)) continue
+    const id=key(lane,m,event)
+    attacks.set(id,attacks.has(id)?null:lyrics)
+  }
+  if (!attacks.size) return
+  for (const lane of lanes) for (const [m,events] of lane.events) for (const event of events) {
+    const lyrics=attacks.get(key(lane,m,event))
+    if (lyrics && event.note.some(n=>n.pitch) && !event.note.some(n=>n.lyric || (n.tie && attr(n,'type')==='stop')))
+      event.note=[...event.note,...lyrics]
+  }
+}
+
 function lineXml(lane:Lane,lengths:number[]) {
   const measures=lengths.map((length,m)=>{
     const attrs=(lane.attributes[m]??[]).filter(a=>!attr(a,'number')||attr(a,'number')===lane.staff)
@@ -446,6 +488,7 @@ function sharedScan(lanes:Lane[], lengths:number[]) {
 export function readEnsemble(source:string, settings:Settings & {active?:string,all?:boolean,scan?:boolean,editing?:boolean}={}):Ensemble {
   const score=children(parse(source),'score-partwise')
   const raw=separate(score,settings.scan && !settings.editing)
+  if (raw.lanes.length>1 && source.includes('lyric')) shareLyrics(raw.lanes)
   const projected=settings.scan && sharedScan(raw.lanes,raw.lengths)
   const {lanes,lengths}=projected || raw
   if (!lanes.length) throw Error(invalid)

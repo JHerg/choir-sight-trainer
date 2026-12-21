@@ -72,7 +72,8 @@ function replacePitch(note:Node[],pitch:Pitch|null) {
     note[i]={rest:[]}
     for (let j=note.length-1;j>=0;j--) {
       const n=note[j]!
-      if (n.tie||n.lyric||n.notations||n.stem||n.notehead||n.beam) note.splice(j,1)
+      // Keep stanzas in the source so restoring a pitch also restores its words.
+      if (n.tie||n.notations||n.stem||n.notehead||n.beam) note.splice(j,1)
     }
     return
   }
@@ -118,7 +119,10 @@ export function correct(xml:string, at:Selection, change:Change) {
   const factor=Number.isInteger(next*divisions)?1:16
   if (factor>1) rescale(root,factor)
   if (change.remove) {
-    if (leader) following.splice(following.findIndex(n=>n.chord),1)
+    if (leader) {
+      following.splice(following.findIndex(n=>n.chord),1)
+      if (!following.some(n=>n.lyric)) following.push(...note.filter(n=>n.lyric))
+    }
     bar.splice(position,1)
   } else {
     if (change.pitch!==undefined) replacePitch(note,change.pitch)

@@ -64,6 +64,18 @@ def pair(active):
 
 def split_bar(bar, staff):
     notes = list(events(bar, staff))
+    # A shared syllable can sit on any chord member, including an inner
+    # pitch we drop. Only share an unambiguous source on this staff/attack.
+    sung = {}
+    for event in notes:
+        if event.pitch is not None and event.note.find("lyric") is not None:
+            sung.setdefault(event.start, []).append(event.note)
+    for event in notes:
+        sources = sung.get(event.start, [])
+        if (event.pitch is not None and len(sources) == 1 and event.note is not sources[0]
+                and event.note.find("tie[@type='stop']") is None):
+            event.note = deepcopy(event.note)
+            event.note.extend(sources[0].findall("lyric"))
     points = sorted({0, *(n.start for n in notes), *(n.end for n in notes)})
     lines = ([], [])
     for start, end in zip(points, points[1:]):
@@ -132,8 +144,15 @@ def split_staff(source, staff, parts, sign):
                     output.append(ET.Element("print", dict(child.attrib)))
                 elif child.tag == "barline" and child.get("location") == "left":
                     output.append(deepcopy(child))
+            offset = 0
             for event, duration in line:
-                output.append(single_note(event, duration, sign))
+                note = single_note(event, duration, sign)
+                if event and event.start != offset:
+                    # A held pitch crossing into the other line is not a new syllable.
+                    for lyric in note.findall("lyric"):
+                        note.remove(lyric)
+                output.append(note)
+                offset += duration
             for child in bar.findall("barline"):
                 if child.get("location") != "left":
                     output.append(deepcopy(child))
