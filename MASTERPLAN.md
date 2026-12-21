@@ -251,3 +251,54 @@ export interface NoteEvaluation {
 - **Stimmen und Export** erhalten Strophennummern und Silbentypen. Gemeinsam gesetzte Silben bleiben auch in der Bassansicht sichtbar.
 - **Lesetraining** zeigt die Strophen unter den Noten. „Text anzeigen“ ist anfangs aktiv und wird lokal gespeichert. Das Ausblenden verändert die Partitur nicht.
 - **Abnahme** umfasst Scan, MusicXML- und MXL-Import, Stimmenwechsel und erneuten Export sowie die Lesbarkeit in beiden Ausrichtungen und Farbmodi. Über einen eigenen Texteditor wird erst nach dem Praxistest entschieden.
+
+---
+
+## 6. Weitere Planung
+
+### Gate 10.1 – Verbesserte Notensuche (geplant, klein)
+- **Suche starten.** Die Enter-Taste und der Button „Suchen“ im Eingabefeld lösen dieselbe Suche direkt aus.
+- **Live-Treffer in der Suchmaske.** Die Suche läuft auf GitHub Pages ohne eigenen Server. Zuerst prüfen, ob die MediaWiki-API von CPDL / ChoralWiki mit `origin=*` Anfragen aus dem Browser per CORS zulässt und geeignete Treffer liefert. Bei Bedarf weitere offene Notenindizes mit CORS-Unterstützung prüfen.
+- **Reihenfolge der Treffer.** Oben stehen kostenlose Direktlinks zu `.mxl`- und `.musicxml`-Dateien. Darunter folgen kostenlose Werkseiten.
+- **Externe Suche.** Unter der Trefferliste bleiben auch bei fehlenden API-Treffern die folgenden Links in dieser Reihenfolge erreichbar.
+  1. CPDL / ChoralWiki
+  2. Gezielte Websuche nach kostenlosen MXL- und MusicXML-Dateien
+  3. IMSLP
+  4. MuseScore mit dem Hinweis „Konto / oft kostenpflichtig“
+
+### Optionaler Backlog zu Gate 10 – Scan-Dienst
+- Den vorhandenen HSV-Textmarker-Filter im `omr-service` für stark markierte Handyfotos verfeinern. Vor Audiveris helle orange, gelbe und grüne Markierungen über Farbton und Sättigung herausfiltern. Dünne Notenlinien, Notenköpfe und Liedtext erhalten.
+- Bei Bedarf das Tesseract-Sprachpaket Latein (`lat`) ergänzen.
+
+### Gate 11 – Einheitlicher Noten- & Text-Editor (geplant, groß)
+- **Ziel.** Anfänger können am Smartphone eigene einstimmige Notenblätter offline und ohne Docker erstellen. Derselbe Editor korrigiert importierte und gescannte Blätter und ersetzt das Korrektur-Overlay aus Gate 7 vollständig. Die Texteingabe baut auf der `<lyric>`-Verarbeitung und Anzeige aus Gate 10 auf.
+- **Vor dem Start offen.** Mit dem Nutzer klären, ob die Toneingabe über eine kleine Klaviatur oder große Ton-Buttons (`C D E F G A H`) erfolgen soll.
+
+#### Start-Assistent für neue Blätter
+1. **Titel** eingeben.
+2. **Schlüssel** wählen. Bass- und Violinschlüssel stehen zur Wahl. Die App merkt sich die letzte Auswahl.
+3. **Tonart** mit kleiner Notenvorschau wählen. Jede Option zeigt Vorzeichenzahl, Zeichen und Namen, etwa `0` · C-Dur, `1 ♯` · G-Dur, `1 ♭` · F-Dur oder `2 ♭` · B-Dur.
+4. **Taktart** wählen aus `4/4`, `3/4`, `2/4` und `6/8`.
+
+#### Bedienung am Smartphone
+Nach dem ausdrücklichen Wechsel in den Bearbeitungsmodus bleibt oben der aktuelle Takt groß und scharf sichtbar. Die aktive Note ist farblich markiert. Unten sitzt ein klar vom Hintergrund abgegrenztes Bedienfeld mit drei Reitern. Es verdeckt den Takt auch bei geöffneter Bildschirmtastatur nicht. Touch-Ziele, Kontrast und sichere Bildschirmränder folgen `DESIGN_SYSTEM.md`.
+
+1. **Noten**
+   - Erst die Länge wählen, dann den Ton. Große Tasten kombinieren Symbol und deutsches Wort für Ganze, Halbe, Viertel, Achtel, Pause, Punktierung und Vorzeichen (`♯`, `♭`, `♮`). Die Tonwahl nutzt die deutsche Schreibweise mit `H`. Die Oktave lässt sich erhöhen und senken. Jeder gewählte Ton klingt kurz an.
+   - Noten und Pausen an der gewählten Stelle einfügen, ändern oder löschen. „Zurück“ macht den letzten Schritt rückgängig. Bei bestehenden Partituren bleibt die Korrektur der Stimmenzuordnung möglich.
+   - Die Takthilfe zeigt die verbleibenden Schläge, graut zu lange Werte aus und öffnet bei vollem Takt automatisch den nächsten Takt.
+2. **Text**
+   - Ab der ausgewählten Note tippen und zur nächsten Note springen. Die Tastatur bleibt während der Texteingabe geöffnet. Pausen werden automatisch übersprungen. Auf dieselbe Weise lassen sich fehlerhafte OCR-Silben korrigieren.
+   - Die Leertaste beendet ein Wort und springt weiter. Ein Bindestrich (`-`) trennt Silben und führt zur nächsten Note. MusicXML speichert die Silbenposition als `syllabic` mit `begin`, `middle` oder `end`, einsilbige Wörter als `single`. Ein Unterstrich (`_`) verlängert die Silbe über die nächste Note (Melisma).
+   - Zunächst wird Strophe 1 (`number="1"`) bearbeitet. Das Datenmodell lässt eine spätere Wahl zwischen den Strophen 1, 2 und 3 zu. Weitere vorhandene Strophen bleiben erhalten.
+3. **Notizen**
+   - Atemzeichen, Lesezeichen und Taktnotiz erhalten getrennte, gut lesbare Bedienelemente. Die App speichert diese Markierungen weiterhin getrennt vom MusicXML mit Takt- und gegebenenfalls Notenbezug.
+
+#### Korrekturen aus dem Praxistest von Gate 7
+- Fehlendes Vorzeichen und ausdrücklich gesetztes Auflösungszeichen unterscheiden. „♮ Auflösen“ nur bei einer tatsächlichen Auflösung anzeigen.
+- Die Taktlängenprüfung anhand des gemeldeten 4/4-Takts prüfen und korrigieren. Eine punktierte Viertel, zwei Viertel und eine Achtelpause ergeben `1,5 + 1 + 1 + 0,5 = 4` Schläge. Die Meldung „3,5 statt 4 Schläge“ darf hier nicht erscheinen.
+- „Taktnotiz setzen“ in beiden Farbmodi kontrastreich und in Hoch- und Querformat vollständig sichtbar darstellen.
+
+#### Speicherung und Umfang der ersten Version
+- **Speicherung.** Reguläres MusicXML in IndexedDB nutzt die bestehenden Funktionen für Abspielen, Mitsingen, Intonationskurve, Export, Teilen und Sicherung.
+- **Abgrenzung.** Neue Blätter bleiben einstimmig. Mehrstimmige Eingabe, Akkorde, komplette SATB-Sätze, Sechzehntel, Triolen, Verzierungen, Bindebögen, Dynamikzeichen (`p`/`f`), Wiederholungszeichen und direktes Drag-and-Drop auf Notenlinien sind nicht Teil der ersten Version.
