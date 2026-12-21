@@ -5,6 +5,8 @@ import catalog from '../exercises.json'
 import { decodeScore, maxScoreBytes, readEnsemble } from '../core/musicXmlParser'
 import evening from '../abend.musicxml?raw'
 import { Reader } from './Reader'
+import { NewSheet, Draft } from './NewSheet'
+import { isDraft } from '../core/editor'
 import { libraryStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import { ScanSheet } from './ScanSheet'
@@ -62,12 +64,12 @@ export function Library({ back }: { back: () => void }) {
     } finally { setLoading(false) }
   }
 
-  async function openScan(piece:Piece) {
+  async function openScan(piece:Piece, scanned=true) {
     try { await set(piece.id!,piece) }
     catch { throw Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.') }
     setMessage('')
     setSaved(previous=>[piece,...previous])
-    setPreview(true)
+    setPreview(scanned)
     select(piece)
   }
 
@@ -86,6 +88,8 @@ export function Library({ back }: { back: () => void }) {
     finally { setLoading(false) }
   }
 
+  if (selected && ownPiece(selected) && isDraft(selected.xml))
+    return <Draft piece={selected} updated={updated} back={()=>select(undefined)}/>
   if (selected) return <Reader piece={selected} updated={updated} preview={preview} back={() => {setPreview(false); select(undefined)}} resetFilter={()=>filter.save('C')} />
   return (
     <main className="library">
@@ -121,6 +125,7 @@ export function Library({ back }: { back: () => void }) {
         <h2 className="font-editorial">Eigene Partituren</h2>
         <BackupSheet onRestore={pieces=>setSaved(items=>[...pieces,...items])}/>
       </div>
+      <NewSheet disabled={loading} open={piece=>openScan(piece,false)}/>
       <ScanSheet open={openScan} disabled={loading} onImport={pickScore}/>
       <SearchSheet onImport={pickScore} onScore={file=>open(file,true)}/>
       {!saved.length && <p>Über „Importieren“ öffnest du .mxl-, .musicxml- oder .xml-Dateien.</p>}

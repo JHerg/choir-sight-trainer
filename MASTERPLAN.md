@@ -270,9 +270,10 @@ export interface NoteEvaluation {
 - Den vorhandenen HSV-Textmarker-Filter im `omr-service` für stark markierte Handyfotos verfeinern. Vor Audiveris helle orange, gelbe und grüne Markierungen über Farbton und Sättigung herausfiltern. Dünne Notenlinien, Notenköpfe und Liedtext erhalten.
 - Bei Bedarf das Tesseract-Sprachpaket Latein (`lat`) ergänzen.
 
-### Gate 11 – Einheitlicher Noten- & Text-Editor (geplant, groß)
+### Gate 11 – Einheitlicher Noten- & Text-Editor
 - **Ziel.** Anfänger können am Smartphone eigene einstimmige Notenblätter offline und ohne Docker erstellen. Derselbe Editor korrigiert importierte und gescannte Blätter und ersetzt das Korrektur-Overlay aus Gate 7 vollständig. Die Texteingabe baut auf der `<lyric>`-Verarbeitung und Anzeige aus Gate 10 auf.
-- **Vor dem Start offen.** Mit dem Nutzer klären, ob die Toneingabe über eine kleine Klaviatur oder große Ton-Buttons (`C D E F G A H`) erfolgen soll.
+- **Toneingabe.** Im großen interaktiven SVG-Fokus-Takt direkt auf Linie oder Zwischenraum tippen. ↓ und ↑ verschieben um einen Linienschritt. Der Ton klingt sofort, die Anzeige verwendet deutsche Tonnamen (H/B) und berücksichtigt die Tonart.
+- **Durchstich 1** umfasst Start-Assistent, Noten und Notizen und ersetzt das Gate-7-Overlay. Vorhandene Liedtexte bleiben erhalten. **Durchstich 2** ergänzt den Reiter Text für die Silbeneingabe und OCR-Korrektur.
 
 #### Start-Assistent für neue Blätter
 1. **Titel** eingeben.
@@ -284,9 +285,9 @@ export interface NoteEvaluation {
 Nach dem ausdrücklichen Wechsel in den Bearbeitungsmodus bleibt oben der aktuelle Takt groß und scharf sichtbar. Die aktive Note ist farblich markiert. Unten sitzt ein klar vom Hintergrund abgegrenztes Bedienfeld mit drei Reitern. Es verdeckt den Takt auch bei geöffneter Bildschirmtastatur nicht. Touch-Ziele, Kontrast und sichere Bildschirmränder folgen `DESIGN_SYSTEM.md`.
 
 1. **Noten**
-   - Erst die Länge wählen, dann den Ton. Große Tasten kombinieren Symbol und deutsches Wort für Ganze, Halbe, Viertel, Achtel, Pause, Punktierung und Vorzeichen (`♯`, `♭`, `♮`). Die Tonwahl nutzt die deutsche Schreibweise mit `H`. Die Oktave lässt sich erhöhen und senken. Jeder gewählte Ton klingt kurz an.
+   - Die Länge vor dem Tippen wählen oder an der markierten Note ändern. Große Tasten kombinieren Symbol und deutsches Wort für Ganze, Halbe, Viertel und Achtel. Pause, Punktierung und Vorzeichen (`♯`, `♭`, `♮`) sind einzeln schaltbar.
    - Noten und Pausen an der gewählten Stelle einfügen, ändern oder löschen. „Zurück“ macht den letzten Schritt rückgängig. Bei bestehenden Partituren bleibt die Korrektur der Stimmenzuordnung möglich.
-   - Die Takthilfe zeigt die verbleibenden Schläge, graut zu lange Werte aus und öffnet bei vollem Takt automatisch den nächsten Takt.
+   - Die Takthilfe zeigt belegte und mögliche Schläge, graut zu lange Werte aus und bietet bei vollem Takt den nächsten Takt per Pfeil an.
 2. **Text**
    - Ab der ausgewählten Note tippen und zur nächsten Note springen. Die Tastatur bleibt während der Texteingabe geöffnet. Pausen werden automatisch übersprungen. Auf dieselbe Weise lassen sich fehlerhafte OCR-Silben korrigieren.
    - Die Leertaste beendet ein Wort und springt weiter. Ein Bindestrich (`-`) trennt Silben und führt zur nächsten Note. MusicXML speichert die Silbenposition als `syllabic` mit `begin`, `middle` oder `end`, einsilbige Wörter als `single`. Ein Unterstrich (`_`) verlängert die Silbe über die nächste Note (Melisma).

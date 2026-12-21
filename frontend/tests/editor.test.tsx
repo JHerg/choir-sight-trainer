@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { it, expect, vi } from 'vitest'
 import { entries, delMany } from 'idb-keyval'
-import { BarEditor } from '../src/ui/PieceTools'
+import { BarEditor } from '../src/ui/BarEditor'
 import { Library, type Piece } from '../src/ui/Library'
 import { readEnsemble } from '../src/core/musicXmlParser'
 import { scoreHit } from '../src/ui/scoreMarks'
@@ -23,6 +23,7 @@ it('zeigt den genauen alten Prüfgrund, schützt vor Bearbeitung und löscht die
   expect(props.edit).toHaveBeenCalledWith(true)
   view.rerender(<BarEditor {...props} editing/>)
   await user.click(screen.getByText('Löschen'))
+  await user.click(screen.getByText('Fertig'))
   expect(props.save).toHaveBeenCalledWith(expect.objectContaining({xml:expect.not.stringContaining('<rest'),
     report:expect.objectContaining({flaggedMeasures:[],manuallyVerified:true})}),[])
   await waitFor(()=>expect(props.close).toHaveBeenCalledTimes(1))

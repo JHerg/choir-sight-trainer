@@ -1,5 +1,6 @@
 import { createStore, entries, promisifyRequest, type UseStore } from 'idb-keyval'
 import { readEnsemble } from '../core/musicXmlParser'
+import { firstPosition, inspectBar, isDraft } from '../core/editor'
 import { scanResult } from '../core/scan'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece, type Piece } from './pieces'
@@ -38,20 +39,26 @@ function validateItem(item:BackupItem):BackupItem {
   valid(typeof title==='string' && title.trim() && typeof xml==='string')
   valid(scanVoice===undefined || ['bass','tenor','alto','soprano'].includes(scanVoice))
   valid(scanScope===undefined || scanScope==='all' || scanScope==='target')
-  const score=readEnsemble(xml,{scan:!!report})
+  const score=isDraft(xml)?undefined:readEnsemble(xml,{scan:!!report})
+  // A new sheet is saved before its first singable pitch exists.
+  if (!score) {
+    const bar=inspectBar(xml,firstPosition)
+    valid(!report && settings===undefined && bar.expected>0 && xml.includes('<part-list>'))
+  }
+  const count=score?.bars.length??inspectBar(xml,firstPosition).count
   if(report!==undefined){
     valid(typeof report.sourceFilename==='string' && typeof report.manuallyVerified==='boolean')
-    scanResult({report},report.pages.length,score.bars.length)
+    scanResult({report},report.pages.length,count)
     for(const flag of report.flaggedMeasures) valid(flag.voiceId===undefined || typeof flag.voiceId==='string')
   }
   valid(Array.isArray(annotations))
   for(const mark of annotations){
     valid(typeof mark.id==='string' && typeof mark.label==='string' &&
       ['bookmark','breath_mark','pencil_note'].includes(mark.type) &&
-      Number.isInteger(mark.measure) && mark.measure>=1 && mark.measure<=score.bars.length &&
+      Number.isInteger(mark.measure) && mark.measure>=1 && mark.measure<=count &&
       (mark.noteId===undefined || typeof mark.noteId==='string'))
   }
-  const normalized=settings===undefined ? undefined : pieceSettings(settings,score)
+  const normalized=settings===undefined || !score ? undefined : pieceSettings(settings,score)
   if(normalized){
     valid(settings && typeof settings.record==='boolean')
     for(const key of ['trackId','voice','from','to','transpose'] as const) valid(settings[key]===normalized[key])

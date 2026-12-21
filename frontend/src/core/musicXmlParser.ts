@@ -290,7 +290,9 @@ function separate(score:Element[], scan=false, includeRests=false) {
     for (const [m,bar] of children([part],'part').filter(e=>e.measure).entries()) {
       let time=0, chordStart=0, chordIndex=0, extent=0
       attributes[m]=[]
-      for (const item of children([bar],'measure')) {
+      let previous:{voice:string,staff:string}|undefined
+      const contents=children([bar],'measure')
+      for (const [position,item] of contents.entries()) {
         if (item.attributes) {
           const attrs=children([item],'attributes')
           if (text(attrs,'divisions')) divisions=Number(text(attrs,'divisions'))
@@ -305,13 +307,22 @@ function separate(score:Element[], scan=false, includeRests=false) {
         if (note.some(n=>n.grace)) continue
         const beats=Number(text(note,'duration'))/divisions
         if (!(beats>0 && beats<=256)) throw Error(invalid)
-        if (item.backup) { time=Math.max(0,time-beats); continue }
+        if (item.backup) { time=Math.max(0,time-beats); previous=undefined; continue }
         if (note.some(n=>n.chord)) chordIndex++
         else { chordStart=time; time+=beats; chordIndex=0 }
         extent=Math.max(extent,chordStart+beats)
-        if (item.forward) continue
-        const staff=text(note,'staff')||'1'
-        const voice=text(note,'voice')||'1'
+        if (item.forward) {
+          // A trailing forward is the gap rest shown by the reader. Materialize
+          // it only in the editable tree, never collapse interior timing gaps.
+          if (!includeRests || !previous || contents.slice(position+1).find(n=>n.note||n.backup||n.forward)?.note) continue
+          note.unshift({rest:[]})
+          item.note=note
+          delete item.forward
+        }
+        const inherit=note.some(n=>n.rest)?previous:undefined
+        const staff:string=text(note,'staff')||inherit?.staff||'1'
+        const voice:string=text(note,'voice')||(staff===inherit?.staff?inherit.voice:'1')
+        previous={voice,staff}
         const base=id+'-V'+voice+(staff==='1'?'':'-S'+staff)
         let index=chordIndex
         // Unnumbered overlapping voices after a backup also need distinct lanes.
@@ -337,6 +348,10 @@ function separate(score:Element[], scan=false, includeRests=false) {
         matches.push(meter)
         votes.set(m,matches)
       }
+    }
+    if (includeRests && attributes.length && ![...lanes.values()].some(l=>l.partIndex===p)) {
+      const key=id+'-V1'
+      lanes.set(key,{id:key,part:id,name,staff:'1',voice:'1',partIndex:p,attributes,events:new Map(),sum:0,count:0})
     }
   }
   // A single stray OMR event must not add rests to all other voices.

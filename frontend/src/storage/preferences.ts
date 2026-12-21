@@ -127,6 +127,7 @@ function store<T>(key:string,decode:(value:unknown)=>T) {
   }
 }
 export const libraryStore=store('choir-library-v1',value=>option(value,['C','G','F'])??'C')
+export const sheetClefStore=store('choir-sheet-clef-v1',value=>option(value,['bass','treble'])??'treble')
 export const practiceStore=store('choir-practice-v1',practiceSettings)
 export const readerStore=store('choir-reader-v1',readerSettings)
 export const pieceStore=(id:string,score:Ensemble)=>store('choir-piece-v1:'+id,data=>pieceSettings(data,score))

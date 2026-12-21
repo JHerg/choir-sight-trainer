@@ -12,7 +12,8 @@ import type { SingingVoice } from '../core/pitchSmoothing'
 import { ScoreSession } from '../audio/scoreSession'
 import { readVoice, type VoiceSettings } from '../storage/voiceProfile'
 import { readStrictness, saveStrictness } from '../storage/scoringSettings'
-import { PieceMenu, BarEditor } from './PieceTools'
+import { PieceMenu } from './PieceTools'
+import { BarEditor } from './BarEditor'
 import { readMarks,saveMarks,savePiece } from '../storage/pieces'
 import type { ScoreAnnotation } from '../core/types'
 import type { Selection } from '../core/editor'
@@ -279,6 +280,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   }
   if (!hydrated) return null
   const tools={piece,marks,editing,edit:toggleEdit,save,legacyScan:original.legacyScan}
+  if (at) return <BarEditor {...tools} at={at} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
   const status = done ? 'Geschafft' : active ? 'Takt ' + score.notes[index]!.measure :
     entryPoint>1 && !friction ? 'Ab Takt '+entryPoint : assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label
   const start = mode==='listen' ? 'Abspielen' : rhythmOnly ? (mode==='ta'?'Ta singen':'Klatschen') : 'Singen'
@@ -292,7 +294,6 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
     </div>
-    {at && <BarEditor {...tools} at={at} tracks={original.tracks} close={()=>setAt(undefined)}/>}
     <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}
       hit={active||friction?undefined:(measure,staff,entry)=>{
         const track=visibleTracks[staff]??selected.id

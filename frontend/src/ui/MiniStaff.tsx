@@ -4,7 +4,7 @@ import { staffPosition } from '../core/staffPosition'
 // The five lines run from y=100 (bottom) to y=52 (top).
 const y = (step: number) => 100 - 6 * step
 
-function BassClef() {
+export function BassClef() {
   return (
     <g fill="currentColor">
       <path d="M17 96C29 89 40 77 40 63C40 56 37 53 32 53C26 53 22 58 22 62
@@ -16,7 +16,7 @@ function BassClef() {
   )
 }
 
-function TrebleClef({ octaveDown }: { octaveDown: boolean }) {
+export function TrebleClef({ octaveDown }: { octaveDown: boolean }) {
   return (
     <g fill="currentColor">
       <path d="M33 95C22 89 28 76 39 76C55 76 57 103 36 103
