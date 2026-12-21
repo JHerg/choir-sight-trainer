@@ -152,3 +152,59 @@
 .composer[data-keyboard=true] .focus-stage { grid-row: 2; }
 .composer[data-keyboard=true] .bar-dock { display: block; grid-row: 3; }
 .composer[data-keyboard=true] .bar-notes { display: flex; }
+
+/* The lyric input stays mounted while the selected note moves between bars. */
+.lyric-panel {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px;
+  max-width: 660px; margin: auto; align-items: center;
+}
+.lyric-panel .verse-choice, .lyric-navigation { display: flex; align-items: center; gap: 4px; }
+.lyric-panel .verse-choice select { width: 120px; }
+.lyric-panel button { background: var(--bg-canvas); padding-inline: 8px; border-radius: 12px; }
+.lyric-navigation { grid-column: 1 / -1; }
+.lyric-navigation button { flex: 1; }
+.lyric-panel .keyboard-close { display: none; }
+.lyric-panel input { text-align: center; font-weight: 550; }
+.lyric-panel .lyric-hold { font-weight: 600; }
+.focus-syllable { font-family: var(--font-sans); }
+.empty-lyrics { display: flex; justify-content: center; }
+@media (max-width: 640px), (max-height: 540px) {
+  .lyric-panel { gap: 6px; }
+  .lyric-panel .verse-choice select { width: 105px; padding-inline: 6px; }
+  .lyric-panel button { font-size: 14px; padding-inline: 6px; }
+  .lyric-navigation button:last-child { flex: none; }
+  .lyric-navigation button:last-child span { display: none; }
+  .lyric-navigation button:nth-child(3) { flex: 1.5; }
+}
+@media (max-width: 480px) {
+  .bar-tabs { gap: 2px; }
+  .bar-tabs button { padding-inline: 8px; font-size: 15px; }
+  .bar-tabs select { max-width: 32%; }
+  .bar-tabs .next-value { padding-inline: 4px; font-size: 13px; }
+}
+@media (max-width: 365px) {
+  .bar-tabs button { padding-inline: 6px; font-size: 14px; }
+  .lyric-hold span, .lyric-navigation button:nth-child(3) span { display: none; }
+  .lyric-navigation button:nth-child(3) { flex: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 550px) {
+  .bar-tabs:has(> :nth-child(4)) {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+  }
+  .bar-tabs:has(> :nth-child(4)) button { padding-inline: 2px; font-size: 14px; }
+  .bar-tabs:has(> :nth-child(4)) select { padding-inline: 2px; font-size: 14px; }
+  .bar-dock:has(.bar-tabs select) { grid-template-columns: 178px minmax(0, 620px); }
+  .bar-dock:has(.lyric-panel) .bar-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .bar-dock:has(.lyric-panel) .bar-tabs button { padding-inline: 2px; font-size: 14px; }
+  .bar-dock:has(.lyric-panel) .bar-tabs button:last-child { grid-column: 1 / -1; }
+}
+.composer[data-keyboard=true] .lyric-panel { grid-template-columns: minmax(0, 1fr) auto auto; }
+.composer[data-keyboard=true] .lyric-panel .verse-choice { display: none; }
+.composer[data-keyboard=true] .keyboard-close { display: inline-flex; grid-column: 3; grid-row: 1; }
+@media (orientation: landscape) and (min-width: 550px) {
+  .composer[data-keyboard=true] .lyric-panel { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .composer[data-keyboard=true] .lyric-navigation { grid-column: 3; }
+  .composer[data-keyboard=true] .lyric-navigation button { flex: none; }
+  .composer[data-keyboard=true] .lyric-navigation span { display: none; }
+  .composer[data-keyboard=true] .keyboard-close { grid-column: 4; }
+}

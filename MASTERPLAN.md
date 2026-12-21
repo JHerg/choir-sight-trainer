@@ -290,8 +290,8 @@ Nach dem ausdrücklichen Wechsel in den Bearbeitungsmodus bleibt oben der aktuel
    - Die Takthilfe zeigt belegte und mögliche Schläge, graut zu lange Werte aus und bietet bei vollem Takt den nächsten Takt per Pfeil an.
 2. **Text**
    - Ab der ausgewählten Note tippen und zur nächsten Note springen. Die Tastatur bleibt während der Texteingabe geöffnet. Pausen werden automatisch übersprungen. Auf dieselbe Weise lassen sich fehlerhafte OCR-Silben korrigieren.
-   - Die Leertaste beendet ein Wort und springt weiter. Ein Bindestrich (`-`) trennt Silben und führt zur nächsten Note. MusicXML speichert die Silbenposition als `syllabic` mit `begin`, `middle` oder `end`, einsilbige Wörter als `single`. Ein Unterstrich (`_`) verlängert die Silbe über die nächste Note (Melisma).
-   - Zunächst wird Strophe 1 (`number="1"`) bearbeitet. Das Datenmodell lässt eine spätere Wahl zwischen den Strophen 1, 2 und 3 zu. Weitere vorhandene Strophen bleiben erhalten.
+   - Die Leertaste beendet ein Wort. Ein Bindestrich (`-`) trennt Silben. Unterstrich (`_`) oder „Halten“ setzt ein Melisma (`<extend/>`). Die Eingabe springt zur nächsten klingenden Note, auch über Pausen und Taktgrenzen. Beim Korrigieren und Löschen werden die Wortgrenzen (`single`, `begin`, `middle`, `end`) der betroffenen Silben angepasst.
+   - Der Fokus-Takt zeigt die Silben der gewählten Strophe unter den Noten. Strophe 1 (`number="1"`) ist voreingestellt. Alle vorhandenen Strophen sind wählbar, weitere lassen sich mit + anlegen. Korrekturen und Löschen betreffen nur die gewählte Strophe. „Text anzeigen“ bleibt eine unabhängige Leseeinstellung.
 3. **Notizen**
    - Atemzeichen, Lesezeichen und Taktnotiz erhalten getrennte, gut lesbare Bedienelemente. Die App speichert diese Markierungen weiterhin getrennt vom MusicXML mit Takt- und gegebenenfalls Notenbezug.
 

@@ -280,7 +280,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   }
   if (!hydrated) return null
   const tools={piece,marks,editing,edit:toggleEdit,save,legacyScan:original.legacyScan}
-  if (at) return <BarEditor {...tools} at={at} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
+  if (at) return <BarEditor {...tools} at={at} showLyrics={showLyrics} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
   const status = done ? 'Geschafft' : active ? 'Takt ' + score.notes[index]!.measure :
     entryPoint>1 && !friction ? 'Ab Takt '+entryPoint : assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label
   const start = mode==='listen' ? 'Abspielen' : rhythmOnly ? (mode==='ta'?'Ta singen':'Klatschen') : 'Singen'

@@ -3,6 +3,8 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Plus, Undo
 import { NotePreview } from '../audio/notePreview'
 import { annotationAfterDelete, appendBar, checkReport, correct, durations, inspectBar, insertNote,
   isDraft, pitchMidi, pitchName, signatureAlter, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
+import { editLyric, joinsRight, lyricLine, removeVerse, type Delimiter } from '../core/lyricEditor'
+import { LyricPanel } from './LyricPanel'
 import { readEnsemble } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece } from '../storage/pieces'
@@ -11,11 +13,12 @@ import { FocusBar, Glyph, noteValue } from './FocusBar'
 import './editor.css'
 
 interface EditorProps extends Tools {
+  showLyrics?:boolean
   at:Selection
   tracks:{id:string,label:string}[]
   close:(saved?:boolean)=>void
 }
-const tabs=['Noten','Notizen'] as const
+const tabs=['Noten','Text','Notizen'] as const
 const format=(v:number)=>Number(v.toFixed(3)).toLocaleString('de-DE')
 
 function afterInsert(marks:ScoreAnnotation[],at:Selection) {
@@ -27,18 +30,21 @@ function afterInsert(marks:ScoreAnnotation[],at:Selection) {
   })
 }
 
-export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:EditorProps) {
+export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyrics=true}:EditorProps) {
   const own=ownPiece(piece)
   const [tab,setTab]=useState<typeof tabs[number]>(own?'Noten':'Notizen')
   const [state,set]=useState(()=>{
     const initial=inspectBar(piece.xml,at)
     const index=initial.items.findIndex(n=>n.slot===at.index)
-    return {xml:piece.xml,report:piece.report,marks,at:{...at,index},length:1,rest:false}
+    return {xml:piece.xml,report:piece.report,marks,at:{...at,index},length:1,rest:false,verse:'1',added:[] as string[]}
   })
-  const history=useRef<typeof state[]>([])
+  const history=useRef<{snapshot:typeof state,pending?:string}[]>([])
+  const lastPitch=useRef<Selection|undefined>(undefined)
   const [busy,wait]=useState(false)
   const [error,warn]=useState('')
   const [label,write]=useState('')
+  const [draft,type]=useState<string>()
+  const input=useRef<HTMLInputElement>(null)
   const editor=useRef<HTMLElement>(null)
   useEffect(()=>{
     const viewport=window.visualViewport
@@ -66,7 +72,23 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
   const bar=useMemo(()=>inspectBar(xml,cursor),[xml,cursor])
   const item=bar.items[index]
   const pitch=item?.pitch
+  useEffect(()=>{if (pitch) lastPitch.current=cursor},[cursor,pitch])
   const notes=editing && own && tab==='Noten'
+  const textMode=editing && own && tab==='Text'
+  const line=useMemo(()=>textMode?lyricLine(xml,track,state.verse):undefined,[textMode,xml,track,state.verse])
+  const entries=line?.notes??[]
+  const here=entries.filter(n=>n.at.measure===measure)
+  const current=here.find(n=>n.at.index===index)??here[0]
+  const position=current?entries.indexOf(current):-1
+  const word=draft??current?.syllable?.text??''
+  const verses=[...new Set([...(line?.verses??[]),...state.added,state.verse])].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}))
+  const captions=textMode?bar.items.map((item,i)=>{
+    if (!item.pitch) return ''
+    const syllable=here.find(n=>n.at.index===i)?.syllable
+    const label=current?.at.index===i?word:syllable?.text
+    return (label??'')+(joinsRight(syllable)?'-':'')+(syllable?.extend?'_':'')
+  }):undefined
+  const dirty=draft!==undefined && draft!==(current?.syllable?.text??'')
   const remaining=bar.expected?(bar.expected-bar.actual)*4/bar.unit:Infinity
   const room=remaining>=.5-.001
   const canAppend=notes && !report && tracks.length===1 && !bar.mismatch && !!bar.items.length
@@ -82,6 +104,10 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
   function play(p:Pitch|null|undefined) {
     if (p) void audio.current.play(pitchMidi(p)-(bar.clef==='treble_8vb'?12:0)).catch(()=>warn('Ton konnte nicht abgespielt werden.'))
   }
+  function remember(before:typeof state,pending?:string) {
+    history.current.push({snapshot:before,pending})
+    if (history.current.length>80) history.current.shift()
+  }
   function change(job:()=>Partial<typeof state>) {
     try {
       const next={...state,...job()}
@@ -90,15 +116,38 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
         inspectBar(next.xml,next.at)
         if (report) next.report=checkReport(report,next.xml,cursor,true)
       }
-      history.current.push(state)
-      if (history.current.length>80) history.current.shift()
+      remember(state)
       set(next)
       warn('')
     } catch (e) {warn(e instanceof Error?e.message:'Änderung nicht möglich.')}
   }
+  // Flush one whole syllable on navigation, tab change or save. Plain typing
+  // only changes the local preview and never reparses a score per keystroke.
+  function flush(delimiter?:Delimiter,value?:string) {
+    if (!textMode || !current || (!dirty && !delimiter && value===undefined)) return xml
+    return editLyric(xml,current.at,state.verse,value??word,delimiter)
+  }
+  function textChange(patch:Partial<typeof state>,delimiter?:Delimiter,value?:string,clear=false) {
+    try {
+      const updated=clear?removeVerse(xml,track,state.verse):flush(delimiter,value)
+      const at=current?.at??cursor
+      const deleting=clear||value===''
+      if (updated!==xml || clear || (deleting && dirty)) remember({...state,at},deleting?draft:undefined)
+      set({...state,xml:updated,at,...patch})
+      type(undefined)
+      warn('')
+      return true
+    } catch {warn('Silbe konnte nicht übernommen werden.');return false}
+  }
+  function move(direction:number,delimiter?:Delimiter,value?:string) {
+    const next=entries[position+direction]
+    if (textChange({at:next?.at??current!.at},delimiter,value) && !next && direction>0)
+      input.current?.blur()
+  }
   function undo() {
+    if (draft!==undefined) {type(undefined);return}
     const prev=history.current.pop()
-    if (prev) {set(prev);warn('')}
+    if (prev) {set(prev.snapshot);type(prev.pending);warn('')}
   }
   function update(patch:Change) {
     change(()=>{
@@ -121,6 +170,13 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
     play(p)
   }
   function tap(i:number,line:number) {
+    if (textMode) {
+      if (bar.items[i]?.pitch) {
+        textChange({at:{...cursor,index:i}})
+        input.current?.focus({preventScroll:true})
+      }
+      return
+    }
     const current=bar.items[i]
     const target=staffPitch(line,bar.clef,bar.fifths)
     if (!current) {
@@ -134,6 +190,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
   }
   function navigate(delta:number) {
     const at={...cursor,measure:measure+delta,index:-1}
+    if (textMode) {textChange({at});return}
     if (at.measure>bar.count) change(()=>({xml:appendBar(xml),at}))
     else {set({...state,at});warn('')}
   }
@@ -146,6 +203,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
   async function finish() {
     wait(true)
     try {
+      const xml=flush()
       if (isDraft(xml) && !isDraft(piece.xml)) throw Error('Bitte füge mindestens einen Ton ein.')
       if (!isDraft(xml) && xml!==piece.xml) {
         const parsed=readEnsemble(xml,{scan:!!report})
@@ -162,7 +220,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
   return <main className="reader composer" ref={editor} aria-label="Noten bearbeiten">
     <div className="bar-head">
       <button aria-label="Schließen" disabled={busy} onClick={()=>{
-        if (!history.current.length || window.confirm('Änderungen an diesem Blatt verwerfen?')) close()
+        if ((!history.current.length && !dirty) || window.confirm('Änderungen an diesem Blatt verwerfen?')) close()
       }}><X size={21}/></button>
       <button aria-label="Vorheriger Takt" disabled={measure===1||busy} onClick={()=>navigate(-1)}><ArrowLeft size={20}/></button>
       <div><h1 className="font-editorial">Takt {measure}</h1>
@@ -173,9 +231,14 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
       {editing && <button className="bar-save" disabled={busy} onClick={()=>void finish()}>Fertig</button>}
     </div>
     <div className="focus-stage">
-      <FocusBar bar={bar} selected={index} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
+      <FocusBar bar={bar} selected={textMode?current?.at.index??-1:index} captions={captions} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
       <div className="focus-caption" aria-live="polite">
-        {error?<span role="alert">{error}</span>:reasons.length?reasons.join(' · '):
+        {error?<span role="alert">{error}</span>:textMode?
+          !current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
+          !showLyrics?'Liedtexte sind in der Leseansicht ausgeblendet. „Text anzeigen“ bleibt aus.':
+          current.shared?'Gemeinsamer Liedtext für mehrere Stimmen.':
+          'Leertaste für ein Wortende · Bindestrich für die nächste Silbe':
+          reasons.length?reasons.join(' · '):
           notes?(last&&canAppend?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
           pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.title}
       </div>
@@ -183,13 +246,19 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
     <fieldset className="bar-dock" disabled={busy}>
       {!editing?<button className="bar-save" onClick={()=>edit(true)}>{own?'Korrektur aktivieren':'Bleistift aktivieren'}</button>:<>
         <div className="bar-tabs" role="group" aria-label="Bearbeitungsbereich">
-          {tabs.map(t=><button key={t} aria-pressed={tab===t} disabled={!own&&t==='Noten'} onClick={()=>setTab(t)}>{t}</button>)}
+          {tabs.map(t=><button key={t} aria-pressed={tab===t} disabled={!own&&t!=='Notizen'} onClick={()=>{
+            if (t===tab || (textMode && !textChange({}))) return
+            const last=lastPitch.current
+            if (t==='Text' && !pitch && last?.track===track && last.measure===measure && bar.items[last.index]?.pitch)
+              set({...state,at:last})
+            setTab(t)
+          }}>{t}</button>)}
           {notes && tracks.length===1 && <button className="next-value" disabled={!item||!room}
             onClick={()=>set({...state,at:{...cursor,index:-1},rest:false})}>Nächster Wert</button>}
           {tracks.length>1 && <select aria-label="Stimme" value={track} onChange={e=>{
             const id=e.target.value
             if (id.startsWith('swap:')) update({swap:id.slice(5)})
-            else set({...state,at:{...cursor,track:id,index:-1}})
+            else textChange({at:{...cursor,track:id,index:-1}})
           }}>
             {tracks.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
             {notes && tracks.filter(t=>item?.swaps.includes(t.id)).map(t=>
@@ -228,6 +297,13 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close}:Editor
             {undoButton}
           </div>
         </div>}
+        {textMode && (current?<LyricPanel input={input} verse={state.verse} verses={verses}
+          position={track+':'+measure+':'+current.at.index} value={word} present={!!current.syllable}
+          previous={position>0} next={position<entries.length-1}
+          change={type} move={move} canUndo={draft!==undefined||!!history.current.length} undo={undo}
+          choose={verse=>textChange({verse,added:verses.includes(verse)?state.added:[...state.added,verse]})}
+          clear={()=>textChange({verse:'1',added:state.added.filter(v=>v!==state.verse)},undefined,undefined,true)}/>
+          :<div className="empty-lyrics">{undoButton}</div>)}
         {tab==='Notizen' && <div className="bar-rows bar-notes">
           <input aria-label="Text der Markierung" placeholder="Refrain, leiser singen …" enterKeyHint="done"
             onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}

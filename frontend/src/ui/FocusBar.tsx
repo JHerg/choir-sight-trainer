@@ -37,13 +37,14 @@ export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:b
 
 interface Props {
   bar:Bar
+  captions?:string[]
   selected:number
   writable:boolean
   space:boolean
   onTap:(index:number,line:number)=>void
 }
 
-export function FocusBar({bar,selected,writable,space,onTap}:Props) {
+export function FocusBar({bar,selected,writable,space,onTap,captions}:Props) {
   const host=useRef<HTMLDivElement>(null)
   const [size,resize]=useState({width:360,height:300})
   useLayoutEffect(()=>{
@@ -56,17 +57,18 @@ export function FocusBar({bar,selected,writable,space,onTap}:Props) {
   },[])
   const columns:(Item|undefined)[]=space?[...bar.items,undefined]:bar.items
   // Prefer a second staff to shrinking the tap targets on dense phone bars.
-  const split=size.height>=288 && size.width*.72-4<columns.length*46
+  const split=size.height>=(captions?232:288) && size.width*.72-4<columns.length*(captions?60:46)
   const rows=split?2:1
   const count=Math.ceil(columns.length/rows)
   return <div className="focus-staves" ref={host}>
     {Array.from({length:rows},(_,row)=><StaffRow key={row} bar={bar} writable={writable}
+      captions={captions?.slice(row*count,(row+1)*count)}
       selected={selected-row*count} offset={row*count} onTap={(i,n)=>onTap(row*count+i,n)}
       columns={columns.slice(row*count,(row+1)*count)} size={{width:size.width,height:size.height/rows}}/>)}
   </div>
 }
 
-function StaffRow({bar,columns,offset,size,writable,selected,onTap}:Omit<Props,'space'>&{
+function StaffRow({bar,columns,offset,size,writable,selected,onTap,captions}:Omit<Props,'space'>&{
   columns:(Item|undefined)[],offset:number,size:{width:number,height:number}
 }) {
   const host=useRef<HTMLDivElement>(null)
@@ -74,9 +76,10 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap}:Omit<Props,'
   const {clef,fifths}=bar
   const lines=columns.map(n=>n?.pitch?staffStep(n.pitch,clef):4)
   const range=Math.max(9,...lines.map(n=>Math.abs(n-4)))
-  const height=Math.min(416,size.height)
-  const step=height/(2*range+4)
-  const y=(line:number)=>height/2+(4-line)*step
+  const height=Math.max(1,Math.min(416,size.height))
+  const staffHeight=Math.max(1,height-(captions?30:0))
+  const step=staffHeight/(2*range+4)
+  const y=(line:number)=>staffHeight/2+(4-line)*step
   const header=Math.min((68+16*Math.abs(fifths))*step/6,size.width*.28,178)
   const width=Math.max(46,(size.width-header-4)/Math.max(1,columns.length))
   const total=Math.max(size.width,header+width*columns.length+4)
@@ -107,6 +110,8 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap}:Omit<Props,'
           const line=lines[i]??4
           const sign=item?.explicit && item.pitch?['𝄫','♭','♮','♯','𝄪'][item.pitch.alter+2]:''
           const active=selected===i
+          const caption=captions?.[i]
+          const fontSize=Math.min(20,Math.max(14,(width-14)/Math.max(1,(caption?.length??0)*.62)))
           const noteScale=sign?Math.min(scale,width/3.65):scale
           return <g key={i} color={active||!item?'var(--accent-primary)':'currentColor'}>
             {(active||!item) && <rect x={x-width/2+3} y="2" width={width-6} height={height-4} rx="14" fill="currentColor"
@@ -119,6 +124,9 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap}:Omit<Props,'
               })}
               <Glyph beats={item.beats} rest={!item.pitch} down={line>=4}/>
             </g>:<path d={'M'+(x-10)+' '+(height/2)+'h20m-10 -10v20'} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>}
+            {caption && <text className="focus-syllable" x={x} y={height-10} textAnchor="middle"
+              fontSize={fontSize} fill="currentColor" fontWeight={active?650:450}
+              textLength={fontSize===14 && caption.length*fontSize*.62>width-14?width-14:undefined} lengthAdjust="spacingAndGlyphs">{caption}</text>}
             {hint?.index===i && writable && <g>
               <ellipse cx={x} cy={y(hint.line)} rx={scale*.6} ry={scale*.42} fill="var(--accent-primary)" opacity=".48"/>
               <text x={x} y={hint.line>4?height-8:21} textAnchor="middle" fill="var(--accent-primary)" fontSize="16">{pitchName(staffPitch(hint.line,clef,fifths))}</text>
@@ -127,6 +135,8 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap}:Omit<Props,'
         })}
       </svg>
       {columns.map((item,i)=><button key={i} type="button" aria-pressed={selected===i}
+        disabled={!!captions&&!item?.pitch}
+        onMouseDown={e=>{if(captions)e.preventDefault()}}
         aria-label={item?'Position '+(offset+i+1)+' · '+pitchName(item.pitch):'Note am Taktende einsetzen'}
         style={{left:header+width*i,width}}
         onPointerMove={e=>preview({index:i,line:position(e.currentTarget,e.clientY)})}

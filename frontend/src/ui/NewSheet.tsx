@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, FilePlus2 } from 'lucide-react'
 import { createSheet, firstPosition, isDraft } from '../core/editor'
 import type { ScoreAnnotation } from '../core/types'
 import { readMarks, savePiece, type Piece } from '../storage/pieces'
-import { sheetClefStore } from '../storage/preferences'
+import { readerDefaults, readerStore, sheetClefStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import { BottomSheet } from './BottomSheet'
 import { BarEditor } from './BarEditor'
@@ -70,12 +70,13 @@ export function NewSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,disa
 
 // Until the first pitch exists, reopen the saved sheet directly in the editor.
 export function Draft({piece,updated,back}:{piece:Piece & {id:string},updated:(piece:Piece)=>void,back:()=>void}) {
+  const reader=usePreference(readerStore,readerDefaults)
   const [marks,setMarks]=useState<ScoreAnnotation[]>()
   const [failed,fail]=useState(false)
   useEffect(()=>{void readMarks(piece.id).then(setMarks).catch(()=>fail(true))},[piece.id])
   if (failed) return <main><p>Markierungen konnten nicht geladen werden.</p><button onClick={back}>Zur Bibliothek</button></main>
   if (!marks) return null
-  return <BarEditor piece={piece} at={firstPosition} tracks={[{id:firstPosition.track,label:'Stimme'}]} marks={marks}
+  return <BarEditor piece={piece} showLyrics={reader.value.showLyrics} at={firstPosition} tracks={[{id:firstPosition.track,label:'Stimme'}]} marks={marks}
     editing edit={()=>{}} close={saved=>{if(!saved)back()}} save={async(next,items)=>{
       await savePiece(next,items)
       updated(next)

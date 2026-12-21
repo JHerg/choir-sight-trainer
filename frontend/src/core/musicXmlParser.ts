@@ -265,7 +265,7 @@ function transposeScore(score: Element[], shift: number) {
 
 export interface ChoirTrack extends VoiceTrack { sourcePartId?:string, notes: ReadingNote[] }
 export type Ensemble = ReturnType<typeof readMusicXml> & {tracks:ChoirTrack[], active:string, legacyScan?:boolean}
-type LaneEvent = {start:number,beats:number,note:Element[],divisions:number}
+type LaneEvent = {start:number,beats:number,note:Element[],divisions:number,sharedText?:Element[]}
 type Lane = {
   id:string, part:string, name:string, staff:string, voice:string, partIndex:number,
   sum:number, count:number,
@@ -378,13 +378,15 @@ function shareLyrics(lanes:Lane[]) {
     const lyrics=event.note.filter(n=>n.lyric)
     if (!lyrics.length || !event.note.some(n=>n.pitch)) continue
     const id=key(lane,m,event)
-    attacks.set(id,attacks.has(id)?null:lyrics)
+    attacks.set(id,attacks.has(id)?null:event.note)
   }
   if (!attacks.size) return
   for (const lane of lanes) for (const [m,events] of lane.events) for (const event of events) {
-    const lyrics=attacks.get(key(lane,m,event))
-    if (lyrics && event.note.some(n=>n.pitch) && !event.note.some(n=>n.lyric || (n.tie && attr(n,'type')==='stop')))
-      event.note=[...event.note,...lyrics]
+    const source=attacks.get(key(lane,m,event))
+    if (source && event.note.some(n=>n.pitch) && !event.note.some(n=>n.lyric || (n.tie && attr(n,'type')==='stop'))) {
+      event.sharedText=source
+      event.note=[...event.note,...source.filter(n=>n.lyric)]
+    }
   }
 }
 
@@ -556,5 +558,11 @@ export type XmlElement = Element
 export const musicTree = {
   parse,children,text,field,attr,
   lanes:(score:Element[])=>separate(score,false,true).lanes,
+  lyricLanes(score:Element[]) {
+    // Keep forwards and backups intact and edit shared words at their source.
+    const {lanes}=separate(score)
+    if (lanes.length>1) shareLyrics(lanes)
+    return lanes
+  },
   build:(root:Element[])=>new XMLBuilder(options).build(root) as string,
 }
