@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Bookmark, ChevronDown, Download, Pencil, Share2, Trash2 } from 'lucide-react'
+import { Bookmark, ChevronDown, Download, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece, type Piece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
+import { PrintOptions, type PrintSelection } from './PrintOptions'
 import { download, musicFile, shareOrDownload } from './libraryFiles'
 import './editor.css'
 
@@ -17,14 +18,21 @@ export interface Tools {
   save:(next:Piece,marks:Mark[])=>Promise<void>
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled}:Tools & {jump:(n:number)=>void,disabled:boolean}) {
+export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection}:Tools & {
+  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection
+}) {
   const [open,setOpen]=useState(false)
+  const [printing,setPrinting]=useState(false)
   const [error,setError]=useState('')
   const own=ownPiece(piece)
-  return <BottomSheet title="Stück" open={open} onOpenChange={setOpen}
+  function close() {setPrinting(false);setOpen(false)}
+  return <BottomSheet title={printing?'Drucken / PDF':'Stück'} open={open} onOpenChange={value=>value?setOpen(true):close()}
     trigger={<button className="piece-title" aria-label="Stück-Menü" disabled={disabled}>
       <span className="font-editorial">{piece.title}</span><ChevronDown size={18}/></button>}>
-    <div className="piece-menu">
+    {printing && !editing?<PrintOptions piece={piece} marks={marks} selection={selection} close={close}/>:<div className="piece-menu">
+      {!editing && <button className="piece-row" onClick={()=>setPrinting(true)}>
+        <Printer size={20}/><span>Drucken / PDF</span>
+      </button>}
       {legacyScan ? <p>Für Korrekturen und weitere Seiten bitte dieses ältere Stück neu scannen. Der Export enthält den ursprünglichen Scan.</p> :
       <button className="piece-row" aria-pressed={editing} onClick={()=>{edit(!editing);setOpen(false)}}>
         <Pencil size={20}/><span>{editing?'Bearbeiten beenden':own?'Korrektur & Bleistift':'Bleistift & Lesezeichen'}</span>
@@ -48,6 +56,6 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
           .catch(()=>setError('Markierung konnte nicht gelöscht werden.'))}><Trash2 size={18}/></button>
       </div>)}
       {error && <p role="alert">{error}</p>}
-    </div>
+    </div>}
   </BottomSheet>
 }

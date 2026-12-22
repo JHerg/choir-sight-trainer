@@ -1,0 +1,40 @@
+.print-options { margin-block: 8px 16px; }
+.print-options p { font-size: 16px; text-wrap: pretty; }
+.print-options .primary { width: 100%; margin-top: 24px; }
+.print-options .primary:disabled { opacity: .6; }
+.print-options [role=alert] { color: var(--feedback-bad); }
+
+/* Measure at the same width as the printable area, outside the reader. */
+.print-score {
+  position: fixed; right: 100%; top: 0; width: 186mm;
+  visibility: hidden; pointer-events: none;
+  color-scheme: light; background: white; color: black; font: 11pt/1.35 sans-serif;
+}
+.print-heading {
+  text-align: center; padding-bottom: 5mm; overflow-wrap: anywhere;
+  break-after: avoid; page-break-after: avoid;
+}
+.print-heading h1 { font: 600 20pt/1.2 Georgia, serif; }
+.print-heading p { max-width: none; margin: 2mm 0 0; color: inherit; font-size: 11pt; }
+.print-page { margin: 0 auto; break-inside: avoid; page-break-inside: avoid; }
+.print-page + .print-page { break-before: page; page-break-before: always; }
+.print-page svg { display: block; width: 100%; height: auto; overflow: visible; }
+.print-notes h2 { font: 600 14pt Georgia, serif; padding: 6mm 0 2mm; break-after: avoid; }
+.print-notes li { padding-block: 1mm; overflow-wrap: anywhere; break-inside: avoid; }
+
+@page { size: A4; margin: 12mm; }
+@media print {
+  html, body, body[data-scroll-locked], .print-score {
+    color-scheme: light !important; color: black !important; background: white !important;
+    overflow: visible !important; height: auto !important; min-height: 0 !important;
+    margin: 0 !important; padding: 0 !important; width: auto !important;
+    position: static !important; visibility: visible; filter: none !important;
+  }
+  body > :not(.print-score) { display: none !important; }
+  body:not(:has(> .print-score))::before {
+    content: 'Zum Drucken die Leseansicht öffnen und im Stück-Menü „Drucken / PDF“ wählen.';
+  }
+  .print-score * { color: black !important; filter: none !important; box-shadow: none !important; }
+  .print-score svg, .print-score [fill]:not([fill="none"]) { fill: black !important; }
+  .print-score [stroke]:not([stroke="none"]) { stroke: black !important; }
+}

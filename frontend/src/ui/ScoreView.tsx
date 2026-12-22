@@ -120,8 +120,10 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
           current = 0
           move.current = position
           ready(true)
+          // Returning from print also triggers ResizeObserver. Keep the
+          // reader's scroll position when the screen size hasn't changed.
+          position()
         }
-        position()
       } catch { error() }
     })
     async function init() {
