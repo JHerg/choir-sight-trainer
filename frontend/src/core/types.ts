@@ -30,6 +30,7 @@ export interface TargetNote {
 }
 
 export interface VoiceTrack {
+  envelope?: {beat:number,gain:number,ramp:boolean}[]
   id: string;                    // z. B. "P2-V2" (MusicXML Part 2, Voice 2)
   label: string;                 // z. B. "Bass"
   role: VoiceRole;

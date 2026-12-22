@@ -11,6 +11,7 @@ import { VocalTake } from '../core/vocalTake'
 
 interface SessionOptions {
   notes: TargetNote[]
+  visual?:TargetNote[]
   bars: Bar[]
   assessment: Assessment | null
   strictness: Strictness
@@ -69,6 +70,7 @@ export class ScoreSession {
     let pitchDelay = 0
     let origin = Infinity
     let clock: ScoreClock | undefined
+    let display: ScoreClock | undefined
     let seconds = 60 / bpm
     const lead = assessment ? Math.ceil(bars[0]!.beats) : 0
     const pulses = countGrid([{start:-lead,beats:lead},...bars],'quarter')
@@ -130,6 +132,7 @@ export class ScoreSession {
         take=new VocalTake(assessment==='sing')
         origin=context.currentTime+.1+(preview?0:lead*seconds)
         clock=new ScoreClock(notes,bpm,origin)
+        display=this.options.visual?new ScoreClock(this.options.visual,bpm,origin):clock
         const cue=preview && mode==='friction_hold'
         const play=this.mixer?.queue(origin,bpm,preview?1:guideLevel(mode,pass),preview,cue)
         const grid=subdivision ? countGrid([{start:-lead,beats:lead},...bars],'eighth') : pulses
@@ -197,10 +200,10 @@ export class ScoreSession {
           while (pulse+1<pulses.length && pulses[pulse+1]!.beat<=beat) pulse++
           if (!preview && pulse!==previous) {
             while (bar+1<bars.length && bars[bar+1]!.start<=beat) bar++
-            this.options.pulse(Number(pulses[pulse]!.label),beat<0 ? lead : Math.ceil(bars[bar]!.beats),beat<0)
+            this.options.pulse(Number(pulses[pulse]!.label),beat<0 ? lead : Math.ceil(bars[bar]!.writtenBeats??bars[bar]!.beats),beat<0)
           }
         }
-        const index = cursor ? cursor.index : Math.min(notes.length - 1, clock!.indexAt(now + halfFrame))
+        const index = cursor ? cursor.index : Math.min((this.options.visual??notes).length - 1, display!.indexAt(now + halfFrame))
         if (last !== index) move(last = index)
         this.frame = requestAnimationFrame(draw)
       }

@@ -1,5 +1,9 @@
 export type CountMode = 'off' | 'quarter' | 'eighth'
 export interface Bar {
+  forward?:boolean
+  backward?:boolean
+  pauses?:{at:number,extra:number}[]
+  writtenBeats?:number
   start: number
   beats: number
   entries: { beat: number, id: string }[]
@@ -11,12 +15,13 @@ export function activeCounts(mode: CountMode, fade: boolean, run: number) {
   return fade && run > 1 ? 'off' : mode
 }
 
-export function countGrid(bars: Pick<Bar,'start'|'beats'>[], mode: CountMode) {
+export function countGrid(bars: Pick<Bar,'start'|'beats'|'pauses'|'writtenBeats'>[], mode: CountMode) {
   const pulses: Pulse[] = []
   if (mode === 'off') return pulses
   for (const bar of bars) {
-    for (let b = 0; b < bar.beats - 1e-6; b += mode === 'eighth' ? 0.5 : 1) {
-      pulses.push({ beat:bar.start + b, label:Number.isInteger(b) ? String(b+1) : '+', accent:b===0 })
+    for (let b = 0; b < (bar.writtenBeats??bar.beats) - 1e-6; b += mode === 'eighth' ? 0.5 : 1) {
+      const delay=bar.pauses?.reduce((sum,h)=>sum+(h.at<=b+1e-7?h.extra:0),0)??0
+      pulses.push({ beat:bar.start + b + delay, label:Number.isInteger(b) ? String(b+1) : '+', accent:b===0 })
     }
   }
   return pulses

@@ -1,0 +1,83 @@
+import type { expressionAt } from '../core/expression'
+
+export type FocusSignsData=ReturnType<typeof expressionAt>
+
+// Keep space for each mark outside the selection, with a separate baseline
+// for syllables. Split rows inherit only the spans crossing that row.
+export function signLayout(signs:FocusSignsData,offset:number,count:number,height:number) {
+  const end=offset+count
+  const symbols=signs.symbols.slice(offset,end)
+  const spans=signs.spans.filter(s=>(s.from===null||s.from<end) && (s.to===null||s.to>=offset))
+  const unit=Math.min(1.35,height/165)
+  const fermata=symbols.some(s=>s.fermata)?24*unit:0
+  const slur=spans.some(s=>s.kind==='slur')?21*unit:0
+  const tie=spans.some(s=>s.kind==='tie')?16*unit:0
+  const wedge=spans.some(s=>s.kind==='crescendo'||s.kind==='diminuendo')?17*unit:0
+  const dynamic=symbols.some(s=>s.dynamic)?25*unit:0
+  const left=offset===0 && signs.forward
+  const right=end>=signs.symbols.length && signs.backward
+  return {symbols,spans,unit,left,right,top:fermata+slur,bottom:tie+wedge+dynamic,slur,tie,wedge}
+}
+
+export function Barline({side,x,top,bottom,repeat}:{side:'forward'|'backward',x:number,top:number,bottom:number,repeat:boolean}) {
+  if (!repeat) return <path stroke="currentColor" d={'M'+x+' '+top+'V'+bottom}/>
+  const height=bottom-top
+  const s=Math.max(.65,Math.min(1.4,height/64))
+  return <g data-sign={side} fill="currentColor" transform={'translate('+x+' '+top+') scale('+(side==='forward'?1:-1)+' 1)'}>
+    <rect width={4.5*s} height={height}/>
+    <rect x={8*s} width={1.6*s} height={height}/>
+    <circle cx={15*s} cy={height*3/8} r={2.2*s}/>
+    <circle cx={15*s} cy={height*5/8} r={2.2*s}/>
+  </g>
+}
+
+interface Props {
+  layout:ReturnType<typeof signLayout>
+  offset:number
+  x:(index:number)=>number
+  start:number
+  end:number
+  top:number
+  bottom:number
+}
+
+export function FocusSigns({layout,offset,x,start,end,top,bottom}:Props) {
+  const {symbols,spans,unit:u,slur,tie,wedge}=layout
+  return <g fill="currentColor" pointerEvents="none">
+    {symbols.map((sign,i)=><g key={i}>
+      {sign.fermata && <g data-sign="fermata" transform={'translate('+x(i)+' '+(top-slur-5*u)+') scale('+u+')'}>
+        <path d="M-14 0C-12-19 12-19 14 0C10-14-10-14-14 0Z"/>
+        <circle cy="-4" r="2.6"/>
+      </g>}
+      {sign.dynamic && <text data-sign="dynamic" x={x(i)} y={bottom+tie+wedge+18*u}
+        textAnchor="middle" fontFamily="Georgia, serif" fontSize={21*u} fontWeight="bold" fontStyle="italic">
+        {sign.dynamic}
+      </text>}
+    </g>)}
+    {spans.map(({kind,from,to},i)=>{
+      const left=from===null||from<offset
+      const right=to===null||to>=offset+symbols.length
+      const a=left?start:x(from-offset)+3*u
+      const b=right?end:x(to-offset)-3*u
+      const open=left && right?'both':left?'left':right?'right':undefined
+      if (kind==='crescendo'||kind==='diminuendo') {
+        // A continuation is already open at the break, never a new attack.
+        const h1=(kind==='crescendo'?(left?3:0):(left?4:6))*u
+        const h2=(kind==='diminuendo'?(right?3:0):(right?4:6))*u
+        const y=bottom+tie+wedge/2
+        return <path key={i} data-sign={kind} data-open={open} fill="none" stroke="currentColor" strokeWidth={Math.max(1.4,1.7*u)}
+          d={`M${a} ${y-h1}L${b} ${y-h2}M${a} ${y+h1}L${b} ${y+h2}`}/>
+      }
+      const above=kind==='slur'
+      const direction=above?-1:1
+      const y=above?top-3*u:bottom+3*u
+      const rise=direction*u*(above?15:9)
+      const l=y+(left?rise*.7:0),r=y+(right?rise*.7:0)
+      const dx=(b-a)*.22
+      const peak=y+rise
+      const inner=peak-direction*Math.max(2.4,2.9*u)
+      return <path key={i} data-sign={kind} data-open={open}
+        d={`M${a} ${l}C${a+dx} ${peak} ${b-dx} ${peak} ${b} ${r}C${b-dx} ${inner} ${a+dx} ${inner} ${a} ${l}Z`}/>
+    })}
+  </g>
+}

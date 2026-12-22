@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft, Mic, Minus, Play, Plus, SlidersVertical, Square } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
-import { excerpt, holdDrill, mixPreset, type ChoirMode } from '../core/loopController'
+import { holdDrill, mixPreset, type ChoirMode } from '../core/loopController'
+import { planPerformance, visualNotes } from '../core/performance'
 import { pieceDefaults, pieceStore, readerDefaults, readerStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import type { Recording } from '../audio/takeRecorder'
@@ -124,6 +125,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [index, setIndex] = useState(0)
+  const [playingNote,setPlayingNote]=useState<{cursor:number,measure:number}>()
   const [note, setNote] = useState('')
   const session = useRef<ScoreSession | null>(null)
   const degree = rhythmOnly ? 'off' : hintForRun(hint,run)
@@ -201,6 +203,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
     setPulse(undefined)
     setReminder(false)
     setIndex(0)
+    setPlayingNote(undefined)
     setDone(false)
     setMessage('')
     setNote('')
@@ -219,8 +222,9 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
       return
     }
     const kind=retry?'phrase_loop':training
-    const phrase=kind==='phrase_loop'?excerpt(score,retry??from,retry??lastMeasure):
-      entryPoint>1 && !friction ? excerpt(score,entryPoint,score.bars.length) : score
+    const phrase=planPerformance(score,mode==='listen',
+      kind==='phrase_loop'?(retry??from):friction?1:entryPoint,
+      kind==='phrase_loop'?(retry??lastMeasure):score.bars.length)
     if (!phrase.notes.some(n=>n.midi!==null)) {
       setMessage('Wähle einen Abschnitt mit mindestens einem Ton.')
       return
@@ -232,9 +236,10 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
     setActive(true)
     const backing=playing && (choir || (kind!=='phrase_loop' && mode!=='sing') || accompany)
     if (assessment && (backing || click || kind==='phrase_loop')) setReminder(headphoneHint())
-    const startIndex=score.notes.findIndex(n=>n.id===phrase.notes[0]!.id)
-    setIndex(startIndex)
+    const visual=wait?phrase.notes:visualNotes(phrase.notes)
+    setPlayingNote(visual[0])
     const player = new ScoreSession({
+      visual:visual.length===phrase.notes.length?undefined:visual,
       notes:phrase.notes, bars:phrase.bars, bpm, voice, wait, live:live&&!rhythmOnly, sing:setNote,
       tracks:playing?phrase.tracks:[],focus:score.active,mode:kind,record,
       mix:backing?mix:mix.map(c=>({...c,volume:0})),
@@ -257,7 +262,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
         while (points.current[0]!.time < time-3) points.current.shift()
       },
       // Apply OSMD's cursor move inside this audio-clock animation frame.
-      move: next => flushSync(() => setIndex(startIndex+next)),
+      move: next => flushSync(() => setPlayingNote(visual[next])),
       finish(problem, result, audio) {
         session.current = null
         setActive(false)
@@ -281,7 +286,8 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   if (!hydrated) return null
   const tools={piece,marks,editing,edit:toggleEdit,save,legacyScan:original.legacyScan}
   if (at) return <BarEditor {...tools} at={at} showLyrics={showLyrics} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
-  const status = done ? 'Geschafft' : active ? 'Takt ' + score.notes[index]!.measure :
+  const shown=(active||done) && playingNote?playingNote:score.notes[index]
+  const status = done ? 'Geschafft' : active ? 'Takt ' + shown?.measure :
     entryPoint>1 && !friction ? 'Ab Takt '+entryPoint : assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label
   const start = mode==='listen' ? 'Abspielen' : rhythmOnly ? (mode==='ta'?'Ta singen':'Klatschen') : 'Singen'
   const showRibbon = active && assessment==='sing' && ribbon && !stage?.preview
@@ -305,8 +311,8 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
         }
         if (editing||piece.report?.flaggedMeasures.some(f=>f.measure===measure && (!f.voiceId||f.voiceId===part)))
           setAt({measure,track,index:entry})
-      }} parts={displayedParts} scan={friction?undefined:piece.report} dim={ensembleMix&&all} measure={score.notes[index]?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
-      index={score.notes[index]?.cursor??0} zoom={zoom} ready={setReady} failed={setError}/>
+      }} parts={displayedParts} scan={friction?undefined:piece.report} dim={ensembleMix&&all} measure={shown?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
+      index={shown?.cursor??0} zoom={zoom} ready={setReady} failed={setError}/>
     {editing ? <div className="editing-bar">
       <span>{error || 'Bearbeiten · Note antippen'}</span>
       <button onClick={()=>toggleEdit(false)}>Fertig</button>

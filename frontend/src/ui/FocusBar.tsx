@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { ClefType } from '../core/types'
 import { type inspectBar, pitchName, staffPitch, staffStep } from '../core/editor'
 import { BassClef, TrebleClef } from './MiniStaff'
+import { Barline, FocusSigns, signLayout, type FocusSignsData } from './FocusSigns'
 
 type Bar=ReturnType<typeof inspectBar>
 type Item=Bar['items'][number]
@@ -15,7 +16,7 @@ export function Signature({clef,fifths}:{clef:ClefType,fifths:number}) {
 }
 
 export function noteValue(beats:number) {
-  const dotted=[.75,1.5,3,6].includes(beats)
+  const dotted=[.375,.75,1.5,3,6].includes(beats)
   return {dotted,base:dotted?beats/1.5:beats}
 }
 
@@ -25,11 +26,15 @@ export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:b
   return <g fill="currentColor">
     {rest ? base>=2?<rect x="-.6" y={base===2?'-.5':'-1'} width="1.2" height=".5"/>:
       base===1?<path d="M-.4-1.6L.38-.6L0 0L.48.8Q-.6.39.02 1.5Q-1.2.48-.01.39L-.49-.26L0-.86Z"/>:
-      <path d="M-.3-.8a.3.3 0 1 0 .24.49L.19-.43L-.31 1H-.09L.52-.93Q.12-.47 0-.55Q0-.8-.3-.8"/>:
+      <g>
+        <path d="M-.3-.8a.3.3 0 1 0 .24.49L.19-.43L-.31 1H-.09L.52-.93Q.12-.47 0-.55Q0-.8-.3-.8"/>
+        {base<=.25 && <path transform="translate(.25 -.85)" d="M-.3-.8a.3.3 0 1 0 .24.49L.19-.43L-.31 1H-.09L.52-.93Q.12-.47 0-.55Q0-.8-.3-.8"/>}
+      </g>:
       <g transform={down?'rotate(180)':undefined}>
         <ellipse rx={base>=4?.76:.6} ry=".4" transform="rotate(-20)" fill={base>=2?'var(--bg-canvas)':'currentColor'} stroke="currentColor" strokeWidth=".14"/>
         {base<4 && <path d="M.56-.1V-2.85" stroke="currentColor" strokeWidth=".12"/>}
         {base<1 && <path d="M.5-2.86C.75-2.15 1.86-1.78 1.1-.72Q1.44-1.68.5-1.96Z"/>}
+        {base<=.25 && <path d="M.5-2.08C.78-1.41 1.87-1.1 1.16-.16Q1.4-.97.5-1.26Z"/>}
       </g>}
     {dotted && <circle cx="1" cy="-.28" r=".14"/>}
   </g>
@@ -37,6 +42,7 @@ export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:b
 
 interface Props {
   bar:Bar
+  signs:FocusSignsData
   captions?:string[]
   selected:number
   writable:boolean
@@ -44,7 +50,7 @@ interface Props {
   onTap:(index:number,line:number)=>void
 }
 
-export function FocusBar({bar,selected,writable,space,onTap,captions}:Props) {
+export function FocusBar({bar,signs,selected,writable,space,onTap,captions}:Props) {
   const host=useRef<HTMLDivElement>(null)
   const [size,resize]=useState({width:360,height:300})
   useLayoutEffect(()=>{
@@ -61,14 +67,14 @@ export function FocusBar({bar,selected,writable,space,onTap,captions}:Props) {
   const rows=split?2:1
   const count=Math.ceil(columns.length/rows)
   return <div className="focus-staves" ref={host}>
-    {Array.from({length:rows},(_,row)=><StaffRow key={row} bar={bar} writable={writable}
+    {Array.from({length:rows},(_,row)=><StaffRow key={row} bar={bar} signs={signs} writable={writable}
       captions={captions?.slice(row*count,(row+1)*count)}
       selected={selected-row*count} offset={row*count} onTap={(i,n)=>onTap(row*count+i,n)}
       columns={columns.slice(row*count,(row+1)*count)} size={{width:size.width,height:size.height/rows}}/>)}
   </div>
 }
 
-function StaffRow({bar,columns,offset,size,writable,selected,onTap,captions}:Omit<Props,'space'>&{
+function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,captions}:Omit<Props,'space'>&{
   columns:(Item|undefined)[],offset:number,size:{width:number,height:number}
 }) {
   const host=useRef<HTMLDivElement>(null)
@@ -78,11 +84,24 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap,captions}:Omi
   const range=Math.max(9,...lines.map(n=>Math.abs(n-4)))
   const height=Math.max(1,Math.min(416,size.height))
   const staffHeight=Math.max(1,height-(captions?30:0))
-  const step=staffHeight/(2*range+4)
-  const y=(line:number)=>staffHeight/2+(4-line)*step
-  const header=Math.min((68+16*Math.abs(fifths))*step/6,size.width*.28,178)
-  const width=Math.max(46,(size.width-header-4)/Math.max(1,columns.length))
-  const total=Math.max(size.width,header+width*columns.length+4)
+  const layout=signLayout(signs,offset,columns.length,staffHeight)
+  const extent=Math.max(6.3,...lines.map(n=>Math.abs(n-4)+1.4))
+  const middle=(staffHeight+layout.top-layout.bottom)/2
+  // Keep the staff in proportion to the clef and noteheads on tall phones.
+  const marked=layout.top || layout.bottom || layout.left || layout.right
+  const step=Math.min(staffHeight/(2*range+4),(staffHeight-layout.top-layout.bottom)/(2*extent+1),
+    marked?size.width/33:Infinity)
+  const y=(line:number)=>middle+(4-line)*step
+  const top=layout.top?middle-extent*step:2
+  const bottom=layout.bottom?middle+extent*step:staffHeight-2
+  const repeatWidth=3+18*Math.max(.65,Math.min(1.4,step/8))
+  const start=layout.left?repeatWidth:0
+  const tail=layout.right?repeatWidth:4
+  const clefWidth=Math.min((68+16*Math.abs(fifths))*step/6,size.width*.28,178)
+  const header=start+clefWidth
+  const width=Math.max(46,(size.width-header-tail)/Math.max(1,columns.length))
+  const total=Math.max(size.width,header+width*columns.length+tail)
+  const center=(i:number)=>header+width*(i+.5)
   const scale=Math.min(2*step,width/2.95,36)
   useLayoutEffect(()=>{
     const scroller=host.current
@@ -94,19 +113,21 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap,captions}:Omi
   },[selected,width,header,size.width,columns.length,bar.count])
   function position(button:HTMLButtonElement,clientY:number) {
     const rect=button.getBoundingClientRect()
-    return Math.max(4-range,Math.min(4+range,Math.round(4+(height/2-(clientY-rect.top))/step)))
+    return Math.max(4-range,Math.min(4+range,Math.round(4+(middle-(clientY-rect.top))/step)))
   }
   return <div className="focus-scroll" ref={host}>
     <div className="focus-bar" style={{width:total,height}}>
       <svg width={total} height={height} aria-hidden="true">
         {Array.from({length:Math.floor(range/2)*2+1},(_,i)=>4+2*(i-Math.floor(range/2))).map(line=>
-          <line key={line} x1={0} x2={total} y1={y(line)} y2={y(line)} stroke="currentColor" strokeOpacity={line<0||line>8?.16:.58} />)}
-        <path stroke="currentColor" d={'M1 '+y(8)+'V'+y(0)+'M'+(total-1)+' '+y(8)+'V'+y(0)}/>
-        <g transform={'translate(0 '+y(0)+') scale('+header/(68+16*Math.abs(fifths))+' '+step/6+') translate(0 -100)'}>
+          <line key={line} x1={0} x2={total} y1={y(line)} y2={y(line)} stroke="currentColor" strokeOpacity={line<0||line>8?.16:.58}
+            visibility={y(line)<top||y(line)>bottom?'hidden':undefined}/>)}
+        <Barline side="forward" x={1} top={y(8)} bottom={y(0)} repeat={layout.left}/>
+        <Barline side="backward" x={total-1} top={y(8)} bottom={y(0)} repeat={layout.right}/>
+        <g transform={'translate('+start+' '+y(0)+') scale('+clefWidth/(68+16*Math.abs(fifths))+' '+step/6+') translate(0 -100)'}>
           <Signature clef={clef} fifths={fifths}/>
         </g>
         {columns.map((item,i)=>{
-          const x=header+width*(i+.5)
+          const x=center(i)
           const line=lines[i]??4
           const sign=item?.explicit && item.pitch?['𝄫','♭','♮','♯','𝄪'][item.pitch.alter+2]:''
           const active=selected===i
@@ -114,7 +135,7 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap,captions}:Omi
           const fontSize=Math.min(20,Math.max(14,(width-14)/Math.max(1,(caption?.length??0)*.62)))
           const noteScale=sign?Math.min(scale,width/3.65):scale
           return <g key={i} color={active||!item?'var(--accent-primary)':'currentColor'}>
-            {(active||!item) && <rect x={x-width/2+3} y="2" width={width-6} height={height-4} rx="14" fill="currentColor"
+            {(active||!item) && <rect x={x-width/2+3} y={top} width={width-6} height={Math.max(0,bottom-top)} rx="14" fill="currentColor"
               fillOpacity={active?.12:.035} stroke="currentColor" strokeOpacity=".65" strokeDasharray={item?undefined:'5 6'}/>}
             {item ? <g transform={'translate('+(x+(sign?noteScale*.22:0))+' '+y(line)+') scale('+noteScale+')'}>
               {sign && <text x="-.75" y=".57" fontSize="1.9" fill="currentColor" textAnchor="end">{sign}</text>}
@@ -123,7 +144,7 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap,captions}:Omi
                 return <path key={j} stroke="currentColor" strokeWidth=".07" d={'M-.85 '+((y(ledger)-y(line))/noteScale)+'h1.7'}/>
               })}
               <Glyph beats={item.beats} rest={!item.pitch} down={line>=4}/>
-            </g>:<path d={'M'+(x-10)+' '+(height/2)+'h20m-10 -10v20'} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>}
+            </g>:<path d={'M'+(x-10)+' '+middle+'h20m-10 -10v20'} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>}
             {caption && <text className="focus-syllable" x={x} y={height-10} textAnchor="middle"
               fontSize={fontSize} fill="currentColor" fontWeight={active?650:450}
               textLength={fontSize===14 && caption.length*fontSize*.62>width-14?width-14:undefined} lengthAdjust="spacingAndGlyphs">{caption}</text>}
@@ -133,6 +154,7 @@ function StaffRow({bar,columns,offset,size,writable,selected,onTap,captions}:Omi
             </g>}
           </g>
         })}
+        <FocusSigns layout={layout} offset={offset} x={center} start={header} end={total-tail} top={top} bottom={bottom}/>
       </svg>
       {columns.map((item,i)=><button key={i} type="button" aria-pressed={selected===i}
         disabled={!!captions&&!item?.pitch}

@@ -59,7 +59,15 @@ interface Settings {
   hints?: Exclude<HintMode,'auto_fade_hints'>
 }
 
-export interface ReadingNote extends TargetNote { cursor: number }
+export interface ReadingNote extends TargetNote {
+  cursor:number
+  segments?:ReadingNote[]
+  tieStart?:boolean
+  tieStop?:boolean
+  fermata?:boolean
+  dynamic?:string
+  wedges?:string[]
+}
 const syllables = ['Do','Re','Mi','Fa','Sol','La','Ti']
 const letters = 'CDEFGAB'
 const semitones = [0,2,4,5,7,9,11]
@@ -151,6 +159,7 @@ export function readMusicXml(source: string, settings: Settings = {}) {
     if (settings.layout) lower = arrange(measure,index,settings.layout)
     const barInfo: Bar = { start:position, beats:0, entries:[], staff:settings.layout==='combined_grand_staff' && lower ? 1 : 0 }
     const visible: Element[] = []
+    let directions:Element[]=[]
     for (const item of measure) {
       if (item.attributes) {
         const attributes = children([item],'attributes')
@@ -173,6 +182,21 @@ export function readMusicXml(source: string, settings: Settings = {}) {
         visible.push(item)
         continue
       }
+      if (item.barline) {
+        const repeat=children([item],'barline').find(n=>n.repeat)
+        const side=repeat && attr(repeat,'direction')
+        if (side==='forward'||side==='backward') barInfo[side]=true
+        visible.push(item)
+        continue
+      }
+      if (item.direction) {
+        const kinds=children(children([item],'direction'),'direction-type')
+        if (kinds.some(n=>n.dynamics||n.wedge)) {
+          directions.push(...kinds)
+          visible.push(item)
+        }
+        continue
+      }
       if (item.backup) { visible.push(item); continue }
       if (item.forward) {
         item.note = [{rest:[]},field('duration',text(children([item],'forward'),'duration'))]
@@ -190,6 +214,17 @@ export function readMusicXml(source: string, settings: Settings = {}) {
       const target: ReadingNote = {id:'m'+(index+1)+'n'+cursor, measure:index+1, cursor:cursor++,
         beatStart:position, durationBeats:duration, midi:null}
       const rest=note.some(e => e.rest)
+      if (directions.length) {
+        const level=children(directions,'dynamics')[0]
+        if (level) target.dynamic=Object.keys(level)[0]
+        const wedges=directions.filter(n=>n.wedge).map(n=>attr(n,'type')??'')
+        if (wedges.length) target.wedges=wedges
+        directions=[]
+      }
+      const notation=children(note,'notations')
+      if (notation.some(n=>n.fermata)) target.fermata=true
+      if (note.some(n=>n.tie && attr(n,'type')==='start')) target.tieStart=true
+      if (note.some(n=>n.tie && attr(n,'type')==='stop')) target.tieStop=true
       const lyric = text(children(note,'lyric'),'text')
       if (settings.showLyrics===false || rest) {
         for (let i=note.length-1;i>=0;i--) if (note[i]!.lyric) note.splice(i,1)
@@ -207,7 +242,10 @@ export function readMusicXml(source: string, settings: Settings = {}) {
         }
       }
       const previous = notes.at(-1)
-      if (previous && previous.midi === target.midi && note.some(e=>e.tie && attr(e,'type')==='stop')) {
+      if (previous && previous.midi!==null && previous.midi === target.midi && target.tieStop &&
+          (previous.segments?.at(-1)??previous).tieStart) {
+        previous.segments??=[{...previous}]
+        previous.segments.push(target)
         previous.durationBeats += duration
       } else notes.push(target)
       barInfo.entries.push({beat:position-barInfo.start,id:notes.at(-1)!.id})
@@ -265,12 +303,13 @@ function transposeScore(score: Element[], shift: number) {
 
 export interface ChoirTrack extends VoiceTrack { sourcePartId?:string, notes: ReadingNote[] }
 export type Ensemble = ReturnType<typeof readMusicXml> & {tracks:ChoirTrack[], active:string, legacyScan?:boolean}
-type LaneEvent = {start:number,beats:number,note:Element[],divisions:number,sharedText?:Element[]}
+type LaneEvent = {start:number,beats:number,note:Element[],divisions:number,sharedText?:Element[],directions?:Element[]}
 type Lane = {
   id:string, part:string, name:string, staff:string, voice:string, partIndex:number,
   sum:number, count:number,
   events:Map<number,LaneEvent[]>,
   attributes:Element[][]
+  barlines?:Element[][]
 }
 const ticks = 10080
 const satb = ['soprano','alto','tenor','bass'] as const
@@ -287,12 +326,20 @@ function separate(score:Element[], scan=false, includeRests=false) {
     const name = text(children(list.filter(e=>e['score-part'] && attr(e,'id')===id),'score-part'),'part-name')
     let divisions = 1, meter = 0
     const attributes:Element[][] = []
+    const barlines:Element[][]=[]
     for (const [m,bar] of children([part],'part').filter(e=>e.measure).entries()) {
       let time=0, chordStart=0, chordIndex=0, extent=0
       attributes[m]=[]
       let previous:{voice:string,staff:string}|undefined
       const contents=children([bar],'measure')
+      barlines[m]=contents.filter(n=>n.barline)
+      let pending:Element[]=[]
       for (const [position,item] of contents.entries()) {
+        if (item.direction) {
+          const kinds=children(children([item],'direction'),'direction-type')
+          if (kinds.some(n=>n.dynamics||n.wedge)) pending.push(item)
+          continue
+        }
         if (item.attributes) {
           const attrs=children([item],'attributes')
           if (text(attrs,'divisions')) divisions=Number(text(attrs,'divisions'))
@@ -328,12 +375,17 @@ function separate(score:Element[], scan=false, includeRests=false) {
         // Unnumbered overlapping voices after a backup also need distinct lanes.
         for (;;) {
           const key=base+(index?'-'+(index+1):'')
-          if (!lanes.has(key)) lanes.set(key,{id:key,part:id,name,staff,voice,partIndex:p,attributes,events:new Map(),sum:0,count:0})
+          if (!lanes.has(key)) lanes.set(key,{id:key,part:id,name,staff,voice,partIndex:p,attributes,barlines,events:new Map(),sum:0,count:0})
           const lane=lanes.get(key)!
           const events=lane.events.get(m)??[]
           const last=events.at(-1)
           if (last && last.start+last.beats>chordStart+1e-6) { index++; continue }
-          events.push({start:chordStart,beats,note,divisions})
+          const directions=pending.filter(d=>{
+            const body=children([d],'direction')
+            return (text(body,'voice')||voice)===voice && (text(body,'staff')||staff)===staff
+          })
+          pending=pending.filter(d=>!directions.includes(d))
+          events.push({start:chordStart,beats,note,divisions,directions})
           lane.events.set(m,events)
           if (note.some(n=>n.pitch)) {
             lane.sum+=pitchInfo(children(note,'pitch'),0,0).midi
@@ -396,6 +448,8 @@ function lineXml(lane:Lane,lengths:number[]) {
       .map(a=>a.clef?{clef:a.clef}:a)
     if (!m) attrs.unshift(field('divisions',ticks))
     const measure:Element[]=attrs.length?[{attributes:attrs}]:[]
+    const barlines=lane.barlines?.[m]??[]
+    measure.unshift(...barlines.filter(n=>attr(n,'location')==='left'))
     let cursor=0
     function fill(to:number) {
       const gap=Math.round(to*ticks)-cursor
@@ -408,10 +462,12 @@ function lineXml(lane:Lane,lengths:number[]) {
       const note=event.note.filter(n=>!n.chord&&!n.staff&&!n.voice&&!n.stem && !(clipped && (n.type||n.dot)))
       const end=Math.round(Math.min(length,event.start+event.beats)*ticks)
       note.splice(note.findIndex(n=>n.duration),1,field('duration',end-Math.round(event.start*ticks)))
+      for (const d of event.directions??[]) measure.push({...d,direction:children([d],'direction').filter(n=>!n.staff&&!n.voice)})
       measure.push({note})
       cursor=end
     }
     fill(length)
+    measure.push(...barlines.filter(n=>attr(n,'location')!=='left'))
     return {measure,':@':{'@_number':String(m+1)}}
   })
   return new XMLBuilder(options).build([{'score-partwise':[{part:measures}]}]) as string
@@ -474,6 +530,7 @@ function sharedScan(lanes:Lane[], lengths:number[]) {
     const pair = [0,1].map(side=>{
       const role=satb[row*2+side]!
       return {...base,id:base.part+'-'+role,name:labels[role],voice:'1',
+        barlines:source.map(b=>b?.lanes[0]!.barlines?.[b.index]??[]),
         attributes:source.map(b=>b?.lanes[0]!.attributes[b.index]??[]),events:new Map<number,LaneEvent[]>()}
     })
     for (const [m,bar] of source.entries()) {
@@ -548,7 +605,8 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
   const xml=new XMLBuilder(options).build([{'score-partwise':[{'part-list':names},...parts]}]) as string
   const times=[...new Set(lines.flatMap(({line})=>line.bars.flatMap(b=>b.entries.map(e=>Math.round((b.start+e.beat)*ticks)))))].sort((a,b)=>a-b)
   const cursors=new Map(times.map((time,i)=>[time,i]))
-  for (const note of focus.notes) note.cursor=cursors.get(Math.round(note.beatStart*ticks))!
+  for (const note of focus.notes) for (const segment of [note,...note.segments??[]])
+    segment.cursor=cursors.get(Math.round(segment.beatStart*ticks))!
   return {xml,title,tracks,active:selected.id,legacyScan:!!projected,notes:focus.notes,bars:focus.bars.map(b=>({...b,staff:index}))}
 }
 

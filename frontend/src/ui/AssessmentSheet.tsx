@@ -27,7 +27,7 @@ export function AssessmentSheet({ report, recording, practice }: {
     </section>}
     <ol className="results">
       {report.notes.map((result,i) =>
-        <li key={result.noteId} data-status={result.status}>
+        <li key={result.noteId+':'+i} data-status={result.status}>
           <div>Takt {result.measure} · Ton {i+1}</div>
           <strong>{result.feedback.join(' · ') || (result.coverage===null ? 'Einsatz exakt' : 'Gut getroffen')}</strong>
           {result.status!=='missed' && result.coverage!==null && <div>

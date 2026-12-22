@@ -1,0 +1,118 @@
+import type { Ensemble, ReadingNote } from './musicXmlParser'
+import type { Bar } from './counting'
+import type { VoiceTrack } from './types'
+import { excerpt } from './loopController'
+
+export function visualNotes(notes:ReadingNote[]) {
+  return notes.flatMap(n=>n.segments??[n])
+}
+
+// Every closing bar contributes one copy of its written section. Never
+// interpret a repeat in an already copied section or trust a file's times.
+function route(bars:Bar[],from:number,to:number) {
+  const order:number[]=[]
+  let start=from
+  for (let m=from;m<=to;m++) {
+    const bar=bars[m-1]!
+    if (bar.forward) start=m
+    order.push(m)
+    if (bar.backward) {
+      for (let again=start;again<=m;again++) order.push(again)
+      start=m+1
+    }
+  }
+  return order
+}
+
+const levels:Record<string,number>={pp:.28,p:.4,mp:.54,mf:.68,f:.83,ff:1}
+type Envelope=NonNullable<VoiceTrack['envelope']>
+function dynamics(notes:ReadingNote[]) {
+  const points:Envelope=[]
+  let gain=1,direction=0
+  for (const n of notes) {
+    const beat=n.beatStart
+    const level=n.dynamic && Object.hasOwn(levels,n.dynamic)?levels[n.dynamic]:undefined
+    const stop=direction && n.wedges?.includes('stop')
+    if (stop || level!==undefined) {
+      gain=level??Math.min(1,Math.max(.16,gain+direction*.28))
+      points.push({beat,gain,ramp:!!direction})
+      if (stop) direction=0
+    }
+    const start=n.wedges?.find(w=>w==='crescendo'||w==='diminuendo')
+    if (start) {
+      direction=start==='crescendo'?1:-1
+      if (!points.length) gain=levels.mf!
+      if (points.at(-1)?.beat!==beat) points.push({beat,gain,ramp:false})
+    }
+  }
+  return points
+}
+
+// The engraving stays in written order. Give every part, the metronome,
+// the assessment and the display the same finite, expanded time axis.
+export function planPerformance(score:Ensemble,expressive:boolean,from=1,to=score.bars.length):Ensemble {
+  const written=score.tracks.map(track=>visualNotes(track.notes))
+  const repeats=score.bars.some(b=>b.backward)
+  const marked=written.some(notes=>notes.some(n=>n.dynamic||n.wedges||n.fermata||n.tieStart))
+  if (!repeats && !marked) return from===1 && to===score.bars.length?score:excerpt(score,from,to)
+  // Simultaneous fermatas in different parts stretch the ensemble only once.
+  const holds=new Map<number,number>()
+  if (expressive) for (const notes of written) for (const n of notes) if (n.fermata) {
+    const end=n.beatStart+n.durationBeats
+    holds.set(end,Math.max(holds.get(end)??0,n.durationBeats*.5))
+  }
+  const order=route(score.bars,from,to)
+  let time=0
+  const bars=order.map(m=>{
+    const bar=score.bars[m-1]!
+    const pauses=[...holds].filter(([end])=>end>bar.start && end<=bar.start+bar.beats+1e-7)
+      .map(([end,extra])=>({at:end-bar.start,extra}))
+    const beats=bar.beats+pauses.reduce((sum,h)=>sum+h.extra,0)
+    const result={...bar,start:time,beats,...(pauses.length?{pauses,writtenBeats:bar.beats}:{})}
+    time+=beats
+    return result
+  })
+
+  const tracks=score.tracks.map((track,i)=>{
+    const original=written[i]!
+    const curve=dynamics(original)
+    const grouped=new Map<number,ReadingNote[]>()
+    for (const n of original) {
+      const row=grouped.get(n.measure)??[]
+      row.push(n)
+      grouped.set(n.measure,row)
+    }
+    const notes:ReadingNote[]=[],envelope:Envelope=[]
+    let previous:ReadingNote|undefined
+    order.forEach((m,j)=>{
+      const source=score.bars[m-1]!,bar=bars[j]!
+      const jump=j===0 || order[j-1]!==m-1
+      if (jump) previous=undefined
+      const clock=(beat:number)=>{
+        const local=beat-source.start
+        return bar.start+local+(bar.pauses??[]).reduce((sum,h)=>sum+(h.at<=local+1e-7?h.extra:0),0)
+      }
+      if (curve.length) {
+        if (jump && (j>0 || from>1)) {
+          const prior=curve.filter(p=>p.beat<source.start).at(-1)
+          envelope.push({beat:bar.start,gain:prior?.gain??1,ramp:false})
+        }
+        for (const p of curve) if (p.beat>=source.start && p.beat<source.start+source.beats)
+          envelope.push({...p,beat:clock(p.beat)})
+      }
+      for (const n of grouped.get(m)??[]) {
+        const beatStart=clock(n.beatStart)
+        const segment={...n,beatStart,durationBeats:clock(n.beatStart+n.durationBeats)-beatStart}
+        const last=notes.at(-1)
+        if (last && previous?.tieStart && segment.tieStop && segment.midi!==null && previous.midi===segment.midi) {
+          last.segments??=[{...last}]
+          last.segments.push(segment)
+          last.durationBeats+=segment.durationBeats
+        } else notes.push(segment)
+        previous=segment
+      }
+    })
+    return {...track,notes,...(envelope.length?{envelope}:{})}
+  })
+  return {...score,bars,tracks,notes:tracks.find(t=>t.id===score.active)!.notes}
+}

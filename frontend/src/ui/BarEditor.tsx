@@ -5,6 +5,8 @@ import { annotationAfterDelete, appendBar, checkReport, correct, durations, insp
   isDraft, pitchMidi, pitchName, signatureAlter, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
 import { editLyric, joinsRight, lyricLine, removeVerse, type Delimiter } from '../core/lyricEditor'
 import { LyricPanel } from './LyricPanel'
+import { changeExpression, expressionAt } from '../core/expression'
+import { ExpressionPanel } from './ExpressionPanel'
 import { readEnsemble } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece } from '../storage/pieces'
@@ -18,7 +20,7 @@ interface EditorProps extends Tools {
   tracks:{id:string,label:string}[]
   close:(saved?:boolean)=>void
 }
-const tabs=['Noten','Text','Notizen'] as const
+const tabs=['Noten','Text','Notizen','Vortrag'] as const
 const format=(v:number)=>Number(v.toFixed(3)).toLocaleString('de-DE')
 
 function afterInsert(marks:ScoreAnnotation[],at:Selection) {
@@ -70,6 +72,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   const {xml,report,at:cursor}=state
   const {measure,index,track}=cursor
   const bar=useMemo(()=>inspectBar(xml,cursor),[xml,cursor])
+  const signs=useMemo(()=>expressionAt(xml,cursor),[xml,cursor])
   const item=bar.items[index]
   const pitch=item?.pitch
   useEffect(()=>{if (pitch) lastPitch.current=cursor},[cursor,pitch])
@@ -90,10 +93,10 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   }):undefined
   const dirty=draft!==undefined && draft!==(current?.syllable?.text??'')
   const remaining=bar.expected?(bar.expected-bar.actual)*4/bar.unit:Infinity
-  const room=remaining>=.5-.001
+  const room=remaining>=.25-.001
   const canAppend=notes && !report && tracks.length===1 && !bar.mismatch && !!bar.items.length
   const last=measure===bar.count
-  const nextLength=state.length<=remaining+.001?state.length:[4,2,1,.5].find(n=>n<=remaining+.001)
+  const nextLength=state.length<=remaining+.001?state.length:[4,2,1,.5,.25].find(n=>n<=remaining+.001)
   const length=item?.beats??nextLength??state.length
   const {base,dotted}=noteValue(length)
   const rest=item?!pitch:state.rest
@@ -114,7 +117,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
       if (next.xml!==xml) {
         // Validate the new lane before showing it, including an empty last bar.
         inspectBar(next.xml,next.at)
-        if (report) next.report=checkReport(report,next.xml,cursor,true)
+        if (report && tab!=='Vortrag') next.report=checkReport(report,next.xml,cursor,true)
       }
       remember(state)
       set(next)
@@ -170,6 +173,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
     play(p)
   }
   function tap(i:number,line:number) {
+    warn('')
     if (textMode) {
       if (bar.items[i]?.pitch) {
         textChange({at:{...cursor,index:i}})
@@ -231,13 +235,15 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
       {editing && <button className="bar-save" disabled={busy} onClick={()=>void finish()}>Fertig</button>}
     </div>
     <div className="focus-stage">
-      <FocusBar bar={bar} selected={textMode?current?.at.index??-1:index} captions={captions} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
+      <FocusBar bar={bar} signs={signs} selected={textMode?current?.at.index??-1:index} captions={captions} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
       <div className="focus-caption" aria-live="polite">
         {error?<span role="alert">{error}</span>:textMode?
           !current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
           !showLyrics?'Liedtexte sind in der Leseansicht ausgeblendet. „Text anzeigen“ bleibt aus.':
           current.shared?'Gemeinsamer Liedtext für mehrere Stimmen.':
           'Leertaste für ein Wortende · Bindestrich für die nächste Silbe':
+          tab==='Vortrag'?(!item?'Note oder Pause im Takt auswählen':pitch?
+            pitchName(pitch)+' · Bögen bis zur Folgenote · Erneut tippen zum Entfernen':'Pause · Fermate oder Wiederholung wählen'):
           reasons.length?reasons.join(' · '):
           notes?(last&&canAppend?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
           pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.title}
@@ -251,6 +257,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
             const last=lastPitch.current
             if (t==='Text' && !pitch && last?.track===track && last.measure===measure && bar.items[last.index]?.pitch)
               set({...state,at:last})
+            warn('')
             setTab(t)
           }}>{t}</button>)}
           {notes && tracks.length===1 && <button className="next-value" disabled={!item||!room}
@@ -267,15 +274,15 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
         </div>
         {notes && <div className="bar-rows">
           <div className="bar-values">
-            {durations.slice(0,4).map(([v,,name])=><button key={name} aria-pressed={base===v}
+            {durations.slice(0,5).map(([v,,name])=><button key={name} aria-label={name} aria-pressed={base===v}
               disabled={!canFit(v*(dotted?1.5:1))} onClick={()=>resize(v*(dotted?1.5:1))}>
-              <svg viewBox="-1.7 -3.2 3.4 4.4" aria-hidden="true"><Glyph beats={v} rest={false}/></svg>{name}
+              <svg viewBox="-1.7 -3.2 3.4 5" aria-hidden="true"><Glyph beats={v} rest={rest}/></svg>{v===.25?'1/16':name}
             </button>)}
             <button aria-pressed={rest} onClick={()=>{
               if (item) update({pitch:pitch?null:staffPitch(4,bar.clef,bar.fifths)})
               else set({...state,rest:!rest})
             }}><svg viewBox="-1.7 -2.2 3.4 4.4" aria-hidden="true"><Glyph beats={1} rest/></svg>Pause</button>
-            <button aria-pressed={dotted} disabled={!canFit(base*(dotted?1:1.5))||base<.5}
+            <button aria-pressed={dotted} disabled={!canFit(base*(dotted?1:1.5))||base<.25}
               onClick={()=>resize(base*(dotted?1:1.5))}><span aria-hidden="true">·</span>Punktiert</button>
           </div>
           <div className="bar-pitch">
@@ -297,6 +304,9 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
             {undoButton}
           </div>
         </div>}
+        {tab==='Vortrag' && own && <ExpressionPanel key={track+':'+measure+':'+index}
+          signs={signs} at={cursor} pitched={!!pitch} undo={undoButton}
+          apply={(kind,target)=>change(()=>({xml:changeExpression(xml,cursor,kind,target)}))}/>}
         {textMode && (current?<LyricPanel input={input} verse={state.verse} verses={verses}
           position={track+':'+measure+':'+current.at.index} value={word} present={!!current.syllable}
           previous={position>0} next={position<entries.length-1}

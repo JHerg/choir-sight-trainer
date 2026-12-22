@@ -1,4 +1,5 @@
 import { musicTree, type XmlElement as Node } from './musicXmlParser'
+import { detachExpression } from './expression'
 import type { ClefType, OmrQualityReport, ScoreAnnotation } from './types'
 
 const {parse,children,text,field,lanes,build}=musicTree
@@ -131,7 +132,7 @@ function replacePitch(note:Node[],pitch:Pitch|null,fifths:number,explicit=false)
     for (let j=note.length-1;j>=0;j--) {
       const n=note[j]!
       // Keep stanzas in the source so restoring a pitch also restores its words.
-      if (n.tie||n.notations||n.stem||n.notehead||n.beam) note.splice(j,1)
+      if (n.tie||n.stem||n.notehead||n.beam) note.splice(j,1)
     }
     return
   }
@@ -144,6 +145,20 @@ function replacePitch(note:Node[],pitch:Pitch|null,fifths:number,explicit=false)
 }
 
 // Keep integral MusicXML units when the source has e.g. one division per beat.
+function ensureDivisions(root:Node[],divisions:number,beats:number) {
+  const factor=[1,2,4,8,16].find(f=>Number.isInteger(beats*divisions*f))
+  if (!factor) throw Error('Dieser Notenwert lässt sich nicht genau darstellen.')
+  if (factor===1) return factor
+  for (const part of children(root,'score-partwise').filter(n=>n.part)) {
+    const first=children(children([part],'part'),'measure')
+    if (!first.some(n=>n.attributes)) first.unshift({attributes:[]})
+    const attrs=children(first,'attributes')
+    if (!text(attrs,'divisions')) attrs.unshift(field('divisions',1))
+  }
+  rescale(root,factor)
+  return factor
+}
+
 function rescale(nodes:Node[],factor:number) {
   for (const node of nodes) for (const [key,value] of Object.entries(node)) {
     if (!Array.isArray(value)) continue
@@ -166,17 +181,21 @@ function resize(note:Node[],beats:number,units:number) {
 }
 
 export function correct(xml:string, at:Selection, change:Change) {
-  const {root,tracks,bar,events,fifths}=open(xml,at)
+  const {root,tracks,bar,events,fifths,lane}=open(xml,at)
   const event=events[at.index]
   if (!event) throw Error('Wähle eine vorhandene Note oder Pause.')
   const {note,beats,divisions}=event
+  const before=pitchOf(note)
+  if (change.remove) detachExpression(root,lane,note,'delete')
+  else if (change.pitch===null) detachExpression(root,lane,note,'rest')
+  else if (change.swap || (change.pitch && before && pitchMidi(before)!==pitchMidi(change.pitch)))
+    detachExpression(root,lane,note,'pitch')
   const position=bar.findIndex(n=>n.note===note)
   const chord=note.some(n=>n.chord)
   const following=children(bar.slice(position+1,position+2),'note')
   const leader=!chord && following.some(n=>n.chord)
   const next=change.remove?0:change.beats??beats
-  const factor=Number.isInteger(next*divisions)?1:16
-  if (factor>1) rescale(root,factor)
+  const factor=ensureDivisions(root,divisions,next)
   if (change.remove) {
     if (leader) {
       following.splice(following.findIndex(n=>n.chord),1)
@@ -187,8 +206,10 @@ export function correct(xml:string, at:Selection, change:Change) {
     if (change.pitch!==undefined) replacePitch(note,change.pitch,fifths,change.explicit)
     if (next!==beats) resize(note,next,Math.round(next*divisions*factor))
     if (change.swap) {
-      const other=tracks.find(t=>t.id===change.swap)?.events.get(at.measure-1)?.find(n=>Math.abs(n.start-event.start)<1e-6)
-      if (!other || other.note===note) throw Error('Kein gleichzeitiger Einsatz zum Tauschen.')
+      const partner=tracks.find(t=>t.id===change.swap)
+      const other=partner?.events.get(at.measure-1)?.find(n=>Math.abs(n.start-event.start)<1e-6)
+      if (!partner || !other || other.note===note) throw Error('Kein gleichzeitiger Einsatz zum Tauschen.')
+      detachExpression(root,partner,other.note,'pitch')
       // Exchange musical content, keeping both rhythmic slots and staff/voice IDs.
       const source=pitchOf(note)
       replacePitch(note,pitchOf(other.note),fifths)
@@ -213,7 +234,9 @@ export function insertNote(xml:string,at:Selection,pitch:Pitch|null,beats:number
   if (info.expected && info.actual+beats*info.unit/4>info.expected+.001) throw Error('Dieser Wert passt nicht mehr in den Takt.')
   const {root,bar,events,lane,fifths,measures}=open(xml,at)
   const next=events[at.index], previous=events[at.index-1]
-  let position=next?bar.findIndex(n=>n.note===next.note):previous?bar.findIndex(n=>n.note===previous.note)+1:bar.length
+  if (next) detachExpression(root,lane,next.note,'insert')
+  const attached=next?.directions?.find(n=>bar.includes(n))
+  let position=attached?bar.indexOf(attached):next?bar.findIndex(n=>n.note===next.note):previous?bar.findIndex(n=>n.note===previous.note)+1:bar.length
   if (previous && !next) while (children(bar.slice(position,position+1),'note').some(n=>n.chord)) position++
   if (!previous && !next) {
     if (bar.some(n=>n.note||n.backup||n.forward)) throw Error('Hier ist keine eigenständige Stimme vorhanden.')
@@ -226,8 +249,7 @@ export function insertNote(xml:string,at:Selection,pitch:Pitch|null,beats:number
     for (const m of measures.slice(0,at.measure)) for (const n of children([m],'measure'))
       divisions=Number(text(children([n],'attributes'),'divisions'))||divisions
   }
-  const factor=Number.isInteger(divisions*beats)?1:16
-  if (factor>1) rescale(root,factor)
+  const factor=ensureDivisions(root,divisions,beats)
   const units=Math.round(divisions*beats*factor)
   const note:Node[]=[{rest:[]},field('duration',units),field('voice',lane.voice)]
   if (lane.staff!=='1'||(next??previous)?.note.some(n=>n.staff)) note.push(field('staff',lane.staff))

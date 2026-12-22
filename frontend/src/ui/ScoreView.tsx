@@ -140,6 +140,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
         defaultColorLabel:colors.getPropertyValue('--text-secondary').trim(),
       })
       const rules = view.EngravingRules
+      rules.CursorIgnoreRepetitions = true
       rules.PageLeftMargin = grand ? 2.6 : 1
       rules.PageRightMargin = 1
       rules.PageTopMargin = annotated ? 7 : counts==='off' ? 2 : 5

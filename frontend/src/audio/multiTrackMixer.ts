@@ -67,8 +67,10 @@ export class ChoirMixer {
     this.channels=tracks.map((track,i)=>{
       const state=mix[i]!
       const output=channel(context,0,state.pan)
-      const instrument=loadInstrument(context,state.instrument,output)
-      return {track,output,instrument,velocity:state.instrument==='piano'?76:96}
+      const expression=track.envelope?.length?context.createGain():undefined
+      expression?.connect(output)
+      const instrument=loadInstrument(context,state.instrument,expression??output)
+      return {track,output,expression,instrument,velocity:state.instrument==='piano'?76:96}
     })
     this.ready=Promise.all(this.channels.map(c=>c.instrument.ready)).then(()=>{})
   }
@@ -86,10 +88,23 @@ export class ChoirMixer {
     this.update(this.mix)
     const voices=this.channels.filter(c=>!preview || c.track.id===this.focus)
       .map(c=>({...c,clock:new ScoreClock(c.track.notes,bpm,origin)}))
+    for (const {expression,track} of voices) {
+      if (!expression) continue
+      const gain=expression.gain
+      gain.cancelScheduledValues(origin)
+      gain.setValueAtTime(1,origin)
+      let level=1
+      for (const point of track.envelope!) {
+        const time=origin+point.beat*60/bpm
+        if (!point.ramp) gain.setValueAtTime(level,Math.max(origin,time-.012))
+        gain.linearRampToValueAtTime(point.gain,time)
+        level=point.gain
+      }
+    }
     return (now:number)=>{
       for (const {clock,instrument,velocity} of voices) {
         for (const event of clock.due(now)) {
-          instrument.start({note:event.midi,time:event.time,duration:cue?50/bpm:event.duration*.96,velocity})
+          instrument.start({note:event.midi,time:event.time,duration:cue?50/bpm:event.duration*(event.tied?1:.96),velocity})
         }
       }
     }
@@ -98,6 +113,7 @@ export class ChoirMixer {
   dispose() {
     for (const c of this.channels) {
       c.instrument.dispose()
+      c.expression?.disconnect()
       c.output.disconnect()
     }
   }

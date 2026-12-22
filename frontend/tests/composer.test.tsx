@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { get, set, setMany } from 'idb-keyval'
-import { createSheet, firstPosition, insertNote, inspectBar, staffPitch } from '../src/core/editor'
+import { appendBar, createSheet, firstPosition, insertNote, inspectBar, staffPitch } from '../src/core/editor'
+import { changeExpression } from '../src/core/expression'
 import { readEnsemble } from '../src/core/musicXmlParser'
 import { buildBackup, parseBackup } from '../src/storage/libraryBackup'
 import { Library, type Piece } from '../src/ui/Library'
@@ -22,6 +23,105 @@ function editor(xml=empty) {
     editing edit={vi.fn()} save={save} close={vi.fn()}/>)
   return {save,play}
 }
+
+it('nimmt Vortragszeichen einzeln zurück und speichert Sechzehntel mit beiden Strophen und Notizen',async()=>{
+  const g=staffPitch(0,'bass',0)
+  let xml=insertNote(empty,firstPosition,g,1)
+  xml=insertNote(xml,{...firstPosition,index:1},g,1).replace('</note>','<lyric number="1"><text>La</text></lyric><lyric number="2"><text>Lu</text></lyric></note>')
+  const {save}=editor(xml)
+  const click=(name:string)=>fireEvent.click(btn(name))
+  click('Sechzehntel')
+  click('Notizen')
+  click('V · Atemzeichen')
+  click('Vortrag')
+  for (const mark of ['Haltebogen','Bindebogen','Fermate','Wiederholung Anfang','Wiederholung Ende','Crescendo','Decrescendo']) {
+    click(mark)
+    expect(btn(mark).getAttribute('aria-pressed')).toBe('true')
+    click('Rückgängig')
+    expect(btn(mark).getAttribute('aria-pressed')).toBe('false')
+    click(mark)
+  }
+  const select=screen.getByLabelText('Dynamik') as HTMLSelectElement
+  fireEvent.change(select,{target:{value:'mf'}})
+  click('Rückgängig')
+  expect(select.value).toBe('')
+  fireEvent.change(select,{target:{value:'mf'}})
+  click('Fertig')
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(expect.anything(),[expect.objectContaining({type:'breath_mark'})]))
+  const saved=save.mock.calls[0]![0].xml
+  expect(saved).toContain('<type>16th')
+  expect(saved.match(/<lyric /g)).toHaveLength(2)
+  expect(saved).toContain('<mf')
+})
+
+function repeatedC(count=4) {
+  let xml=empty
+  for (let index=0;index<count;index++) xml=insertNote(xml,{...firstPosition,index},staffPitch(3,'bass',0),4/count)
+  return xml
+}
+const drawn=(kind:string)=>document.querySelectorAll('.focus-bar svg [data-sign="'+kind+'"]')
+it('schaltet die Taktzeichen und Bögen bei vier C3 sofort und synchron zu Rückgängig um',()=>{
+  editor(repeatedC())
+  const click=(name:string)=>fireEvent.click(btn(name))
+  click('Vortrag')
+  for (const [label,kind] of [['Wiederholung Anfang','forward'],['Wiederholung Ende','backward'],
+    ['Haltebogen','tie'],['Bindebogen','slur'],['Fermate','fermata'],['Crescendo','crescendo'],['Decrescendo','diminuendo']] as const) {
+    const check=(on:boolean)=>{
+      expect(btn(label).getAttribute('aria-pressed')).toBe(String(on))
+      expect(drawn(kind)).toHaveLength(on?1:0)
+    }
+    check(false)
+    click(label)
+    check(true)
+    if (kind==='forward'||kind==='backward') expect(drawn(kind)[0]!.querySelectorAll('circle')).toHaveLength(2)
+    click(label)
+    check(false)
+    click('Rückgängig')
+    check(true)
+    click('Rückgängig')
+    check(false)
+  }
+  click('Haltebogen')
+  click('Bindebogen')
+  const dynamic=screen.getByLabelText('Dynamik')
+  fireEvent.change(dynamic,{target:{value:'ff'}})
+  expect(drawn('dynamic')[0]?.textContent).toBe('ff')
+  click('Rückgängig')
+  expect(drawn('dynamic')).toHaveLength(0)
+  click('Position 2 · C3')
+  expect(btn('Haltebogen').getAttribute('aria-pressed')).toBe('false')
+  expect(drawn('tie')).toHaveLength(1)
+  click('Haltebogen')
+  expect(drawn('tie')).toHaveLength(2)
+  click('Position 1 · C3')
+  expect(btn('Bindebogen').getAttribute('aria-pressed')).toBe('true')
+  click('Haltebogen')
+  expect(drawn('tie')).toHaveLength(1)
+  expect(drawn('slur')).toHaveLength(1)
+})
+
+it('zeigt fortgesetzte Bögen und Gabeln auf beiden Seiten des Taktstrichs und Fermaten auf Pausen',()=>{
+  let xml=insertNote(appendBar(repeatedC()),{...firstPosition,measure:2},staffPitch(3,'bass',0),1)
+  xml=insertNote(xml,{...firstPosition,measure:2,index:1},null,1)
+  for (const kind of ['tie','slur','crescendo'] as const) xml=changeExpression(xml,{...firstPosition,index:3},kind)
+  editor(xml)
+  fireEvent.click(btn('Vortrag'))
+  for (const kind of ['tie','slur','crescendo']) expect(drawn(kind)[0]?.getAttribute('data-open')).toBe('right')
+  fireEvent.click(btn('Nächster Takt'))
+  for (const kind of ['tie','slur','crescendo']) expect(drawn(kind)[0]?.getAttribute('data-open')).toBe('left')
+  fireEvent.click(btn('Position 2 · Pause'))
+  fireEvent.click(btn('Fermate'))
+  expect(drawn('fermata')).toHaveLength(1)
+})
+
+it('bricht nur die Verbindungen und keine Wiederholungszeichen zwischen Fokuszeilen um',()=>{
+  let xml=repeatedC(8)
+  for (const kind of ['forward','backward','tie','slur','diminuendo'] as const)
+    xml=changeExpression(xml,{...firstPosition,index:3},kind)
+  editor(xml)
+  for (const kind of ['tie','slur','diminuendo']) expect(drawn(kind)).toHaveLength(2)
+  for (const kind of ['forward','backward']) expect(drawn(kind)).toHaveLength(1)
+})
 
 it('öffnet nach vier Schritten ein gespeichertes Blatt und merkt sich den Schlüssel',async()=>{
   const values=new Map<IDBValidKey,unknown>()
