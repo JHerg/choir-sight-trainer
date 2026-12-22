@@ -129,7 +129,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   const [note, setNote] = useState('')
   const session = useRef<ScoreSession | null>(null)
   const degree = rhythmOnly ? 'off' : hintForRun(hint,run)
-  const focus=trackId??original.tracks.find(t=>t.role===voice)?.id??original.active
+  const focus=trackId??original.tracks.find(t=>t.role===voice && t.notes.some(n=>n.midi!==null))?.id??original.active
   const friction=mode==='friction_hold'
   const hydrated=profile && global.ready && local.ready && rating.ready
   const score=useMemo(()=>{
@@ -139,7 +139,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
       hints:editing?'off':degree,active:focus,all,showLyrics,transpose:editing?0:transpose,
     })
     if (!friction) return ensemble
-    const midi=ensemble.notes.find(n=>n.midi!==null)!.midi!
+    const midi=ensemble.notes.find(n=>n.midi!==null)?.midi??original.notes.find(n=>n.midi!==null)!.midi!
     return holdDrill(midi)
   },[piece,layout,voice,octave,degree,focus,all,showLyrics,transpose,friction,hydrated,original,editing])
   const ensembleMix=choir && !friction
@@ -329,7 +329,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
           {pulse.total <= 8 ? Array.from({length:pulse.total},(_,i) =>
             <span className="beat-number" data-current={pulse.number===i+1} key={i}>{i+1}</span>)
             : <span>{pulse.number} / {pulse.total}</span>}
-        </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + (piece.report && ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') : 'Noten werden gesetzt …'}</p>}
+        </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') : 'Noten werden gesetzt …'}</p>}
       <div className="score-actions">
         <div className="mode-choice" role="group" aria-label="Übungsmodus">
           <button aria-pressed={wait} disabled={active} onClick={() => {reset(); selectMode('wait')}}>Warten</button>

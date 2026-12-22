@@ -4,6 +4,8 @@ import { expect, it, vi } from 'vitest'
 import { get, set, setMany } from 'idb-keyval'
 import { appendBar, createSheet, firstPosition, insertNote, inspectBar, staffPitch } from '../src/core/editor'
 import { changeExpression } from '../src/core/expression'
+import { createChoirSheet } from '../src/core/choirEditor'
+import { editLyric,lyricLine } from '../src/core/lyricEditor'
 import { readEnsemble } from '../src/core/musicXmlParser'
 import { buildBackup, parseBackup } from '../src/storage/libraryBackup'
 import { Library, type Piece } from '../src/ui/Library'
@@ -152,6 +154,66 @@ it('bricht nur die Verbindungen und keine Wiederholungszeichen zwischen Fokuszei
   editor(xml)
   for (const kind of ['tie','slur','diminuendo']) expect(drawn(kind)).toHaveLength(2)
   for (const kind of ['forward','backward']) expect(drawn(kind)).toHaveLength(1)
+})
+
+it('legt im Assistenten SATB an und wechselt von Bass zu Tenor, auch nach Rückgängig',async()=>{
+  const user=userEvent.setup()
+  render(<Library back={vi.fn()}/>)
+  await user.click(btn('Neues Blatt'))
+  await user.type(screen.getByLabelText('Titel'),'Kanon')
+  await user.click(btn('SATB (4-stimmig)'))
+  for(let i=0;i<3;i++) await user.click(btn('Weiter'))
+  await user.click(btn('Blatt anlegen'))
+  expect((await screen.findByRole('button',{name:'Bass'})).getAttribute('aria-pressed')).toBe('true')
+  await user.click(btn(slot))
+  await user.click(btn('Takt hinzufügen'))
+  await user.click(btn('Tenor'))
+  await user.click(btn(slot))
+  expect(screen.getByText('Takt 2')).toBeTruthy()
+  await user.click(btn('Rückgängig'))
+  expect(btn('Tenor').getAttribute('aria-pressed')).toBe('true')
+  await user.click(btn('Rückgängig'))
+  expect(screen.getByText('Takt 1')).toBeTruthy()
+  expect(btn('Bass').getAttribute('aria-pressed')).toBe('true')
+})
+
+it('bearbeitet die Bassstimme, kopiert und widerruft Text und behält die anderen drei Parts',async()=>{
+  const user=userEvent.setup()
+  const ok=vi.spyOn(window,'confirm').mockReturnValue(true)
+  let xml=createChoirSheet('Import',0,'4/4').replace('Chorraum','Import')
+  const at={...firstPosition,track:'P4-V1'}
+  for (let n=1;n<=4;n++) {
+    const target={...at,track:'P'+n+'-V1'}
+    xml=insertNote(xml,target,staffPitch(3,n===4?'bass':'treble',0),1)
+    xml=editLyric(xml,target,'1','La')
+  }
+  const save=vi.fn(async(_next:Piece)=>{})
+  render(<BarEditor at={at} piece={{...piece,xml}} tracks={readEnsemble(xml).tracks} marks={[]}
+    editing edit={vi.fn()} save={save} close={vi.fn()}/>)
+  await user.click(btn('Triole'))
+  await user.click(btn('Einen Schritt höher'))
+  await user.click(btn('Vortrag'))
+  await user.click(btn('Fermate'))
+  await user.click(btn('Text'))
+  fireEvent.change(screen.getByLabelText('Silbe'),{target:{value:'Du'}})
+  await user.click(btn('Text auf alle Stimmen kopieren'))
+  await user.click(btn('Alt'))
+  expect((screen.getByLabelText('Silbe') as HTMLInputElement).value).toBe('Du')
+  await user.click(btn('Rückgängig'))
+  await user.click(btn('Alt'))
+  expect((screen.getByLabelText('Silbe') as HTMLInputElement).value).toBe('La')
+  await user.click(btn('Bass'))
+  await user.click(btn('Noten'))
+  await user.click(btn('Takt hinzufügen'))
+  await user.selectOptions(screen.getByLabelText('Stimmen und Takt'),'remove')
+  expect(screen.getByText('Takt 1')).toBeTruthy()
+  await user.click(btn('Fertig'))
+  const result=save.mock.calls[0]![0].xml
+  expect(lyricLine(result,at.track,'1').notes[0]?.syllable?.text).toBe('Du')
+  expect(readEnsemble(result,{active:at.track}).notes[0]).toMatchObject({fermata:true,durationBeats:1/3,midi:50})
+  const other=(s:string)=>s.split('<part id="P4"')[0]
+  expect(other(result)).toBe(other(xml))
+  ok.mockRestore()
 })
 
 it('öffnet nach vier Schritten ein gespeichertes Blatt und merkt sich den Schlüssel',async()=>{

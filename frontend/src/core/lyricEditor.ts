@@ -25,9 +25,9 @@ function readLyric(element:XmlElement):Syllable {
 
 // Index the original part in reading order. Keep the event index including
 // rests for the SVG, but navigate only the pitched entries in this voice.
-function open(xml:string,track:string,verse:string) {
+function open(xml:string,track:string,verse:string,borrow=false) {
   const root=parse(xml)
-  const lanes=lyricLanes(children(root,'score-partwise'))
+  const lanes=lyricLanes(children(root,'score-partwise'),borrow)
   const verses=new Set(['1'])
   const notes=[]
   for (const lane of lanes) for (const [m,events] of lane.events) {
@@ -46,7 +46,7 @@ function open(xml:string,track:string,verse:string) {
 }
 
 export function lyricLine(xml:string,track:string,verse:string) {
-  const {notes,verses}=open(xml,track,verse)
+  const {notes,verses}=open(xml,track,verse,true)
   return {verses,notes:notes.map(({at,syllable,shared})=>({at,syllable,shared}))}
 }
 

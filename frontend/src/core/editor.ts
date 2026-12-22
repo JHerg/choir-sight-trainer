@@ -1,4 +1,5 @@
-import { musicTree, scoreTicks, type XmlElement as Node } from './musicXmlParser'
+import { automaticRest, musicTree, scoreTicks, type XmlElement as Node } from './musicXmlParser'
+import { appendChoirBar } from './choirEditor'
 import { detachExpression } from './expression'
 import type { ClefType, OmrQualityReport, ScoreAnnotation } from './types'
 
@@ -60,7 +61,7 @@ export function appendBar(xml:string) {
   const root=parse(xml)
   const score=children(root,'score-partwise')
   const part=children(score,'part')
-  if (score.filter(n=>n.part).length!==1) throw Error('Nur für einstimmige Blätter.')
+  if (score.filter(n=>n.part).length>1) return appendChoirBar(xml)
   const number=part.filter(n=>n.measure).length+1
   part.push({measure:[],':@':{'@_number':String(number)}})
   return build(root)
@@ -73,7 +74,7 @@ function pitchOf(note:Node[]):Pitch|null {
 function open(xml:string, at:Selection) {
   const root=parse(xml)
   const score=children(root,'score-partwise')
-  const tracks=lanes(score)
+  const tracks=lanes(score,at.track)
   const lane=tracks.find(t=>t.id===at.track)
   if (!lane) throw Error('Stimme nicht gefunden.')
   const measures=children([score.filter(n=>n.part)[lane.partIndex]!],'part').filter(n=>n.measure)
@@ -149,21 +150,20 @@ function replacePitch(note:Node[],pitch:Pitch|null,fifths:number,explicit=false)
 }
 
 // Keep integral MusicXML units when the source has e.g. one division per beat.
-function ensureDivisions(root:Node[],divisions:number,beats:number) {
+function ensureDivisions(root:Node[],divisions:number,beats:number,partIndex:number) {
   const factor=[1,2,4,8,16].find(f=>Number.isInteger(beats*divisions*f))
   if (!factor) throw Error('Dieser Notenwert lässt sich nicht genau darstellen.')
-  return scaleDivisions(root,factor)
+  return scaleDivisions(root,factor,partIndex)
 }
 
-function scaleDivisions(root:Node[],factor:number) {
+function scaleDivisions(root:Node[],factor:number,partIndex:number) {
   if (factor===1) return factor
-  for (const part of children(root,'score-partwise').filter(n=>n.part)) {
-    const first=children(children([part],'part'),'measure')
-    if (!first.some(n=>n.attributes)) first.unshift({attributes:[]})
-    const attrs=children(first,'attributes')
-    if (!text(attrs,'divisions')) attrs.unshift(field('divisions',1))
-  }
-  rescale(root,factor)
+  const part=children(root,'score-partwise').filter(n=>n.part)[partIndex]!
+  const first=children(children([part],'part'),'measure')
+  if (!first.some(n=>n.attributes)) first.unshift({attributes:[]})
+  const attrs=children(first,'attributes')
+  if (!text(attrs,'divisions')) attrs.unshift(field('divisions',1))
+  rescale([part],factor)
   return factor
 }
 
@@ -231,7 +231,7 @@ function writeTriplet(notes:Node[][],base:.5|1,divisions:number) {
 // Split a single slot without moving the next onset. Lyrics, fermatas and
 // directions stay at the original onset. An outgoing tie must still touch its target.
 export function splitTriplet(xml:string,at:Selection) {
-  const {root,bar,events}=open(xml,at)
+  const {root,bar,events,lane}=open(xml,at)
   const event=events[at.index]
   if (!event || (event.beats!==1 && event.beats!==2) || event.note.some(n=>n['time-modification']))
     throw Error('Bitte eine Viertel oder Halbe auswählen.')
@@ -241,7 +241,7 @@ export function splitTriplet(xml:string,at:Selection) {
     throw Error('Bitte eine einzelne Note oder Pause auswählen.')
   const factor=[1,2,3,4,6,12].find(f=>Number.isSafeInteger(divisions*f) && divisions*f%12===0)
   if (!factor) throw Error('Dieser Wert lässt sich nicht genau dritteln.')
-  scaleDivisions(root,factor)
+  scaleDivisions(root,factor,lane.partIndex)
   const copy=()=>structuredClone(note.filter(n=>n.pitch||n.rest||n.duration||n.voice||n.staff||n.instrument))
   const middle=copy(),last=copy()
   for (const tag of ['tie','tied']) {
@@ -286,7 +286,7 @@ function editTriplet(xml:string,at:Selection,info:ReturnType<typeof open>,group:
     // The two survivors now fill exactly the same interval as the original three.
     detachExpression(root,lane,note,'delete')
     bar.splice(bar.findIndex(n=>n.note===note),1)
-    const factor=ensureDivisions(root,divisions,group.base)
+    const factor=ensureDivisions(root,divisions,group.base,lane.partIndex)
     for (const member of notes) if (member!==note) resize(member,group.base,group.base*divisions*factor)
   } else {
     const base=change.beats
@@ -320,7 +320,7 @@ export function correct(xml:string, at:Selection, change:Change) {
   const following=children(bar.slice(position+1,position+2),'note')
   const leader=!chord && following.some(n=>n.chord)
   const next=change.remove?0:change.beats??beats
-  const factor=next===beats?1:ensureDivisions(root,divisions,next)
+  const factor=next===beats?1:ensureDivisions(root,divisions,next,lane.partIndex)
   if (change.remove) {
     if (leader) {
       following.splice(following.findIndex(n=>n.chord),1)
@@ -355,6 +355,8 @@ export function insertNote(xml:string,at:Selection,pitch:Pitch|null,beats:number
   const group=info.items[at.index]?.triplet
   if (group && group.start!==at.index) throw Error('Bitte außerhalb der Triole einfügen.')
   const {root,bar,events,lane,fifths,measures}=open(xml,at)
+  const fill=bar.findIndex(automaticRest)
+  if (fill>=0) bar.splice(fill,1)
   const next=events[at.index], previous=events[at.index-1]
   if (next) detachExpression(root,lane,next.note,'insert')
   const attached=next?.directions?.find(n=>bar.includes(n))
@@ -371,7 +373,7 @@ export function insertNote(xml:string,at:Selection,pitch:Pitch|null,beats:number
     for (const m of measures.slice(0,at.measure)) for (const n of children([m],'measure'))
       divisions=Number(text(children([n],'attributes'),'divisions'))||divisions
   }
-  const factor=ensureDivisions(root,divisions,beats)
+  const factor=ensureDivisions(root,divisions,beats,lane.partIndex)
   const units=Math.round(divisions*beats*factor)
   const note:Node[]=[{rest:[]},field('duration',units),field('voice',lane.voice)]
   if (lane.staff!=='1'||(next??previous)?.note.some(n=>n.staff)) note.push(field('staff',lane.staff))

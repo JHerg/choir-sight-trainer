@@ -132,7 +132,7 @@ function repeat(bar:Node[],side:Repeat,enable:boolean) {
 function open(xml:string,at:Selection) {
   const root=parse(xml)
   const score=children(root,'score-partwise')
-  const lane=musicTree.lanes(score).find(l=>l.id===at.track)
+  const lane=musicTree.lanes(score,at.track).find(l=>l.id===at.track)
   if (!lane) throw Error('Stimme nicht gefunden.')
   const bars=score.filter(n=>n.part).map(part=>children([part],'part').filter(n=>n.measure)[at.measure-1])
     .filter((n):n is Node=>!!n).map(n=>children([n],'measure'))

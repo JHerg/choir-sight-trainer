@@ -59,6 +59,8 @@ it('erkennt eine gemeinsam notierte Silbe im Bass und lässt unabhängige Stimme
   expect(bass.syllable?.text).toBe('Klang')
   const edited=editLyric(source,bass.at,'1','Ton')
   expect(readEnsemble(edited,{active:'B-V2'}).notes[0]?.lyric).toBe('Ton')
+  expect(readEnsemble(edited,{active:'B-V1'}).notes[0]?.lyric).toBe('Klang')
+  expect(removeVerse(source,'B-V2','1')).toContain('<text>Klang</text>')
   expect(edited).toContain('<backup><duration>1</duration></backup>')
   const own=source.replace('<voice>2</voice>','<voice>2</voice><lyric><text>Eigen</text></lyric>')
   expect(editLyric(own,bass.at,'1','Neu')).toContain('<text>Klang</text>')

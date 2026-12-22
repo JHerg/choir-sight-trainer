@@ -154,7 +154,7 @@ export function scoreTicks(measures:Element[]) {
   return rate
 }
 
-export function readMusicXml(source: string, settings: Settings = {}) {
+export function readMusicXml(source: string, settings: Settings = {}, allowRests=false) {
   const score = children(parse(source), 'score-partwise')
   if (settings.transpose) transposeScore(score,settings.transpose)
   const part = children(score,'part')
@@ -273,7 +273,7 @@ export function readMusicXml(source: string, settings: Settings = {}) {
     barInfo.beats = (position-start)/rate
     bars.push(barInfo)
   }
-  if (!notes.some(n => n.midi !== null)) throw Error(invalid)
+  if (!allowRests && !notes.some(n => n.midi !== null)) throw Error(invalid)
   const title = text(children(score,'work'),'work-title') || text(score,'movement-title')
   const first = children(children(score,'part-list'),'score-part')
   const result = [{ 'score-partwise':[
@@ -332,7 +332,7 @@ const ticks = 10080
 const satb = ['soprano','alto','tenor','bass'] as const
 const labels = {soprano:'Sopran',alto:'Alt',tenor:'Tenor',bass:'Bass',custom:'Stimme',piano:'Klavier'}
 
-function separate(score:Element[], scan=false, includeRests=false) {
+function separate(score:Element[], scan=false, includeRests=false, editableTrack?:string) {
   const lanes = new Map<string,Lane>()
   const lengths:number[] = []
   const votes = new Map<number,number[]>()
@@ -373,6 +373,7 @@ function separate(score:Element[], scan=false, includeRests=false) {
         if (note.some(n=>n.grace)) continue
         const beats=Number(text(note,'duration'))/divisions
         if (!(beats>0 && beats<=256)) throw Error(invalid)
+        if (includeRests && automaticRest(item)) continue
         const span=includeRests?Number(text(note,'duration'))*(rate/divisions):beats
         if (item.backup) { time=Math.max(0,time-span); previous=undefined; continue }
         if (note.some(n=>n.chord)) chordIndex++
@@ -381,7 +382,8 @@ function separate(score:Element[], scan=false, includeRests=false) {
         if (item.forward) {
           // A trailing forward is the gap rest shown by the reader. Materialize
           // it only in the editable tree, never collapse interior timing gaps.
-          if (!includeRests || !previous || contents.slice(position+1).find(n=>n.note||n.backup||n.forward)?.note) continue
+          if (!editableTrack?.startsWith(id+'-V') || !previous ||
+              contents.slice(position+1).find(n=>n.note||n.backup||n.forward)?.note) continue
           note.unshift({rest:[]})
           item.note=note
           delete item.forward
@@ -434,7 +436,11 @@ function separate(score:Element[], scan=false, includeRests=false) {
   }
   // Keep explicit staff and voice numbers. For chords sharing both, use the
   // average register across the piece, so a crossing doesn't swap singers.
-  const voices=[...lanes.values()].filter(l=>l.count || includeRests)
+  // Keep a silent choral part while it is being composed. Auxiliary rest
+  // lanes in a sounding part are still omitted from the mixer.
+  const sounding=new Set([...lanes.values()].filter(l=>l.count).map(l=>l.partIndex))
+  const voices=[...lanes.values()].filter(l=>l.count || includeRests ||
+    (parts.length>1 && !sounding.has(l.partIndex) && !scan))
   voices.sort((a,b)=>a.partIndex-b.partIndex || Number(a.staff)-Number(b.staff) ||
     a.voice.localeCompare(b.voice,'de',{numeric:true}) || b.sum/b.count-a.sum/a.count)
   return {lanes:voices,lengths}
@@ -585,9 +591,9 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
   if (raw.lanes.length>1 && source.includes('lyric')) shareLyrics(raw.lanes)
   const projected=settings.scan && sharedScan(raw.lanes,raw.lengths)
   const {lanes,lengths}=projected || raw
-  if (!lanes.length) throw Error(invalid)
+  if (!lanes.length || !lanes.some(l=>l.count)) throw Error(invalid)
   const title=text(children(score,'work'),'work-title')||text(score,'movement-title')
-  const selected=lanes.find(l=>l.id===settings.active)??lanes[0]!
+  const selected=lanes.find(l=>l.id===settings.active)??lanes.find(l=>l.count)!
   const lines=lanes.map((lane,order)=>{
     const same=lanes.filter(l=>l.part===lane.part)
     const staff=lane.attributes.flat().find(a=>a.clef && (!attr(a,'number')||attr(a,'number')===lane.staff))
@@ -598,7 +604,7 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
     const line=readMusicXml(single?source:lineXml(lane,lengths),{
       ...settings,layout:single?settings.layout:undefined,octave:single?settings.octave:'strict',
       hints:lane===selected?settings.hints:'off',
-    })
+    },!lane.count)
     const generic= settings.scan && /^(voice|part|stimme|bass|tenor|sopran|alt)(\s*\d+)?$/i.test(lane.name.trim())
     const label=same.length===1 && lane.name && !generic ? lane.name : labels[role]
     const track:ChoirTrack={id:lane.id,label,role,clef,notes:line.notes}
@@ -635,12 +641,16 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
 export type XmlElement = Element
 export const musicTree = {
   parse,children,text,field,attr,
-  lanes:(score:Element[])=>separate(score,false,true).lanes,
-  lyricLanes(score:Element[]) {
-    // Keep forwards and backups intact and edit shared words at their source.
+  lanes:(score:Element[],editableTrack?:string)=>separate(score,false,true,editableTrack).lanes,
+  lyricLanes(score:Element[],borrow:boolean) {
+    // Sharing is a display convention. Writes always target the singer's own note.
     const {lanes}=separate(score)
-    if (lanes.length>1) shareLyrics(lanes)
+    if (borrow && lanes.length>1) shareLyrics(lanes)
     return lanes
   },
   build:(root:Element[])=>new XMLBuilder(options).build(root) as string,
+}
+
+export function automaticRest(item:Element) {
+  return attr(item,'id')?.startsWith('chorraum-fill-') && children([item],'note').some(n=>n.rest)
 }

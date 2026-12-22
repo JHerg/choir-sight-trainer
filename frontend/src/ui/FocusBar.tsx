@@ -42,6 +42,7 @@ export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:b
 
 interface Props {
   bar:Bar
+  reference?:Bar
   signs:FocusSignsData
   captions?:string[]
   selected:number
@@ -50,7 +51,7 @@ interface Props {
   onTap:(index:number,line:number)=>void
 }
 
-export function FocusBar({bar,signs,selected,writable,space,onTap,captions}:Props) {
+export function FocusBar({bar,signs,selected,writable,space,onTap,captions,reference}:Props) {
   const host=useRef<HTMLDivElement>(null)
   const [size,resize]=useState({width:360,height:300})
   useLayoutEffect(()=>{
@@ -73,14 +74,14 @@ export function FocusBar({bar,signs,selected,writable,space,onTap,captions}:Prop
   }
   const rows=count<columns.length?2:1
   return <div className="focus-staves" ref={host}>
-    {Array.from({length:rows},(_,row)=><StaffRow key={row} bar={bar} signs={signs} writable={writable}
+    {Array.from({length:rows},(_,row)=><StaffRow key={row} bar={bar} signs={signs} writable={writable} reference={reference}
       captions={captions?.slice(row*count,row?undefined:count)}
       selected={selected-row*count} offset={row*count} onTap={(i,n)=>onTap(row*count+i,n)}
       columns={columns.slice(row*count,row?undefined:count)} size={{width:size.width,height:size.height/rows}}/>)}
   </div>
 }
 
-function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,captions}:Omit<Props,'space'>&{
+function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,captions,reference}:Omit<Props,'space'>&{
   columns:(Item|undefined)[],offset:number,size:{width:number,height:number}
 }) {
   const host=useRef<HTMLDivElement>(null)
@@ -89,7 +90,8 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
   const lines=columns.map(n=>n?.pitch?staffStep(n.pitch,clef):4)
   const range=Math.max(9,...lines.map(n=>Math.abs(n-4)))
   const height=Math.max(1,Math.min(416,size.height))
-  const staffHeight=Math.max(1,height-(captions?30:0))
+  const guideHeight=reference?Math.max(0,Math.min(72,height*.26,height-44)):0
+  const staffHeight=Math.max(1,height-guideHeight-(captions?30:0))
   const groups=columns.flatMap((item,i)=>item?.triplet?.start===offset+i?[i]:[])
   const layout=signLayout(signs,offset,columns.length,staffHeight,groups.length>0)
   const extent=Math.max(6.3,...lines.map(n=>Math.abs(n-4)+1.4))
@@ -129,6 +131,9 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
   return <div className="focus-scroll" ref={host}>
     <div className="focus-bar" style={{width:total,height}}>
       <svg width={total} height={height} aria-hidden="true">
+        {reference && guideHeight>0 && <Guide bar={bar} reference={reference} offset={offset} count={columns.length}
+          height={guideHeight} header={header} width={width} total={total}/>}
+        <g transform={'translate(0 '+guideHeight+')'}>
         {Array.from({length:Math.floor(range/2)*2+1},(_,i)=>4+2*(i-Math.floor(range/2))).map(line=>
           <line key={line} x1={0} x2={total} y1={y(line)} y2={y(line)} stroke="currentColor" strokeOpacity={line<0||line>8?.16:.58}
             visibility={y(line)<top||y(line)>bottom?'hidden':undefined}/>)}
@@ -156,26 +161,55 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
               })}
               <Glyph beats={item.triplet?.base??item.beats} rest={!item.pitch} down={line>=4}/>
             </g>:<path d={'M'+(x-10)+' '+middle+'h20m-10 -10v20'} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>}
-            {caption && <text className="focus-syllable" x={x} y={height-10} textAnchor="middle"
+            {caption && <text className="focus-syllable" x={x} y={height-guideHeight-10} textAnchor="middle"
               fontSize={fontSize} fill="currentColor" fontWeight={active?650:450}
               textLength={fontSize===14 && caption.length*fontSize*.62>width-14?width-14:undefined} lengthAdjust="spacingAndGlyphs">{caption}</text>}
             {hint?.index===i && writable && <g>
               <ellipse cx={x} cy={y(hint.line)} rx={scale*.6} ry={scale*.42} fill="var(--accent-primary)" opacity=".48"/>
-              <text x={x} y={hint.line>4?height-8:21} textAnchor="middle" fill="var(--accent-primary)" fontSize="16">{pitchName(staffPitch(hint.line,clef,fifths))}</text>
+              <text x={x} y={hint.line>4?height-guideHeight-8:21} textAnchor="middle" fill="var(--accent-primary)" fontSize="16">{pitchName(staffPitch(hint.line,clef,fifths))}</text>
             </g>}
           </g>
         })}
         <FocusSigns layout={layout} groups={groups} offset={offset} x={center} start={header} end={total-tail} top={top} bottom={bottom}/>
+        </g>
       </svg>
       {columns.map((item,i)=><button key={i} type="button" aria-pressed={selected===i}
         disabled={!!captions&&!item?.pitch}
         onMouseDown={e=>{if(captions)e.preventDefault()}}
         aria-label={item?'Position '+(offset+i+1)+' · '+pitchName(item.pitch):'Note am Taktende einsetzen'}
-        style={{left:header+width*i,width}}
+        style={{left:header+width*i,width,top:guideHeight}}
         onPointerMove={e=>preview({index:i,line:position(e.currentTarget,e.clientY)})}
         onPointerDown={e=>preview({index:i,line:position(e.currentTarget,e.clientY)})}
         onPointerLeave={()=>preview(undefined)} onPointerCancel={()=>preview(undefined)}
         onClick={e=>{preview(undefined);onTap(i,e.detail?position(e.currentTarget,e.clientY):lines[i]??4)}}/>)}
     </div>
   </div>
+}
+
+// Map matching onsets to the active columns and interpolate intervening notes.
+function Guide({bar,reference,offset,count,height,header,width,total}:{
+  bar:Bar,reference:Bar,offset:number,count:number,height:number,header:number,width:number,total:number
+}) {
+  const step=Math.min(height/18,header*6/(68+16*Math.abs(reference.fifths)))
+  const y=(line:number)=>height/2+(4-line)*step
+  const starts=Array.from({length:count},(_,i)=>bar.items[offset+i]?.start??bar.actual*4/bar.unit)
+  const end=bar.items[offset+count]?.start??Math.max(bar.actual,bar.expected)*4/bar.unit
+  return <g opacity=".48" pointerEvents="none" data-guide="true">
+    {[0,2,4,6,8].map(line=><line key={line} x2={total} y1={y(line)} y2={y(line)} stroke="currentColor" opacity=".55"/>)}
+    <g transform={'translate(0 '+y(0)+') scale('+step/6+') translate(0 -100)'}>
+      <Signature clef={reference.clef} fifths={reference.fifths}/>
+    </g>
+    {reference.items.map((n,i)=>{
+      if (n.start<(starts[0]??0) || n.start>=end || !count) return null
+      const after=starts.findIndex(t=>t>n.start)
+      const col=(after<0?count:after)-1
+      const t=starts[col]!
+      const fraction=(n.start-t)/((starts[col+1]??end)-t)
+      const x=header+width*(col+(col===count-1?.5+.44*fraction:.5+fraction))
+      const line=n.pitch?staffStep(n.pitch,reference.clef):4
+      return <g key={i} transform={'translate('+x+' '+y(line)+') scale('+step*2+')'}>
+        <Glyph beats={n.triplet?.base??n.beats} rest={!n.pitch} down={line>=4}/>
+      </g>
+    })}
+  </g>
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Plus, Undo2, Volume2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Plus, Undo2, Volume2, X } from 'lucide-react'
+import { completeChoir,copyVerse,removeChoirBar,resizeReport } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
 import { annotationAfterDelete, appendBar, checkReport, correct, durations, inspectBar, insertNote,
   isDraft, pitchMidi, pitchName, signatureAlter, splitTriplet, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
@@ -17,7 +18,7 @@ import './editor.css'
 interface EditorProps extends Tools {
   showLyrics?:boolean
   at:Selection
-  tracks:{id:string,label:string}[]
+  tracks:{id:string,label:string,role?:string}[]
   close:(saved?:boolean)=>void
 }
 const tabs=['Noten','Text','Notizen','Vortrag'] as const
@@ -34,6 +35,9 @@ function afterInsert(marks:ScoreAnnotation[],at:Selection,count=1) {
 
 export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyrics=true}:EditorProps) {
   const own=ownPiece(piece)
+  const choir=own && tracks.length>1
+  const [guide,showGuide]=useState('')
+  const [notice,notify]=useState('')
   const [tab,setTab]=useState<typeof tabs[number]>(own?'Noten':'Notizen')
   const [state,set]=useState(()=>{
     const initial=inspectBar(piece.xml,at)
@@ -72,6 +76,8 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   const {xml,report,at:cursor}=state
   const {measure,index,track}=cursor
   const bar=useMemo(()=>inspectBar(xml,cursor),[xml,cursor])
+  const reference=useMemo(()=>guide && guide!==track?inspectBar(xml,{measure,track:guide,index:-1}):undefined,
+    [xml,measure,track,guide])
   const signs=useMemo(()=>expressionAt(xml,cursor),[xml,cursor])
   const item=bar.items[index]
   const pitch=item?.pitch
@@ -95,7 +101,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   const {remaining}=bar
   const group=item?.triplet
   const room=remaining>=.25
-  const canAppend=notes && !report && tracks.length===1 && !bar.mismatch && !!bar.items.length
+  const canAppend=notes && (choir || (!report && !bar.mismatch && !!bar.items.length))
   const last=measure===bar.count
   const nextLength=state.length<=remaining?state.length:[4,2,1,.5,.25].find(n=>n<=remaining)
   const length=group?.base??item?.beats??nextLength??state.length
@@ -115,12 +121,13 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
     if (history.current.length>80) history.current.shift()
   }
   function change(job:()=>Partial<typeof state>) {
+    notify('')
     try {
       const next={...state,...job()}
       if (next.xml!==xml) {
         // Validate the new lane before showing it, including an empty last bar.
         inspectBar(next.xml,next.at)
-        if (report && tab!=='Vortrag') next.report=checkReport(report,next.xml,cursor,true)
+        if (report && next.report===report && tab==='Noten') next.report=checkReport(report,next.xml,cursor,true)
       }
       remember(state)
       set(next)
@@ -151,6 +158,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
       input.current?.blur()
   }
   function undo() {
+    notify('')
     if (draft!==undefined) {type(undefined);return}
     const prev=history.current.pop()
     if (prev) {set(prev.snapshot);type(prev.pending);warn('')}
@@ -198,8 +206,34 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   function navigate(delta:number) {
     const at={...cursor,measure:measure+delta,index:-1}
     if (textMode) {textChange({at});return}
-    if (at.measure>bar.count) change(()=>({xml:appendBar(xml),at}))
+    if (at.measure>bar.count) change(()=>({xml:appendBar(xml),at,report:resizeReport(report)}))
     else {set({...state,at});warn('')}
+  }
+  function switchVoice(id:string) {
+    if (id===track) return
+    notify('')
+    if (textChange({at:{measure,track:id,index:-1},rest:false}) && guide===id) showGuide(track)
+  }
+  function copyText() {
+    if (!window.confirm('Strophe '+state.verse+' im ganzen Stück auf alle Stimmen kopieren? Text an gleichen Einsätzen wird ersetzt.')) return
+    try {
+      const source=flush()
+      const next=copyVerse(source,track,state.verse)
+      if (source!==xml) remember(state)
+      remember({...state,xml:source})
+      type(undefined)
+      set({...state,xml:next})
+      warn('')
+      notify('Strophe '+state.verse+' an gleiche Einsätze kopiert.')
+    } catch (e) {warn(e instanceof Error?e.message:'Kopieren fehlgeschlagen.')}
+  }
+  function removeMeasure() {
+    if (!window.confirm('Takt '+measure+' in allen Stimmen samt Text und Notizen löschen?')) return
+    change(()=>({
+      xml:removeChoirBar(xml,measure),at:{track,measure:Math.min(measure,bar.count-1),index:-1},
+      report:resizeReport(report,measure),
+      marks:state.marks.filter(m=>m.measure!==measure).map(m=>m.measure>measure?{...m,measure:m.measure-1}:m),
+    }))
   }
   function annotate(type:ScoreAnnotation['type']) {
     const noteId=type==='breath_mark'?track+':'+index:undefined
@@ -210,7 +244,8 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   async function finish() {
     wait(true)
     try {
-      const xml=flush()
+      const source=flush()
+      const xml=choir && source!==piece.xml?completeChoir(source):source
       if (isDraft(xml) && !isDraft(piece.xml)) throw Error('Bitte füge mindestens einen Ton ein.')
       if (!isDraft(xml) && xml!==piece.xml) {
         const parsed=readEnsemble(xml,{scan:!!report})
@@ -236,21 +271,43 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
         {last&&canAppend?<Plus size={22}/>:<ArrowRight size={20}/>}
       </button>
       {editing && <button className="bar-save" disabled={busy} onClick={()=>void finish()}>Fertig</button>}
+      {choir && editing && <section role="group" className="voice-strip" aria-label="Fokus-Stimme">
+        {tracks.map(t=>{
+          const short=({soprano:'S',alto:'A',tenor:'T',bass:'B'} as Record<string,string>)[t.role??'']??t.label.slice(0,1)
+          return <button key={t.id} disabled={busy} title={t.label} aria-label={t.label} aria-pressed={t.id===track}
+            onClick={()=>switchVoice(t.id)}>{short}</button>
+        })}
+        <label title="Stimmen und Takt"><Ellipsis size={19}/>
+          <select aria-label="Stimmen und Takt" value="" disabled={busy} onChange={e=>{
+            const action=e.target.value
+            if (action==='remove') removeMeasure()
+            else if (action.startsWith('swap:')) update({swap:action.slice(5)})
+            else showGuide(action.slice(6))
+          }}>
+            <option value="" disabled>Stimmen und Takt</option>
+            <option value="guide:">Orientierung aus</option>
+            {tracks.filter(t=>t.id!==track).map(t=><option key={t.id} value={'guide:'+t.id}>Orientierung · {t.label}</option>)}
+            {notes && tracks.filter(t=>item?.swaps.includes(t.id)).map(t=>
+              <option key={'swap'+t.id} value={'swap:'+t.id}>Tauschen mit {t.label}</option>)}
+            {notes && <option value="remove" disabled={bar.count<=1}>Takt in allen Stimmen löschen …</option>}
+          </select>
+        </label>
+      </section>}
     </div>
     <div className="focus-stage">
-      <FocusBar bar={bar} signs={signs} selected={textMode?current?.at.index??-1:index} captions={captions} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
+      <FocusBar bar={bar} reference={reference} signs={signs} selected={textMode?current?.at.index??-1:index} captions={captions} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
       <div className="focus-caption" aria-live="polite">
         {error?<span role="alert">{error}</span>:textMode?
-          !current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
+          notice || (!current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
           !showLyrics?'Liedtexte sind in der Leseansicht ausgeblendet. „Text anzeigen“ bleibt aus.':
           current.shared?'Gemeinsamer Liedtext für mehrere Stimmen.':
-          'Leertaste für ein Wortende · Bindestrich für die nächste Silbe':
+          'Leertaste für ein Wortende · Bindestrich für die nächste Silbe'):
           tab==='Vortrag'?(!item?'Note oder Pause im Takt auswählen':pitch?
             pitchName(pitch)+' · Bögen bis zur Folgenote · Erneut tippen zum Entfernen':'Pause · Fermate oder Wiederholung wählen'):
           reasons.length?reasons.join(' · '):
           notes && group?(group.base===.5?'Achteltriole':'Vierteltriole')+' · Wert gilt für alle drei':
           notes && canSplit?(item.beats===1?'Triole teilt in drei Achtel':'Triole teilt in drei Viertel'):
-          notes?(last&&canAppend?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
+          notes?(last&&canAppend&&!room?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
           pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.title}
       </div>
     </div>
@@ -265,9 +322,9 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
             warn('')
             setTab(t)
           }}>{t}</button>)}
-          {notes && tracks.length===1 && <button className="next-value" disabled={!item||!room}
+          {notes && <button className="next-value" disabled={!item||!room}
             onClick={()=>set({...state,at:{...cursor,index:-1},rest:false})}>Nächster Wert</button>}
-          {tracks.length>1 && <select aria-label="Stimme" value={track} onChange={e=>{
+          {tracks.length>1 && !choir && <select aria-label="Stimme" value={track} onChange={e=>{
             const id=e.target.value
             if (id.startsWith('swap:')) update({swap:id.slice(5)})
             else textChange({at:{...cursor,track:id,index:-1}})
@@ -318,7 +375,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
         {textMode && (current?<LyricPanel input={input} verse={state.verse} verses={verses}
           position={track+':'+measure+':'+current.at.index} value={word} present={!!current.syllable}
           previous={position>0} next={position<entries.length-1}
-          change={type} move={move} canUndo={draft!==undefined||!!history.current.length} undo={undo}
+          change={v=>{notify('');type(v)}} move={move} copy={choir?copyText:undefined} canUndo={draft!==undefined||!!history.current.length} undo={undo}
           choose={verse=>textChange({verse,added:verses.includes(verse)?state.added:[...state.added,verse]})}
           clear={()=>textChange({verse:'1',added:state.added.filter(v=>v!==state.verse)},undefined,undefined,true)}/>
           :<div className="empty-lyrics">{undoButton}</div>)}
