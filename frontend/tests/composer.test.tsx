@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { get, set, setMany } from 'idb-keyval'
@@ -60,6 +60,37 @@ function repeatedC(count=4) {
   return xml
 }
 const drawn=(kind:string)=>document.querySelectorAll('.focus-bar svg [data-sign="'+kind+'"]')
+it('teilt eine Viertel im Fokus-Takt, erhält Notizen und zeigt die Klammer nach dem Öffnen wieder an',async()=>{
+  const {save}=editor(repeatedC())
+  const click=(name:string)=>fireEvent.click(btn(name))
+  click('Position 2 · C3')
+  click('Notizen')
+  click('V · Atemzeichen')
+  click('Noten')
+  click('Position 1 · C3')
+  click('Triole')
+  expect(drawn('triplet')[0]?.querySelector('text')?.textContent).toBe('3')
+  expect(drawn('triplet')[0]?.querySelector('path')).toBeTruthy()
+  expect(btn('Viertel').hasAttribute('disabled')).toBe(true)
+  expect(screen.getByText('4 / 4 Schläge')).toBeTruthy()
+  click('Rückgängig')
+  expect(drawn('triplet')).toHaveLength(0)
+  click('Triole')
+  click('Position 2 · C3')
+  click('Pause')
+  click('Löschen')
+  expect(drawn('triplet')).toHaveLength(0)
+  click('Rückgängig')
+  expect(drawn('triplet')).toHaveLength(1)
+  click('Fertig')
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(expect.anything(),[expect.objectContaining({noteId:'P1-V1:3'})]))
+  const saved=save.mock.calls[0]![0].xml
+  expect(inspectBar(saved,firstPosition).items[1]?.pitch).toBeNull()
+  cleanup()
+  editor(saved)
+  expect(drawn('triplet')).toHaveLength(1)
+})
+
 it('schaltet die Taktzeichen und Bögen bei vier C3 sofort und synchron zu Rückgängig um',()=>{
   editor(repeatedC())
   const click=(name:string)=>fireEvent.click(btn(name))

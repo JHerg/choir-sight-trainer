@@ -139,6 +139,21 @@ function hintVerse(measures:Element[]) {
   return String(last+1)
 }
 
+// Integral ticks cover thirds and dotted sixteenths even across changes of divisions.
+export function scoreTicks(measures:Element[]) {
+  let rate=48
+  for (const measure of measures) for (const item of children([measure],'measure')) {
+    if (!item.attributes) continue
+    const d=Number(text(children([item],'attributes'),'divisions'))
+    if (!Number.isSafeInteger(d) || d<=0 || rate%d===0) continue
+    let a=rate,b=d
+    while (b) [a,b]=[b,a%b]
+    rate=rate/a*d
+    if (!Number.isSafeInteger(rate)) throw Error(invalid)
+  }
+  return rate
+}
+
 export function readMusicXml(source: string, settings: Settings = {}) {
   const score = children(parse(source), 'score-partwise')
   if (settings.transpose) transposeScore(score,settings.transpose)
@@ -149,6 +164,7 @@ export function readMusicXml(source: string, settings: Settings = {}) {
   const verse=hints && settings.showLyrics!==false ? hintVerse(measures) : '1'
   const notes: ReadingNote[] = []
   const bars: Bar[] = []
+  const rate=source.includes('time-modification')?scoreTicks(measures):1
   let divisions = 1, position = 0, cursor = 0, tonic = 0, fifths = 0, lower = false, clefShift = 0
   let voice = ''
   for (const [index, bar] of measures.entries()) {
@@ -157,7 +173,8 @@ export function readMusicXml(source: string, settings: Settings = {}) {
     const backup = measure.findIndex(e => e.backup)
     if (backup >= 0) measure.splice(backup)
     if (settings.layout) lower = arrange(measure,index,settings.layout)
-    const barInfo: Bar = { start:position, beats:0, entries:[], staff:settings.layout==='combined_grand_staff' && lower ? 1 : 0 }
+    const start=position
+    const barInfo: Bar = { start:start/rate, beats:0, entries:[], staff:settings.layout==='combined_grand_staff' && lower ? 1 : 0 }
     const visible: Element[] = []
     let directions:Element[]=[]
     for (const item of measure) {
@@ -212,7 +229,7 @@ export function readMusicXml(source: string, settings: Settings = {}) {
       const duration = Number(text(note,'duration')) / divisions
       if (!Number.isFinite(duration) || duration <= 0 || duration > 256) throw Error(invalid)
       const target: ReadingNote = {id:'m'+(index+1)+'n'+cursor, measure:index+1, cursor:cursor++,
-        beatStart:position, durationBeats:duration, midi:null}
+        beatStart:position/rate, durationBeats:duration, midi:null}
       const rest=note.some(e => e.rest)
       if (directions.length) {
         const level=children(directions,'dynamics')[0]
@@ -248,12 +265,12 @@ export function readMusicXml(source: string, settings: Settings = {}) {
         previous.segments.push(target)
         previous.durationBeats += duration
       } else notes.push(target)
-      barInfo.entries.push({beat:position-barInfo.start,id:notes.at(-1)!.id})
-      position += duration
+      barInfo.entries.push({beat:(position-start)/rate,id:notes.at(-1)!.id})
+      position += rate===1?duration:Number(text(note,'duration'))*(rate/divisions)
       visible.push(item)
     }
     bar.measure = visible
-    barInfo.beats = position - barInfo.start
+    barInfo.beats = (position-start)/rate
     bars.push(barInfo)
   }
   if (!notes.some(n => n.midi !== null)) throw Error(invalid)
@@ -327,7 +344,9 @@ function separate(score:Element[], scan=false, includeRests=false) {
     let divisions = 1, meter = 0
     const attributes:Element[][] = []
     const barlines:Element[][]=[]
-    for (const [m,bar] of children([part],'part').filter(e=>e.measure).entries()) {
+    const measures=children([part],'part').filter(e=>e.measure)
+    const rate=includeRests?scoreTicks(measures):1
+    for (const [m,bar] of measures.entries()) {
       let time=0, chordStart=0, chordIndex=0, extent=0
       attributes[m]=[]
       let previous:{voice:string,staff:string}|undefined
@@ -354,9 +373,10 @@ function separate(score:Element[], scan=false, includeRests=false) {
         if (note.some(n=>n.grace)) continue
         const beats=Number(text(note,'duration'))/divisions
         if (!(beats>0 && beats<=256)) throw Error(invalid)
-        if (item.backup) { time=Math.max(0,time-beats); previous=undefined; continue }
+        const span=includeRests?Number(text(note,'duration'))*(rate/divisions):beats
+        if (item.backup) { time=Math.max(0,time-span); previous=undefined; continue }
         if (note.some(n=>n.chord)) chordIndex++
-        else { chordStart=time; time+=beats; chordIndex=0 }
+        else { chordStart=time/rate; time+=span; chordIndex=0 }
         extent=Math.max(extent,chordStart+beats)
         if (item.forward) {
           // A trailing forward is the gap rest shown by the reader. Materialize

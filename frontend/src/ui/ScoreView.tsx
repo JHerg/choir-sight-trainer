@@ -3,7 +3,7 @@ import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Bar, CountMode } from '../core/counting'
 import type { Report } from '../core/scoringEngine'
 import type { OmrQualityReport, ScoreAnnotation } from '../core/types'
-import { markScore, markPencil, scoreHit } from './scoreMarks'
+import { markScore, markPencil, scoreHit, spaceTuplets } from './scoreMarks'
 
 interface Props {
   tracks:string[]
@@ -115,6 +115,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
           view.Zoom = grand ? Math.min(scale, height / 233) : scale
           host.style.minWidth = Math.ceil(view.Zoom * 298) + 'px'
           view.render()
+          spaceTuplets(host)
           marks.current?.()
           view.cursor.reset()
           current = 0
@@ -144,6 +145,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       rules.PageLeftMargin = grand ? 2.6 : 1
       rules.PageRightMargin = 1
       rules.PageTopMargin = annotated ? 7 : counts==='off' ? 2 : 5
+      if (xml.includes('<tuplet')) rules.PageTopMargin=Math.max(4,rules.PageTopMargin)
       rules.PageBottomMargin = 2
       rules.MinimumDistanceBetweenSystems = annotated ? 10 : counts==='off' ? 5 : 8
       rules.RenderLyrics = true

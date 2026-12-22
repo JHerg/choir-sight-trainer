@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Plus, Undo2, Volume2, X } from 'lucide-react'
 import { NotePreview } from '../audio/notePreview'
 import { annotationAfterDelete, appendBar, checkReport, correct, durations, inspectBar, insertNote,
-  isDraft, pitchMidi, pitchName, signatureAlter, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
+  isDraft, pitchMidi, pitchName, signatureAlter, splitTriplet, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
 import { editLyric, joinsRight, lyricLine, removeVerse, type Delimiter } from '../core/lyricEditor'
 import { LyricPanel } from './LyricPanel'
 import { changeExpression, expressionAt } from '../core/expression'
@@ -23,12 +23,12 @@ interface EditorProps extends Tools {
 const tabs=['Noten','Text','Notizen','Vortrag'] as const
 const format=(v:number)=>Number(v.toFixed(3)).toLocaleString('de-DE')
 
-function afterInsert(marks:ScoreAnnotation[],at:Selection) {
+function afterInsert(marks:ScoreAnnotation[],at:Selection,count=1) {
   const prefix=at.track+':'
   return marks.map(mark=>{
     if (mark.measure!==at.measure||!mark.noteId?.startsWith(prefix)) return mark
     const index=Number(mark.noteId.slice(prefix.length))
-    return index>=at.index?{...mark,noteId:prefix+(index+1)}:mark
+    return index>=at.index?{...mark,noteId:prefix+(index+count)}:mark
   })
 }
 
@@ -92,17 +92,20 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
     return (label??'')+(joinsRight(syllable)?'-':'')+(syllable?.extend?'_':'')
   }):undefined
   const dirty=draft!==undefined && draft!==(current?.syllable?.text??'')
-  const remaining=bar.expected?(bar.expected-bar.actual)*4/bar.unit:Infinity
-  const room=remaining>=.25-.001
+  const {remaining}=bar
+  const group=item?.triplet
+  const room=remaining>=.25
   const canAppend=notes && !report && tracks.length===1 && !bar.mismatch && !!bar.items.length
   const last=measure===bar.count
-  const nextLength=state.length<=remaining+.001?state.length:[4,2,1,.5,.25].find(n=>n<=remaining+.001)
-  const length=item?.beats??nextLength??state.length
+  const nextLength=state.length<=remaining?state.length:[4,2,1,.5,.25].find(n=>n<=remaining)
+  const length=group?.base??item?.beats??nextLength??state.length
   const {base,dotted}=noteValue(length)
   const rest=item?!pitch:state.rest
   const reasons=report?.flaggedMeasures.filter(i=>i.measure===measure&&(!i.voiceId||i.voiceId===bar.part))
     .flatMap(i=>/Taktsumme|statt .*Schläge/.test(i.reason)?(bar.mismatch?[bar.message]:[]):[i.reason])??[]
-  const canFit=(beats:number)=>beats<=remaining+(item?.beats??0)+.001 || (!!item && beats<=item.beats)
+  const canFit=(beats:number)=>group?(beats===.5||beats===1) && 2*(beats-group.base)<=Math.max(0,remaining):
+    beats<=Math.max(remaining,0)+(item?.beats??0)
+  const canSplit=!group && (item?.beats===1 || item?.beats===2)
 
   function play(p:Pitch|null|undefined) {
     if (p) void audio.current.play(pitchMidi(p)-(bar.clef==='treble_8vb'?12:0)).catch(()=>warn('Ton konnte nicht abgespielt werden.'))
@@ -228,7 +231,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
       }}><X size={21}/></button>
       <button aria-label="Vorheriger Takt" disabled={measure===1||busy} onClick={()=>navigate(-1)}><ArrowLeft size={20}/></button>
       <div><h1 className="font-editorial">Takt {measure}</h1>
-        <span className={remaining<-.001?'overfull':''}>{format(bar.actual)}{bar.expected?' / '+bar.expected:''} Schläge</span></div>
+        <span className={remaining<0?'overfull':''}>{format(bar.actual)}{bar.expected?' / '+bar.expected:''} Schläge</span></div>
       <button aria-label={last?'Takt hinzufügen':'Nächster Takt'} disabled={busy||(last&&!canAppend)} onClick={()=>navigate(1)}>
         {last&&canAppend?<Plus size={22}/>:<ArrowRight size={20}/>}
       </button>
@@ -245,6 +248,8 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
           tab==='Vortrag'?(!item?'Note oder Pause im Takt auswählen':pitch?
             pitchName(pitch)+' · Bögen bis zur Folgenote · Erneut tippen zum Entfernen':'Pause · Fermate oder Wiederholung wählen'):
           reasons.length?reasons.join(' · '):
+          notes && group?(group.base===.5?'Achteltriole':'Vierteltriole')+' · Wert gilt für alle drei':
+          notes && canSplit?(item.beats===1?'Triole teilt in drei Achtel':'Triole teilt in drei Viertel'):
           notes?(last&&canAppend?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
           pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.title}
       </div>
@@ -299,7 +304,10 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
             })}
           </div>
           <div className="bar-actions">
-            <button disabled={!item||!room} onClick={()=>insert(index+1,pitch??null)}><Plus size={17}/>Einfügen</button>
+            <button aria-pressed={!!group} disabled={!!group} onClick={()=>change(()=>({
+              xml:splitTriplet(xml,cursor),marks:afterInsert(state.marks,{...cursor,index:index+1},2),
+            }))}>Triole</button>
+            <button disabled={!item||!room||!!group} onClick={()=>insert(index+1,pitch??null)}><Plus size={17}/>Einfügen</button>
             <button disabled={!item} onClick={()=>update({remove:true})}><Delete size={17}/>Löschen</button>
             {undoButton}
           </div>

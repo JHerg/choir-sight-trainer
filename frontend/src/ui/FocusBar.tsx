@@ -64,13 +64,19 @@ export function FocusBar({bar,signs,selected,writable,space,onTap,captions}:Prop
   const columns:(Item|undefined)[]=space?[...bar.items,undefined]:bar.items
   // Prefer a second staff to shrinking the tap targets on dense phone bars.
   const split=size.height>=(captions?232:288) && size.width*.72-4<columns.length*(captions?60:46)
-  const rows=split?2:1
-  const count=Math.ceil(columns.length/rows)
+  let count=split?Math.ceil(columns.length/2):columns.length
+  const crossing=columns[count]?.triplet
+  if (crossing && crossing.start<count) {
+    // Break only between complete groups, even with a trailing insertion slot.
+    const before=crossing.start,after=before+3
+    count=before>0 && (after>=columns.length || count-before===1)?before:after
+  }
+  const rows=count<columns.length?2:1
   return <div className="focus-staves" ref={host}>
     {Array.from({length:rows},(_,row)=><StaffRow key={row} bar={bar} signs={signs} writable={writable}
-      captions={captions?.slice(row*count,(row+1)*count)}
+      captions={captions?.slice(row*count,row?undefined:count)}
       selected={selected-row*count} offset={row*count} onTap={(i,n)=>onTap(row*count+i,n)}
-      columns={columns.slice(row*count,(row+1)*count)} size={{width:size.width,height:size.height/rows}}/>)}
+      columns={columns.slice(row*count,row?undefined:count)} size={{width:size.width,height:size.height/rows}}/>)}
   </div>
 }
 
@@ -84,7 +90,8 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
   const range=Math.max(9,...lines.map(n=>Math.abs(n-4)))
   const height=Math.max(1,Math.min(416,size.height))
   const staffHeight=Math.max(1,height-(captions?30:0))
-  const layout=signLayout(signs,offset,columns.length,staffHeight)
+  const groups=columns.flatMap((item,i)=>item?.triplet?.start===offset+i?[i]:[])
+  const layout=signLayout(signs,offset,columns.length,staffHeight,groups.length>0)
   const extent=Math.max(6.3,...lines.map(n=>Math.abs(n-4)+1.4))
   const middle=(staffHeight+layout.top-layout.bottom)/2
   // Keep the staff in proportion to the clef and noteheads on tall phones.
@@ -103,14 +110,18 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
   const total=Math.max(size.width,header+width*columns.length+tail)
   const center=(i:number)=>header+width*(i+.5)
   const scale=Math.min(2*step,width/2.95,36)
+  const activeGroup=columns[selected]?.triplet
+  const groupStart=activeGroup && activeGroup.start-offset
   useLayoutEffect(()=>{
     const scroller=host.current
     if (!scroller) return
-    const left=header+Math.max(0,selected)*width
+    const showGroup=groupStart!==undefined && width*3<=size.width
+    const left=header+(showGroup?groupStart:Math.max(0,selected))*width
+    const right=left+width*(showGroup?3:1)
     if (selected<=0 || selected>=columns.length) scroller.scrollLeft=0
     else if (left<scroller.scrollLeft) scroller.scrollLeft=left
-    else if (left+width>scroller.scrollLeft+size.width) scroller.scrollLeft=left+width-size.width
-  },[selected,width,header,size.width,columns.length,bar.count])
+    else if (right>scroller.scrollLeft+size.width) scroller.scrollLeft=right-size.width
+  },[selected,groupStart,width,header,size.width,columns.length,bar.count])
   function position(button:HTMLButtonElement,clientY:number) {
     const rect=button.getBoundingClientRect()
     return Math.max(4-range,Math.min(4+range,Math.round(4+(middle-(clientY-rect.top))/step)))
@@ -143,7 +154,7 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
                 const ledger=line<0?-2-j*2:10+j*2
                 return <path key={j} stroke="currentColor" strokeWidth=".07" d={'M-.85 '+((y(ledger)-y(line))/noteScale)+'h1.7'}/>
               })}
-              <Glyph beats={item.beats} rest={!item.pitch} down={line>=4}/>
+              <Glyph beats={item.triplet?.base??item.beats} rest={!item.pitch} down={line>=4}/>
             </g>:<path d={'M'+(x-10)+' '+middle+'h20m-10 -10v20'} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>}
             {caption && <text className="focus-syllable" x={x} y={height-10} textAnchor="middle"
               fontSize={fontSize} fill="currentColor" fontWeight={active?650:450}
@@ -154,7 +165,7 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
             </g>}
           </g>
         })}
-        <FocusSigns layout={layout} offset={offset} x={center} start={header} end={total-tail} top={top} bottom={bottom}/>
+        <FocusSigns layout={layout} groups={groups} offset={offset} x={center} start={header} end={total-tail} top={top} bottom={bottom}/>
       </svg>
       {columns.map((item,i)=><button key={i} type="button" aria-pressed={selected===i}
         disabled={!!captions&&!item?.pitch}

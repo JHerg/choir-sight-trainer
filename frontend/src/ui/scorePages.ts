@@ -1,5 +1,5 @@
 import type { ScoreAnnotation } from '../core/types'
-import { markPencil } from './scoreMarks'
+import { markPencil, spaceTuplets } from './scoreMarks'
 
 export type ScorePage={svg:SVGSVGElement, first:number}
 interface Format {
@@ -32,6 +32,7 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
     const rules=view.EngravingRules
     rules.PageLeftMargin=rules.PageRightMargin=2
     rules.PageTopMargin=rules.PageBottomMargin=2
+    if (xml.includes('<tuplet')) rules.PageTopMargin=4
     if (annotations?.marks.length) {
       rules.PageTopMargin=7
       rules.MinimumDistanceBetweenSystems=10
@@ -46,6 +47,7 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
     if (signal.aborted) return []
     view.Zoom=zoom
     view.render()
+    spaceTuplets(work)
     if (annotations?.marks.length) markPencil(work,annotations.marks,annotations.tracks,false)
     const pages:ScorePage[]=[]
     for (const svg of work.querySelectorAll<SVGSVGElement>('svg[id^="osmdSvgPage"]')) {

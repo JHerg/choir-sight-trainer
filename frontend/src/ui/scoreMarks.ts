@@ -4,6 +4,26 @@ import type { Report } from '../core/scoringEngine'
 
 const colors = {green:'good',yellow:'warn',red:'bad',missed:'bad'}
 
+// VexFlow positions the upper bracket from the stems and can draw through
+// a fermata or slur. Use SVG units so the same clearance survives PDF scaling.
+export function spaceTuplets(host:HTMLElement) {
+  for (const group of host.querySelectorAll<SVGGElement>('.vf-tuplet')) {
+    const measure=group.closest('.vf-measure')
+    const staff=measure?.querySelector<SVGGraphicsElement>('.vf-stave')?.getBBox()
+    if (!measure || !staff) continue
+    const box=group.getBBox()
+    if (box.y>=staff.y) continue
+    let top=box.y
+    const neighbors=measure.closest('.osmd-staffline')?.querySelectorAll<SVGGraphicsElement>('.vf-modifiers, .osmd-slur')
+    for (const mark of neighbors??[]) {
+      const b=mark.getBBox()
+      if (b.x+b.width<=box.x || b.x>=box.x+box.width || b.y+b.height<=box.y || b.y>=staff.y) continue
+      top=Math.min(top,b.y-box.height-3)
+    }
+    if (top<box.y) group.setAttribute('transform','translate(0 '+(Math.max(1,top)-box.y)+')')
+  }
+}
+
 // OSMD rebuilds the SVG on rotation. Resolve every position from the new engraving.
 export function markScore(host: HTMLElement, bars: Bar[], counts: CountMode, report?: Report, scan?:OmrQualityReport, parts?:Array<string|undefined>) {
   host.querySelectorAll('.count-label, .scan-mark').forEach(node => node.remove())

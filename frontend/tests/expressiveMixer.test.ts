@@ -1,6 +1,6 @@
 import { expect,it,vi } from 'vitest'
 import { ChoirMixer } from '../src/audio/multiTrackMixer'
-import { firstPosition,insertNote,createSheet } from '../src/core/editor'
+import { firstPosition,insertNote,createSheet,splitTriplet } from '../src/core/editor'
 import { changeExpression } from '../src/core/expression'
 import { mixPreset } from '../src/core/loopController'
 import { readEnsemble } from '../src/core/musicXmlParser'
@@ -9,7 +9,24 @@ import { planPerformance } from '../src/core/performance'
 const instrument=vi.hoisted(()=>({start:vi.fn(),dispose:vi.fn()}))
 vi.mock('smplr',()=>({SplendidGrandPiano:class {start=instrument.start;dispose=instrument.dispose}}))
 
+it('plant beide Triolen auf der Audiouhr mit exakt einem bzw. zwei Schlägen',()=>{
+  instrument.start.mockClear()
+  let xml=createSheet('Dreiergruppe','treble',0,'4/4')
+  for (const [index,beats] of [1,2,1].entries())
+    xml=insertNote(xml,{...firstPosition,index},{step:'C',octave:5,alter:0},beats)
+  const {tracks,active}=planPerformance(readEnsemble(splitTriplet(splitTriplet(xml,firstPosition),{...firstPosition,index:3})),true)
+  const audio={currentTime:0,createGain:()=>({gain:{setTargetAtTime:vi.fn()},connect:(other:AudioNode)=>other,disconnect:vi.fn()}),
+    createStereoPanner:()=>({pan:{value:0},connect:vi.fn()})}
+  const mixer=new ChoirMixer(audio as unknown as AudioContext,tracks,active,mixPreset(tracks,active,'solo'))
+  const fill=mixer.queue(2,120)
+  for (let i=0;i<50;i++) fill(i/10)
+  expect(instrument.start.mock.calls.map(([n])=>n.time)).toEqual([0,1,2,3,5,7,9].map(n=>2+n/6))
+  mixer.dispose()
+})
+
 it('plant je Wiederholung einen Anschlag pro Bindung und eine lineare Lautstärkerampe',async()=>{
+  instrument.start.mockClear()
+  instrument.dispose.mockClear()
   const ramp=vi.fn()
   const audio={
     currentTime:0,

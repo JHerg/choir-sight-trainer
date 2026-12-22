@@ -94,7 +94,14 @@
 }
 .expression-panel strong { font: 600 20px Georgia, serif; }
 .bar-rows .bar-pitch { grid-template-columns: minmax(44px,1fr) minmax(72px,1.7fr) repeat(4, minmax(44px,1fr)); }
-.bar-rows .bar-actions { grid-template-columns: 1fr 1fr 1.18fr; }
+.bar-rows .bar-actions { grid-template-columns: .8fr 1fr 1fr 1.2fr; }
+.bar-actions button[aria-pressed=true]:disabled { opacity: 1; }
+@media (max-width: 425px) {
+  .bar-actions button svg { display: none; }
+}
+@media (max-width: 365px) {
+  .bar-rows .bar-actions button { font-size: 12px; }
+}
 .bar-rows button { background: var(--bg-canvas); border-radius: 12px; min-height: 52px; }
 .bar-rows button[aria-pressed=true] { background: var(--accent-primary); color: var(--bg-canvas); }
 .bar-values button { flex-direction: column; gap: 4px; padding: 8px 0; font-size: 14px; }

@@ -4,11 +4,12 @@ export type FocusSignsData=ReturnType<typeof expressionAt>
 
 // Keep space for each mark outside the selection, with a separate baseline
 // for syllables. Split rows inherit only the spans crossing that row.
-export function signLayout(signs:FocusSignsData,offset:number,count:number,height:number) {
+export function signLayout(signs:FocusSignsData,offset:number,count:number,height:number,triplets:boolean) {
   const end=offset+count
   const symbols=signs.symbols.slice(offset,end)
   const spans=signs.spans.filter(s=>(s.from===null||s.from<end) && (s.to===null||s.to>=offset))
-  const unit=Math.min(1.35,height/165)
+  const unit=Math.min(1.35,height/(triplets?190:165))
+  const bracket=triplets?24*unit:0
   const fermata=symbols.some(s=>s.fermata)?24*unit:0
   const slur=spans.some(s=>s.kind==='slur')?21*unit:0
   const tie=spans.some(s=>s.kind==='tie')?16*unit:0
@@ -16,7 +17,7 @@ export function signLayout(signs:FocusSignsData,offset:number,count:number,heigh
   const dynamic=symbols.some(s=>s.dynamic)?25*unit:0
   const left=offset===0 && signs.forward
   const right=end>=signs.symbols.length && signs.backward
-  return {symbols,spans,unit,left,right,top:fermata+slur,bottom:tie+wedge+dynamic,slur,tie,wedge}
+  return {symbols,spans,unit,left,right,top:bracket+fermata+slur,bottom:tie+wedge+dynamic,slur,tie,wedge,bracket}
 }
 
 export function Barline({side,x,top,bottom,repeat}:{side:'forward'|'backward',x:number,top:number,bottom:number,repeat:boolean}) {
@@ -32,6 +33,7 @@ export function Barline({side,x,top,bottom,repeat}:{side:'forward'|'backward',x:
 }
 
 interface Props {
+  groups:number[]
   layout:ReturnType<typeof signLayout>
   offset:number
   x:(index:number)=>number
@@ -41,9 +43,18 @@ interface Props {
   bottom:number
 }
 
-export function FocusSigns({layout,offset,x,start,end,top,bottom}:Props) {
+export function FocusSigns({layout,groups,offset,x,start,end,top,bottom}:Props) {
   const {symbols,spans,unit:u,slur,tie,wedge}=layout
   return <g fill="currentColor" pointerEvents="none">
+    {groups.map(i=>{
+      const y=top-layout.top+layout.bracket/2
+      const mid=x(i+1),gap=10*u
+      return <g key={i} data-sign="triplet">
+        <path fill="none" stroke="currentColor" strokeWidth={Math.max(1.3,1.5*u)}
+          d={`M${x(i)-5*u} ${y+6*u}v${-6*u}H${mid-gap}M${mid+gap} ${y}H${x(i+2)+5*u}v${6*u}`}/>
+        <text textAnchor="middle" x={mid} y={y+6*u} fontWeight="bold" fontStyle="italic" fontSize={17*u}>3</text>
+      </g>
+    })}
     {symbols.map((sign,i)=><g key={i}>
       {sign.fermata && <g data-sign="fermata" transform={'translate('+x(i)+' '+(top-slur-5*u)+') scale('+u+')'}>
         <path d="M-14 0C-12-19 12-19 14 0C10-14-10-14-14 0Z"/>

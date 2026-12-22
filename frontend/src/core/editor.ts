@@ -1,4 +1,4 @@
-import { musicTree, type XmlElement as Node } from './musicXmlParser'
+import { musicTree, scoreTicks, type XmlElement as Node } from './musicXmlParser'
 import { detachExpression } from './expression'
 import type { ClefType, OmrQualityReport, ScoreAnnotation } from './types'
 
@@ -106,20 +106,24 @@ export function inspectBar(xml:string,at:Selection) {
       expected=text(time,'beats').split('+').reduce((n,s)=>n+Number(s),0)
     }
   }
-  const actual=events.reduce((end,e)=>Math.max(end,e.start+e.beats),0)*unit/4
-  const mismatch=!!expected && Math.abs(actual-expected)>.001
+  const rate=scoreTicks(measures)
+  const total=events.reduce((end,e)=>Math.max(end,Math.round(e.start*rate)+Number(text(e.note,'duration'))*(rate/e.divisions)),0)
+  const actual=total*unit/(4*rate)
+  const remaining=expected?(expected*4*rate-total*unit)/(unit*rate):Infinity
+  const mismatch=!!expected && total*unit!==expected*4*rate
+  const groups=triplets(events)
   const message='Takt '+at.measure+' hat '+format(actual)+(mismatch?' statt '+format(expected):'')+' Schläge'
   // OSMD includes synthetic gap rests in its list of glyphs.
   let end=0, slot=0
-  const items=events.map(e=>{
+  const items=events.map((e,i)=>{
     if (e.start>end+1e-6) slot++
     end=e.start+e.beats
     const swaps=tracks.filter(t=>t!==lane && t.events.get(at.measure-1)?.some(n=>Math.abs(n.start-e.start)<1e-6))
     const pitch=pitchOf(e.note)
     const explicit=!!pitch && (e.note.some(n=>n.accidental)||pitch.alter!==signatureAlter(pitch.step,fifths))
-    return {pitch,explicit,beats:e.beats,start:e.start,slot:slot++,swaps:swaps.map(t=>t.id)}
+    return {pitch,explicit,beats:e.beats,start:e.start,slot:slot++,swaps:swaps.map(t=>t.id),triplet:groups.get(i)}
   })
-  return {clef,fifths,count:measures.length,actual,expected,unit,items,message,mismatch,part:lane.part}
+  return {clef,fifths,count:measures.length,actual,expected,unit,items,message,mismatch,remaining,part:lane.part}
 }
 
 function replacePitch(note:Node[],pitch:Pitch|null,fifths:number,explicit=false) {
@@ -148,6 +152,10 @@ function replacePitch(note:Node[],pitch:Pitch|null,fifths:number,explicit=false)
 function ensureDivisions(root:Node[],divisions:number,beats:number) {
   const factor=[1,2,4,8,16].find(f=>Number.isInteger(beats*divisions*f))
   if (!factor) throw Error('Dieser Notenwert lässt sich nicht genau darstellen.')
+  return scaleDivisions(root,factor)
+}
+
+function scaleDivisions(root:Node[],factor:number) {
   if (factor===1) return factor
   for (const part of children(root,'score-partwise').filter(n=>n.part)) {
     const first=children(children([part],'part'),'measure')
@@ -180,11 +188,128 @@ function resize(note:Node[],beats:number,units:number) {
   if (note.some(n=>n.rest)) note[note.findIndex(n=>n.rest)]={rest:[]}
 }
 
+type Events=ReturnType<typeof open>['events']
+type Triplet={start:number,base:.5|1}
+
+function triplets(events:Events) {
+  const groups=new Map<number,Triplet>()
+  const marker=(i:number,type:string)=>children(events[i]!.note,'notations')
+    .some(n=>n.tuplet && musicTree.attr(n,'type')===type)
+  for (let i=0;i+2<events.length;i++) {
+    if (!marker(i,'start') || !marker(i+2,'stop')) continue
+    const base=text(events[i]!.note,'type')==='eighth'?.5:1
+    if (!events.slice(i,i+3).every(({note,divisions})=>{
+      const mod=children(note,'time-modification')
+      return text(mod,'actual-notes')==='3' && text(mod,'normal-notes')==='2' &&
+        text(note,'type')===(base===1?'quarter':'eighth') && Number(text(note,'duration'))*3===2*base*divisions
+    })) continue
+    for (let j=i;j<i+3;j++) groups.set(j,{start:i,base})
+    i+=2
+  }
+  return groups
+}
+
+function notations(note:Node[]) {
+  if (!note.some(n=>n.notations)) {
+    const i=note.findIndex(n=>n.lyric||n.play||n.listen)
+    note.splice(i<0?note.length:i,0,{notations:[]})
+  }
+  return children(note,'notations')
+}
+
+function writeTriplet(notes:Node[][],base:.5|1,divisions:number) {
+  const units=2*base*divisions/3
+  if (!Number.isSafeInteger(units)) throw Error('Dieser Wert lässt sich nicht genau dritteln.')
+  notes.forEach((note,i)=>{
+    resize(note,base,units)
+    const before=note.findIndex(n=>n.stem||n.notehead||n.staff||n.notations||n.lyric||n.play||n.listen)
+    note.splice(before<0?note.length:before,0,{'time-modification':[field('actual-notes',3),field('normal-notes',2)]})
+    if (i!==1) notations(note).push({tuplet:[],':@':{'@_type':i===0?'start':'stop','@_bracket':'yes','@_show-number':'actual'}})
+  })
+}
+
+// Split a single slot without moving the next onset. Lyrics, fermatas and
+// directions stay at the original onset. An outgoing tie must still touch its target.
+export function splitTriplet(xml:string,at:Selection) {
+  const {root,bar,events}=open(xml,at)
+  const event=events[at.index]
+  if (!event || (event.beats!==1 && event.beats!==2) || event.note.some(n=>n['time-modification']))
+    throw Error('Bitte eine Viertel oder Halbe auswählen.')
+  const {note,divisions}=event
+  const position=bar.findIndex(n=>n.note===note)
+  if (note.some(n=>n.chord) || children(bar.slice(position+1,position+2),'note').some(n=>n.chord))
+    throw Error('Bitte eine einzelne Note oder Pause auswählen.')
+  const factor=[1,2,3,4,6,12].find(f=>Number.isSafeInteger(divisions*f) && divisions*f%12===0)
+  if (!factor) throw Error('Dieser Wert lässt sich nicht genau dritteln.')
+  scaleDivisions(root,factor)
+  const copy=()=>structuredClone(note.filter(n=>n.pitch||n.rest||n.duration||n.voice||n.staff||n.instrument))
+  const middle=copy(),last=copy()
+  for (const tag of ['tie','tied']) {
+    const source=tag==='tie'?note:children(note,'notations')
+    const index=source.findIndex(n=>n[tag] && musicTree.attr(n,'type')==='start')
+    if (index<0) continue
+    const [outgoing]=source.splice(index,1)
+    if (tag==='tie') last.splice(last.findIndex(n=>n.duration)+1,0,outgoing!)
+    else notations(last).push(outgoing!)
+  }
+  writeTriplet([note,middle,last],event.beats===1?.5:1,divisions*factor)
+  bar.splice(bar.findIndex(n=>n.note===note)+1,0,{note:middle},{note:last})
+  return build(root)
+}
+
+function adjustBackup(bar:Node[],position:number,delta:number) {
+  if (!delta) return
+  const backup=bar.slice(position).find(n=>n.backup)
+  if (!backup) return
+  const units=Number(text(children([backup],'backup'),'duration'))+delta
+  if (units>0) backup.backup=[field('duration',units)]
+  else bar.splice(bar.indexOf(backup),1)
+}
+
+function editTriplet(xml:string,at:Selection,info:ReturnType<typeof open>,group:Triplet,change:Change) {
+  const {root,lane,bar,events}=info
+  const members=events.slice(group.start,group.start+3)
+  const notes=members.map(n=>n.note)
+  const divisions=members[0]!.divisions
+  if (members.some(n=>n.divisions!==divisions || n.note.some(item=>item.chord)))
+    throw Error('Diese Gruppierung kann nicht geändert werden.')
+  const note=events[at.index]!.note
+  for (const member of notes) {
+    const list=children(member,'notations')
+    const i=list.findIndex(n=>n.tuplet)
+    if (i>=0) {
+      list.splice(i,1)
+      if (!list.length) member.splice(member.findIndex(n=>n.notations===list),1)
+    }
+  }
+  if (change.remove) {
+    // The two survivors now fill exactly the same interval as the original three.
+    detachExpression(root,lane,note,'delete')
+    bar.splice(bar.findIndex(n=>n.note===note),1)
+    const factor=ensureDivisions(root,divisions,group.base)
+    for (const member of notes) if (member!==note) resize(member,group.base,group.base*divisions*factor)
+  } else {
+    const base=change.beats
+    if (base!==.5 && base!==1) throw Error('Bitte Achtel oder Viertel auswählen.')
+    const delta=2*(base-group.base)
+    if (delta>0 && delta>inspectBar(xml,at).remaining) throw Error('Diese Triole passt nicht mehr in den Takt.')
+    writeTriplet(notes,base,divisions)
+    adjustBackup(bar,bar.findIndex(n=>n.note===note),delta*divisions)
+  }
+  return build(root)
+}
+
 export function correct(xml:string, at:Selection, change:Change) {
-  const {root,tracks,bar,events,fifths,lane}=open(xml,at)
+  const info=open(xml,at)
+  const {root,tracks,bar,events,fifths,lane}=info
   const event=events[at.index]
   if (!event) throw Error('Wähle eine vorhandene Note oder Pause.')
   const {note,beats,divisions}=event
+  if (change.remove || change.beats!==undefined) {
+    const group=triplets(events).get(at.index)
+    if (group) return editTriplet(xml,at,info,group,change)
+    if (note.some(n=>n['time-modification'])) throw Error('Diese Gruppierung kann nicht geändert werden.')
+  }
   const before=pitchOf(note)
   if (change.remove) detachExpression(root,lane,note,'delete')
   else if (change.pitch===null) detachExpression(root,lane,note,'rest')
@@ -195,7 +320,7 @@ export function correct(xml:string, at:Selection, change:Change) {
   const following=children(bar.slice(position+1,position+2),'note')
   const leader=!chord && following.some(n=>n.chord)
   const next=change.remove?0:change.beats??beats
-  const factor=ensureDivisions(root,divisions,next)
+  const factor=next===beats?1:ensureDivisions(root,divisions,next)
   if (change.remove) {
     if (leader) {
       following.splice(following.findIndex(n=>n.chord),1)
@@ -218,12 +343,7 @@ export function correct(xml:string, at:Selection, change:Change) {
   }
   if (!chord && next!==beats) {
     const after=leader && change.remove ? Number(text(following,'duration')) : next*divisions*factor
-    const backup=bar.slice(position).find(n=>n.backup)
-    if (backup) {
-      const units=Number(text(children([backup],'backup'),'duration'))+Math.round(after-beats*divisions*factor)
-      if (units>0) backup.backup=[field('duration',units)]
-      else bar.splice(bar.indexOf(backup),1)
-    }
+    adjustBackup(bar,position,Math.round(after-beats*divisions*factor))
   }
   return build(root)
 }
@@ -231,7 +351,9 @@ export function correct(xml:string, at:Selection, change:Change) {
 // Insert before index, including items.length for the next free position.
 export function insertNote(xml:string,at:Selection,pitch:Pitch|null,beats:number,explicit=false) {
   const info=inspectBar(xml,at)
-  if (info.expected && info.actual+beats*info.unit/4>info.expected+.001) throw Error('Dieser Wert passt nicht mehr in den Takt.')
+  if (beats>info.remaining) throw Error('Dieser Wert passt nicht mehr in den Takt.')
+  const group=info.items[at.index]?.triplet
+  if (group && group.start!==at.index) throw Error('Bitte außerhalb der Triole einfügen.')
   const {root,bar,events,lane,fifths,measures}=open(xml,at)
   const next=events[at.index], previous=events[at.index-1]
   if (next) detachExpression(root,lane,next.note,'insert')
@@ -256,8 +378,7 @@ export function insertNote(xml:string,at:Selection,pitch:Pitch|null,beats:number
   resize(note,beats,units)
   replacePitch(note,pitch,fifths,explicit)
   bar.splice(position,0,{note})
-  const backup=bar.slice(position).find(n=>n.backup)
-  if (backup) backup.backup=[field('duration',Number(text(children([backup],'backup'),'duration'))+units)]
+  adjustBackup(bar,position,units)
   return build(root)
 }
 

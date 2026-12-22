@@ -5,7 +5,8 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { sheet } from './scoreFixture.mjs'
 
-const unison=process.argv.includes('--unison')
+const triplets=process.argv.includes('--triplets')
+const unison=triplets || process.argv.includes('--unison')
 const pitches=unison?['C3','C3','C3','C3']:['G2','G2','A2','B2','C3','D3']
 const first=pitches.map(([step,octave],i)=>
   '<note><pitch><step>'+step+'</step><octave>'+octave+'</octave></pitch>'+
@@ -16,7 +17,7 @@ const music=sheet(1,16).replace('<divisions>1','<divisions>4').replaceAll('<dura
 const base='/choir-sight-trainer/'
 const server=await preview({configFile:false,base,appType:'mpa',preview:{host:'localhost',port:4198}})
 const url=new URL(base,server.resolvedUrls.local[0]).href
-const out='node_modules/.cache/'+(unison?'focus-':'expr-')
+const out='node_modules/.cache/'+(triplets?'triplet-':unison?'focus-':'expr-')
 let browser
 try {
   mkdirSync('node_modules/.cache',{recursive:true})
@@ -49,7 +50,7 @@ try {
       await page.locator('.score-paper [role=button]').first().click()
     }
     async function verifySigns() {
-      for (const sign of ['forward','backward','tie','slur','dynamic','crescendo','fermata']) {
+      for (const sign of ['forward','backward','tie','slur','dynamic','crescendo','fermata',...(triplets?['triplet']:[])]) {
         const nodes=page.locator('.focus-bar svg [data-sign="'+sign+'"]')
         assert.ok(await nodes.count()>0,sign)
         const fits=await nodes.evaluateAll(items=>items.every(el=>{
@@ -98,6 +99,22 @@ try {
     await page.getByLabel('Dynamik',{exact:true}).selectOption('ff')
     await position(pitches.length)
     await tap('Fermate')
+    if (triplets) {
+      await tap('Noten')
+      await tap('Triole')
+      const groups=page.locator('.focus-bar [data-sign=triplet] text')
+      assert.deepEqual(await groups.allTextContents(),['3'])
+      await tap('Rückgängig')
+      assert.equal(await groups.count(),0)
+      await tap('Triole')
+      await check('eighth')
+      await tap('Nächster Takt')
+      await tap('Position 1 · G3')
+      await tap('Triole')
+      await check('quarter')
+      await tap('Vorheriger Takt')
+      await tap('Vortrag')
+    }
     await position(2)
     await check('signs')
     await tap('Fertig')
@@ -108,6 +125,13 @@ try {
       const svg=page.locator(selector+' svg').first()
       await svg.waitFor()
       await page.screenshot({path:out+name+'-'+mode+'.png'})
+      if (triplets) {
+        const tuplets=await svg.locator('.vf-tuplet').count()
+        assert.equal(tuplets,2)
+        const bracket=await svg.locator('.vf-tuplet').first().boundingBox()
+        const fermata=await svg.locator('.vf-modifiers').first().boundingBox()
+        assert.ok(bracket && fermata && bracket.height>0 && bracket.y+bracket.height<fermata.y,mode+' · Fermate und Triole')
+      }
       for (const mark of ['.vf-stavetie','.osmd-slur','.osmd-dynamic','.osmd-wedge','.osmd-lyrics']) {
         const box=await svg.locator(mark).first().boundingBox()
         assert.ok(box && box.width>0 && box.height>0,mark)
@@ -144,6 +168,11 @@ try {
     await tap('MusicXML exportieren')
     const source=readFileSync(await (await download).path(),'utf8')
     for (const tag of ['tie','tied','slur','fermata','repeat','wedge','dynamics','lyric']) assert.ok(source.includes('<'+tag),tag)
+    if (triplets) {
+      assert.equal(source.match(/<time-modification>/g)?.length,6)
+      assert.equal(source.match(/<tuplet type="start"/g)?.length,2)
+      assert.equal(source.match(/<tuplet type="stop"/g)?.length,2)
+    }
     await tap('Notenständer')
     await inspect('.stand-page','stand')
     await page.keyboard.press('Escape')
