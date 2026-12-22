@@ -1,0 +1,75 @@
+import type { ScoreAnnotation } from '../core/types'
+import { markPencil } from './scoreMarks'
+
+export type ScorePage={svg:SVGSVGElement, first:number}
+interface Format {
+  width:number
+  height:number
+  zoom:number
+  ink:string
+  ensemble:boolean
+  annotations?:{marks:ScoreAnnotation[],tracks:string[]}
+}
+
+// Let OSMD break between complete systems. Labels and lyrics can be
+// siblings of the stave groups, so keep each SVG page intact.
+export async function layoutPages(host:HTMLElement,xml:string,format:Format,signal:AbortSignal):Promise<ScorePage[]> {
+  const {width,height,zoom,ink,ensemble,annotations}=format
+  const {OpenSheetMusicDisplay}=await import('opensheetmusicdisplay')
+  if (signal.aborted) return []
+  const work=document.createElement('div')
+  work.style.visibility='hidden'
+  host.append(work)
+  const view=new OpenSheetMusicDisplay(work,{
+    backend:'svg',autoResize:false,disableCursor:true,drawTitle:false,drawCredits:false,
+    drawSubtitle:false,drawComposer:false,drawLyricist:false,drawPartNames:ensemble,
+    drawPartAbbreviations:false,drawMeasureNumbers:true,drawMeasureNumbersOnlyAtSystemStart:true,
+    stretchLastSystemLine:true,newSystemFromXML:false,newPageFromXML:false,newSystemFromNewPageInXML:false,
+    coloringEnabled:false,defaultColorMusic:ink,defaultColorLabel:ink,
+  })
+  try {
+    view.setCustomPageFormat(width,height)
+    const rules=view.EngravingRules
+    rules.PageLeftMargin=rules.PageRightMargin=2
+    rules.PageTopMargin=rules.PageBottomMargin=2
+    if (annotations?.marks.length) {
+      rules.PageTopMargin=7
+      rules.MinimumDistanceBetweenSystems=10
+    }
+    rules.RenderLyrics=true
+    rules.DefaultColorLyrics=ink
+    rules.LyricsHeight=1.65
+    rules.VerticalBetweenLyricsDistance=.6
+    rules.LyricsUseXPaddingForLongLyrics=true
+    rules.LyricsXPaddingForLastNoteInMeasure=true
+    await view.load(new DOMParser().parseFromString(xml,'application/xml'))
+    if (signal.aborted) return []
+    view.Zoom=zoom
+    view.render()
+    if (annotations?.marks.length) markPencil(work,annotations.marks,annotations.tracks,false)
+    const pages:ScorePage[]=[]
+    for (const svg of work.querySelectorAll<SVGSVGElement>('svg[id^="osmdSvgPage"]')) {
+      if (!svg.querySelector('.osmd-staffline')) continue
+      const id=svg.querySelector('[id^="osmd-m"]')?.id
+      const first=Number(id?.match(/^osmd-m(\d+)-/)?.[1]??0)+1
+      const box=svg.getBBox()
+      // Preserve the full stave width, including any protruding text or ledger
+      // lines. Remove unused bottom space so notes may follow the last system.
+      const left=Math.min(0,box.x-6), top=Math.min(0,box.y-6)
+      const w=Math.max(svg.viewBox.baseVal.width,box.x+box.width+6)-left
+      const h=box.y+box.height+6-top
+      const copy=svg.cloneNode(true) as SVGSVGElement
+      copy.setAttribute('viewBox',[left,top,w,h].join(' '))
+      copy.setAttribute('width',String(w))
+      copy.setAttribute('height',String(h))
+      copy.removeAttribute('id')
+      copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
+      pages.push({svg:copy,first})
+    }
+    if (!pages.length) throw Error('Keine Notensysteme')
+    return pages
+  } finally {
+    view.destroy()
+    work.remove()
+  }
+}

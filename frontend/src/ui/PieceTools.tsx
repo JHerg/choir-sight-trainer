@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Bookmark, ChevronDown, Download, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
+import { Bookmark, ChevronDown, Download, Maximize, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece, type Piece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
 import { PrintOptions, type PrintSelection } from './PrintOptions'
+import { MusicStand } from './MusicStand'
 import { download, musicFile, shareOrDownload } from './libraryFiles'
 import './editor.css'
 
@@ -18,18 +19,24 @@ export interface Tools {
   save:(next:Piece,marks:Mark[])=>Promise<void>
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection}:Tools & {
-  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection
+export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,xml,tracks}:Tools & {
+  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,xml:string,tracks:string[]
 }) {
   const [open,setOpen]=useState(false)
+  const [stand,setStand]=useState(false)
   const [printing,setPrinting]=useState(false)
   const [error,setError]=useState('')
   const own=ownPiece(piece)
   function close() {setPrinting(false);setOpen(false)}
-  return <BottomSheet title={printing?'Drucken / PDF':'Stück'} open={open} onOpenChange={value=>value?setOpen(true):close()}
+  return <>
+    {stand && !editing && <MusicStand xml={xml} marks={marks} tracks={tracks} close={()=>setStand(false)}/>}
+    <BottomSheet title={printing?'Drucken / PDF':'Stück'} open={open} onOpenChange={value=>value?setOpen(true):close()}
     trigger={<button className="piece-title" aria-label="Stück-Menü" disabled={disabled}>
       <span className="font-editorial">{piece.title}</span><ChevronDown size={18}/></button>}>
     {printing && !editing?<PrintOptions piece={piece} marks={marks} selection={selection} close={close}/>:<div className="piece-menu">
+      {!editing && <button className="piece-row" onClick={()=>{close();setStand(true)}}>
+        <Maximize size={20}/><span>Notenständer</span>
+      </button>}
       {!editing && <button className="piece-row" onClick={()=>setPrinting(true)}>
         <Printer size={20}/><span>Drucken / PDF</span>
       </button>}
@@ -57,5 +64,6 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       </div>)}
       {error && <p role="alert">{error}</p>}
     </div>}
-  </BottomSheet>
+    </BottomSheet>
+  </>
 }
