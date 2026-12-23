@@ -85,9 +85,12 @@
   .practice-transport .primary { padding-block: 8px; }
   .stand .voice-check[data-mic="off"] .voice-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    margin-top: 16px;
+    margin-top: 12px;
   }
-  .practice-link { padding-inline: 8px; }
+  .stand .voice-secondary { margin-top: 0; }
+  .secondary-action { padding-inline: 10px; }
 }

@@ -102,7 +102,7 @@ it('übernimmt Kamera und Galerie in der Vorschau-Reihenfolge und lädt den Beri
   vi.mocked(entries).mockResolvedValue([[key,piece]])
   render(<Library back={vi.fn()}/>)
   await user.click(await screen.findByText('Chorheft'))
-  await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+  await user.click(await screen.findByLabelText('Stimmen-Mixer'))
   expect((screen.getByLabelText('Meine Stimme') as HTMLSelectElement).selectedOptions[0]!.text).toBe('Tenor')
   await user.click(screen.getByText(/Scan prüfen/))
   await waitFor(()=>expect(screen.getByText('Seite 2 · Takt 5 · Schlüssel prüfen')).toBeTruthy())

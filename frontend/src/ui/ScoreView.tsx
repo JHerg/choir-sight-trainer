@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Bar, CountMode } from '../core/counting'
 import type { Report } from '../core/scoringEngine'
 import type { OmrQualityReport, ScoreAnnotation } from '../core/types'
-import { markScore, markPencil, scoreHit, spaceTuplets } from './scoreMarks'
+import { markFirstMeasureNumber, markScore, markPencil, scoreHit, spaceTuplets } from './scoreMarks'
+import { parseScoreDocument } from './scorePages'
 
 interface Props {
   tracks:string[]
@@ -26,6 +27,14 @@ interface Props {
 
 export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
   const annotated=annotations.length>0
+  const [compact,setCompact]=useState(()=>typeof window!=='undefined' && window.matchMedia('(max-width: 599px)').matches)
+  useEffect(()=>{
+    const media=window.matchMedia('(max-width: 599px)')
+    const sync=()=>setCompact(media.matches)
+    sync()
+    media.addEventListener('change',sync)
+    return ()=>media.removeEventListener('change',sync)
+  },[])
   const box = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const move = useRef<() => void>(undefined)
@@ -110,12 +119,14 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
           width = viewport.clientWidth
           height = viewport.clientHeight
           host.style.minWidth = ''
-          const scale = Math.min(1.25, host.clientWidth / 330, grand ? height / 256 : Infinity) * zoom
+          const divisor = compact && dim ? 460 : 330
+          const scale = Math.min(1.25, host.clientWidth / divisor, grand ? height / 256 : Infinity) * zoom
           // Keep both staves in view and leave room for solfège in a dense first bar.
           view.Zoom = grand ? Math.min(scale, height / 233) : scale
           host.style.minWidth = Math.ceil(view.Zoom * 298) + 'px'
           view.render()
           spaceTuplets(host)
+          markFirstMeasureNumber(host, getComputedStyle(host).getPropertyValue('--text-secondary').trim())
           marks.current?.()
           view.cursor.reset()
           current = 0
@@ -133,7 +144,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       const colors = getComputedStyle(host)
       view = new OpenSheetMusicDisplay(host, {
         backend:'svg', autoResize:false, drawTitle:false, drawPartNames:!!dim, drawCredits:false,
-        drawPartAbbreviations:false, drawComposer:false, drawLyricist:false, drawSubtitle:false,
+        drawPartAbbreviations:!!dim, drawComposer:false, drawLyricist:false, drawSubtitle:false,
         drawMeasureNumbers:true, drawMeasureNumbersOnlyAtSystemStart:true,
         followCursor:false, stretchLastSystemLine:true, newSystemFromXML:false,
         cursorsOptions:[{type:0, color:colors.getPropertyValue('--accent-primary').trim(), alpha:0.55, follow:false}],
@@ -144,7 +155,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       rules.CursorIgnoreRepetitions = true
       rules.PageLeftMargin = grand ? 2.6 : 1
       rules.PageRightMargin = 1
-      rules.PageTopMargin = annotated ? 7 : counts==='off' ? 2 : 5
+      rules.PageTopMargin = annotated ? 7 : counts==='off' ? 3.5 : 5
       if (xml.includes('<tuplet')) rules.PageTopMargin=Math.max(4,rules.PageTopMargin)
       rules.PageBottomMargin = 2
       rules.MinimumDistanceBetweenSystems = annotated ? 10 : counts==='off' ? 5 : 8
@@ -155,7 +166,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       rules.LyricsUseXPaddingForLongLyrics = true
       rules.LyricsXPaddingForLastNoteInMeasure = true
       rules.FixedMeasureWidth = counts === 'eighth'
-      await view.load(new DOMParser().parseFromString(xml,'application/xml'))
+      await view.load(parseScoreDocument(xml,compact))
       if (!disposed) resize.observe(viewport)
     }
     void init().catch(error)
@@ -165,7 +176,7 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       move.current = undefined
       view?.destroy()
     }
-  }, [xml, zoom, counts, ready, failed,dim,annotated])
+  }, [xml, zoom, counts, ready, failed,dim,annotated,compact])
 
   function choose(target:EventTarget,x:number) {
     if (!hit) return

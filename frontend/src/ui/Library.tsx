@@ -7,7 +7,7 @@ import evening from '../abend.musicxml?raw'
 import { Reader } from './Reader'
 import { NewSheet, Draft } from './NewSheet'
 import { isDraft } from '../core/editor'
-import { libraryStore } from '../storage/preferences'
+import { libraryStore, readLastPieceId, saveLastPieceId } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import { ScanSheet } from './ScanSheet'
 import { BackupSheet, SearchSheet } from './LibraryTools'
@@ -36,6 +36,12 @@ export function Library({ back }: { back: () => void }) {
     return () => { closed = true }
   }, [])
 
+  function openPiece(piece:Piece, isPreview=false) {
+    if (!piece.builtIn && piece.id) saveLastPieceId(piece.id)
+    setPreview(isPreview)
+    select(piece)
+  }
+
   async function open(item: File | typeof catalog[number],fromSearch=false) {
     setLoading(true)
     setMessage('')
@@ -47,7 +53,7 @@ export function Library({ back }: { back: () => void }) {
       const score = readEnsemble(xml)
       const title = builtIn ? item.title + ' · ' + key + '-Dur' : score.title || item.name.replace(/\.[^.]+$/, '')
       const previous=!builtIn && saved.find(p=>p.xml===xml)
-      if (previous) { select(previous); return true }
+      if (previous) { openPiece(previous); return true }
       const id=builtIn?'exercise:'+item.file:'sheet:'+crypto.randomUUID()
       const piece = {id,xml, title, builtIn}
       if (!builtIn) {
@@ -55,7 +61,7 @@ export function Library({ back }: { back: () => void }) {
         try { await set(id,piece) }
         catch { setMessage('Diese Partitur bleibt nur bis zum Verlassen der Bibliothek verfügbar.') }
       }
-      select(piece)
+      openPiece(piece)
       return true
     } catch (reason) {
       if (!fromSearch) setMessage(reason instanceof Error && reason.message.startsWith('Bitte') ? reason.message :
@@ -69,8 +75,7 @@ export function Library({ back }: { back: () => void }) {
     catch { throw Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.') }
     setMessage('')
     setSaved(previous=>[piece,...previous])
-    setPreview(scanned)
-    select(piece)
+    openPiece(piece,scanned)
   }
 
   function updated(piece:Piece) {
@@ -82,6 +87,7 @@ export function Library({ back }: { back: () => void }) {
     setLoading(true)
     try {
       await deletePiece(piece)
+      if (piece.id && readLastPieceId() === piece.id) saveLastPieceId(undefined)
       setSaved(list=>list.filter(p=>p.id!==piece.id))
       setMessage('')
     } catch { setMessage('Das Stück konnte nicht gelöscht werden.') }
@@ -106,19 +112,8 @@ export function Library({ back }: { back: () => void }) {
         }} />
       </div>
       {(loading || message) && <p role="status">{loading ? 'Partitur wird geöffnet …' : message}</p>}
-      <div className="key-choice" role="group" aria-label="Tonart">
-        {keys.map(k => <button key={k} aria-pressed={key === k} disabled={loading}
-          onClick={() => filter.save(k)}>{k}-Dur</button>)}
-      </div>
-      {catalog.filter(item => item.key === key).map(item =>
-        <button className="piece-row" key={item.file} disabled={loading} onClick={() => void open(item)}>
-          <span className="level">0{item.level}</span>
-          <span>{item.title}</span>
-          <ChevronRight size={18} />
-        </button>
-      )}
       <h2 className="font-editorial">Chorprobe</h2>
-      <button className="piece-row" disabled={loading} onClick={()=>select({id:'demo:abend',title:'Abend am Fluss',xml:evening,builtIn:false})}>
+      <button className="piece-row" disabled={loading} onClick={()=>openPiece({id:'demo:abend',title:'Abend am Fluss',xml:evening,builtIn:false})}>
         <FileMusic size={20}/><span>Abend am Fluss · SATB</span><ChevronRight size={18}/>
       </button>
       <div className="owned-heading">
@@ -130,12 +125,24 @@ export function Library({ back }: { back: () => void }) {
       <SearchSheet onImport={pickScore} onScore={file=>open(file,true)}/>
       {!saved.length && <p>Über „Importieren“ öffnest du .mxl-, .musicxml- oder .xml-Dateien.</p>}
       {saved.map(item => <div className="own-row" key={item.id}>
-        <button className="piece-row" disabled={loading} onClick={() => select(item)}>
+        <button className="piece-row" disabled={loading} onClick={() => openPiece(item)}>
         <FileMusic size={20} /><span>{item.title}</span><ChevronRight size={18} />
         </button>
         {ownPiece(item) && <button className="icon-button" disabled={loading} aria-label={item.title+' löschen'}
           onClick={()=>void remove(item)}><Trash2 size={18}/></button>}
       </div>)}
+      <h2 className="font-editorial">Übungen</h2>
+      <div className="key-choice" role="group" aria-label="Tonart">
+        {keys.map(k => <button key={k} aria-pressed={key === k} disabled={loading}
+          onClick={() => filter.save(k)}>{k}-Dur</button>)}
+      </div>
+      {catalog.filter(item => item.key === key).map(item =>
+        <button className="piece-row" key={item.file} disabled={loading} onClick={() => void open(item)}>
+          <span className="level">0{item.level}</span>
+          <span>{item.title}</span>
+          <ChevronRight size={18} />
+        </button>
+      )}
     </main>
   )
 }

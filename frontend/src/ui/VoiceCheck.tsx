@@ -1,15 +1,23 @@
-import { useState } from 'react'
-import { ChevronDown, Headphones, LibraryBig, Mic, Music2, Piano, Square } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronDown, Headphones, LibraryBig, Mic, Music2, Piano, Play, Square } from 'lucide-react'
+import { entries } from 'idb-keyval'
+import evening from '../abend.musicxml?raw'
+import { isDraft } from '../core/editor'
+import { ownPiece, type Piece } from '../storage/pieces'
+import { readLastPieceId, saveLastPieceId } from '../storage/preferences'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
+import { Draft } from './NewSheet'
 import { NoteName } from './NoteName'
 import { Practice } from './Practice'
+import { Reader } from './Reader'
 import { ScoreIllustration } from './ScoreIllustration'
 import { useVoiceCheck } from './useVoiceCheck'
 import { useScreenWakeLock } from './useScreenWakeLock'
 import './voice.css'
 
 const labels = { bass: 'Bass', tenor: 'Tenor', alto: 'Alt', soprano: 'Sopran' }
+const defaultPiece: Piece = { id: 'demo:abend', title: 'Abend am Fluss', xml: evening, builtIn: false }
 
 interface Props {
   openLibrary: () => void
@@ -22,8 +30,28 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
   const busy = mic === 'starting' || mic === 'calibrating'
   const voice = labels[settings.voice]
   const [practice, setPractice] = useState(false)
+  const [featured, setFeatured] = useState<Piece>(defaultPiece)
+  const [opened, setOpened] = useState<Piece>()
   useScreenWakeLock(active && !alreadyAwake)
 
+  useEffect(() => {
+    let closed = false
+    const lastId = readLastPieceId()
+    if (!lastId || lastId === defaultPiece.id) return
+    void Promise.resolve().then(() => entries<string, Piece>()).then(items => {
+      if (closed) return
+      const found = items.find(([id]) => String(id) === lastId)
+      if (found) setFeatured({ ...found[1], id: String(found[0]) })
+    }).catch(() => {})
+    return () => { closed = true }
+  }, [])
+
+  if (opened && ownPiece(opened) && isDraft(opened.xml)) {
+    return <Draft piece={opened} updated={next => { setFeatured(next); setOpened(next) }} back={() => setOpened(undefined)} />
+  }
+  if (opened) {
+    return <Reader piece={opened} updated={next => { setFeatured(next); setOpened(next) }} back={() => setOpened(undefined)} />
+  }
   if (practice) return <Practice voice={settings.voice} select={select}
     back={() => setPractice(false)} alreadyAwake={alreadyAwake} />
 
@@ -55,7 +83,7 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
           {note && <span className="sr-only"> · Ton erkannt {note}</span>}
         </h1>
         {error ? <p role="alert">{error}</p> : mic !== 'listening' && (
-          <p>{!active ? 'Wähle deine Stimmlage und sing einen Ton.'
+          <p>{!active ? 'Wähle deine Stimme und starte direkt in dein Stück.'
             : mic === 'starting' ? 'Bitte erlaube den Mikrofonzugriff.'
             : 'Bei jedem der vier Klicks einmal klatschen.'}</p>
         )}
@@ -102,14 +130,29 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
             </details>
             {active && <button className="stop-in-sheet" onClick={stop}>Mikrofon stoppen</button>}
           </BottomSheet>
-          <button className="primary" onClick={active ? stop : () => void start()}>
-            {active ? <><Square size={18} fill="currentColor" />{mic === 'starting' ? 'Abbrechen' : 'Stoppen'}</>
-              : <><Mic size={20} />Mikrofon starten</>}
-          </button>
+          {active ? (
+            <button className="primary" onClick={stop}>
+              <Square size={18} fill="currentColor" />{mic === 'starting' ? 'Abbrechen' : 'Stoppen'}
+            </button>
+          ) : (
+            <button className="primary start-piece" onClick={() => {
+              if (featured.id) saveLastPieceId(featured.id)
+              setOpened(featured)
+            }}>
+              <Play size={18} fill="currentColor" /><span>{featured.title} üben</span>
+            </button>
+          )}
         </div>
-        {!active && <button className="practice-link" onClick={() => setPractice(true)}>
-          <Piano size={20} />Einsingen
-        </button>}
+        {!active && (
+          <div className="voice-secondary">
+            <button className="secondary-action" onClick={() => void start()}>
+              <Mic size={18} />Ton prüfen
+            </button>
+            <button className="secondary-action" onClick={() => setPractice(true)}>
+              <Piano size={18} />Einsingen
+            </button>
+          </div>
+        )}
         {!active && (
           <button className="icon-button library-link" onClick={openLibrary} aria-label="Bibliothek öffnen">
             <LibraryBig />

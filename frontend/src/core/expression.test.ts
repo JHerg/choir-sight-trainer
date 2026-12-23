@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { correct, firstPosition, insertNote, inspectBar } from './editor'
+import { appendBar, correct, firstPosition, insertNote, inspectBar, staffPitch } from './editor'
+import { completeChoir, createChoirSheet } from './choirEditor'
 import { changeExpression as edit, expressionAt } from './expression'
 import { readEnsemble } from './musicXmlParser'
 import { planPerformance, visualNotes } from './performance'
@@ -137,4 +138,46 @@ it('dehnt Fermaten an Ton und Pause nur im Vorspiel und synchronisiert die Folge
   expect(play(s,false).bars[1]!.start).toBe(4)
   const plain=readEnsemble(xml)
   expect(planPerformance(plain,true)).toBe(plain)
+})
+
+it('erhält Bindebogen, Dynamik, Gabel und Fermate im SATB-Roundtrip über Editor, Speicher und Ensemble-Ansicht',()=>{
+  let score=appendBar(createChoirSheet('Abendprobe',0,'4/4'))
+  const voices=[
+    ['P1-V1','treble',[5,7,9,7]],     // Sopran C5-E5-G5-E5
+    ['P2-V1','treble',[3,4,3,2]],     // Alt A4-H4-A4-G4
+    ['P3-V1','treble_8vb',[2,5,4,2]], // Tenor G3-C4-H3-G3
+    ['P4-V1','bass',[0,1,2,3]],       // Bass G2-A2-H2-C3
+  ] as const
+  for (const [track,clef,lines] of voices) {
+    lines.forEach((line,index)=>{score=insertNote(score,{track,measure:1,index},staffPitch(line,clef,0),1)})
+    score=insertNote(score,{track,measure:2,index:0},staffPitch(lines[0],clef,0),4)
+  }
+  const t1={track:'P3-V1',measure:1,index:0}
+  const t3={track:'P3-V1',measure:1,index:2}
+  const t4={track:'P3-V1',measure:1,index:3}
+  const t5={track:'P3-V1',measure:2,index:0}
+  score=edit(score,t1,'slur')
+  score=edit(score,t1,'p')
+  score=edit(score,t1,'crescendo',2)
+  score=edit(score,t3,'f')
+  score=edit(score,t4,'slur') // Bindebogen über Taktgrenze
+  score=edit(score,t5,'fermata')
+  const saved=completeChoir(score)
+  expect(expressionAt(saved,t1)).toMatchObject({slur:true,dynamic:'p',wedge:'crescendo',end:2})
+  expect(expressionAt(saved,t3)).toMatchObject({dynamic:'f'})
+  expect(expressionAt(saved,t4)).toMatchObject({slur:true})
+  expect(expressionAt(saved,t5)).toMatchObject({fermata:true})
+  for (const all of [false,true]) {
+    const view=readEnsemble(saved,{active:'P3-V1',all})
+    expect(view.xml).toContain('<slur type="start" number="1"')
+    expect(view.xml).toContain('<slur type="stop" number="1"')
+    expect(view.xml).toContain('<p')
+    expect(view.xml).toContain('<f')
+    expect(view.xml).toContain('<wedge type="crescendo" number="1"')
+    expect(view.xml).toContain('<wedge type="stop" number="1"')
+    expect(view.xml).toContain('<fermata type="upright"')
+    const performed=planPerformance(view,true)
+    expect(performed.notes.slice(0,4).map(n=>n.midi)).toEqual([55,60,59,55])
+    expect(performed.tracks[2]!.notes[4]).toMatchObject({fermata:true,durationBeats:6})
+  }
 })

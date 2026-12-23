@@ -26,7 +26,8 @@ export function pitchName(p:Pitch|null) {
   return (p.step==='B'?'H':p.step)+(['𝄫','♭','','♯','𝄪'][p.alter+2]??'')+p.octave
 }
 
-const bottom={bass:18,treble:30,treble_8vb:30} // G2 / E4, written pitch
+// Bottom staff line in diatonic steps from C0 (sounding pitch; MusicXML stores sounding pitch with clef-octave-change).
+const bottom={bass:18,treble:30,treble_8vb:23} // G2 / E4 / E3
 export function staffStep(p:Pitch,clef:ClefType) {
   return 7*p.octave+letters.indexOf(p.step)-bottom[clef]
 }

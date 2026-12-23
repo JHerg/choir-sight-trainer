@@ -16,6 +16,7 @@ export function ChoirControls({tracks,focus,mix,change,playing,forced}:{
   function preset(key:Preset) {
     change(mixPreset(tracks,focus,key).map((c,i)=>({...c,instrument:mix[i]!.instrument})))
   }
+  const hasSolo = mix.some(c => c.solo)
   return <details className="choir-mix">
     <summary>Stimmen mischen</summary>
     {forced && <p>Dieses Training steuert die Lautstärke deiner Stimme automatisch.</p>}
@@ -26,7 +27,8 @@ export function ChoirControls({tracks,focus,mix,change,playing,forced}:{
     {mix.map((c,i)=>{
       const name=tracks[i]!.label
       const own=c.trackId===focus
-      return <div key={c.trackId} className="mix-line">
+      const silenced=(hasSolo && !c.solo) || c.muted
+      return <div key={c.trackId} className="mix-line" data-silenced={silenced || undefined}>
         <div>
           <strong>{name}{own?' · Du':''}</strong>
           <select aria-label={'Klang '+name} disabled={playing} value={c.instrument}

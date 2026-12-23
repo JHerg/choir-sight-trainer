@@ -1,5 +1,5 @@
 import type { ScoreAnnotation } from '../core/types'
-import { markPencil, spaceTuplets } from './scoreMarks'
+import { markFirstMeasureNumber, markPencil, spaceTuplets } from './scoreMarks'
 
 export type ScorePage={svg:SVGSVGElement, first:number}
 interface Format {
@@ -8,13 +8,26 @@ interface Format {
   zoom:number
   ink:string
   ensemble:boolean
+  compact?:boolean
   annotations?:{marks:ScoreAnnotation[],tracks:string[]}
+}
+
+export function parseScoreDocument(xml:string, compact:boolean) {
+  const doc=new DOMParser().parseFromString(xml,'application/xml')
+  if (compact) {
+    for (const part of doc.querySelectorAll('part-list > score-part')) {
+      const short=part.querySelector('part-abbreviation')?.textContent?.trim()
+      const name=part.querySelector('part-name')
+      if (short && name) name.textContent=short
+    }
+  }
+  return doc
 }
 
 // Let OSMD break between complete systems. Labels and lyrics can be
 // siblings of the stave groups, so keep each SVG page intact.
 export async function layoutPages(host:HTMLElement,xml:string,format:Format,signal:AbortSignal):Promise<ScorePage[]> {
-  const {width,height,zoom,ink,ensemble,annotations}=format
+  const {width,height,zoom,ink,ensemble,compact=false,annotations}=format
   const {OpenSheetMusicDisplay}=await import('opensheetmusicdisplay')
   if (signal.aborted) return []
   const work=document.createElement('div')
@@ -23,15 +36,16 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
   const view=new OpenSheetMusicDisplay(work,{
     backend:'svg',autoResize:false,disableCursor:true,drawTitle:false,drawCredits:false,
     drawSubtitle:false,drawComposer:false,drawLyricist:false,drawPartNames:ensemble,
-    drawPartAbbreviations:false,drawMeasureNumbers:true,drawMeasureNumbersOnlyAtSystemStart:true,
+    drawPartAbbreviations:ensemble,drawMeasureNumbers:true,drawMeasureNumbersOnlyAtSystemStart:true,
     stretchLastSystemLine:true,newSystemFromXML:false,newPageFromXML:false,newSystemFromNewPageInXML:false,
     coloringEnabled:false,defaultColorMusic:ink,defaultColorLabel:ink,
   })
   try {
     view.setCustomPageFormat(width,height)
     const rules=view.EngravingRules
-    rules.PageLeftMargin=rules.PageRightMargin=2
-    rules.PageTopMargin=rules.PageBottomMargin=2
+    rules.PageLeftMargin=rules.PageRightMargin=compact?1:2
+    rules.PageTopMargin=3
+    rules.PageBottomMargin=2
     if (xml.includes('<tuplet')) rules.PageTopMargin=4
     if (annotations?.marks.length) {
       rules.PageTopMargin=7
@@ -43,11 +57,12 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
     rules.VerticalBetweenLyricsDistance=.6
     rules.LyricsUseXPaddingForLongLyrics=true
     rules.LyricsXPaddingForLastNoteInMeasure=true
-    await view.load(new DOMParser().parseFromString(xml,'application/xml'))
+    await view.load(parseScoreDocument(xml,compact))
     if (signal.aborted) return []
     view.Zoom=zoom
     view.render()
     spaceTuplets(work)
+    markFirstMeasureNumber(work,ink)
     if (annotations?.marks.length) markPencil(work,annotations.marks,annotations.tracks,false)
     const pages:ScorePage[]=[]
     for (const svg of work.querySelectorAll<SVGSVGElement>('svg[id^="osmdSvgPage"]')) {

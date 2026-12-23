@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bookmark, ChevronDown, Download, Maximize, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
+import { Bookmark, Download, Ellipsis, Maximize, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece, type Piece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
@@ -27,12 +27,13 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
   const [printing,setPrinting]=useState(false)
   const [error,setError]=useState('')
   const own=ownPiece(piece)
+  const shareable=!piece.builtIn
   function close() {setPrinting(false);setOpen(false)}
   return <>
     {stand && !editing && <MusicStand xml={xml} marks={marks} tracks={tracks} close={()=>setStand(false)}/>}
-    <BottomSheet title={printing?'Drucken / PDF':'Stück'} open={open} onOpenChange={value=>value?setOpen(true):close()}
-    trigger={<button className="piece-title" aria-label="Stück-Menü" disabled={disabled}>
-      <span className="font-editorial">{piece.title}</span><ChevronDown size={18}/></button>}>
+    <BottomSheet title={printing?'Drucken / PDF':piece.title} open={open} onOpenChange={value=>value?setOpen(true):close()}
+    trigger={<button className="more-button" disabled={disabled}>
+      <Ellipsis size={18}/><span>Mehr</span></button>}>
     {printing && !editing?<PrintOptions piece={piece} marks={marks} selection={selection} close={close}/>:<div className="piece-menu">
       {!editing && <button className="piece-row" onClick={()=>{close();setStand(true)}}>
         <Maximize size={20}/><span>Notenständer</span>
@@ -42,16 +43,16 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       </button>}
       {legacyScan ? <p>Für Korrekturen und weitere Seiten bitte dieses ältere Stück neu scannen. Der Export enthält den ursprünglichen Scan.</p> :
       <button className="piece-row" aria-pressed={editing} onClick={()=>{edit(!editing);setOpen(false)}}>
-        <Pencil size={20}/><span>{editing?'Bearbeiten beenden':own?'Korrektur & Bleistift':'Bleistift & Lesezeichen'}</span>
+        <Pencil size={20}/><span>{editing?'Bearbeiten beenden':own?'Bearbeiten':'Bleistift & Lesezeichen'}</span>
       </button>}
-      {own && <>
-        {!legacyScan && <ScanSheet existing={piece} disabled={disabled} open={async next=>{await save(next,marks);setOpen(false)}}/>}
-        <button className="piece-row" onClick={()=>download(musicFile(piece))}><Download size={20}/><span>MusicXML exportieren</span></button>
+      {shareable && <>
         <button className="piece-row" onClick={()=>void shareOrDownload(musicFile(piece))
           .catch(()=>setError('Die Datei konnte nicht gespeichert werden.'))}>
           <Share2 size={20}/><span>Teilen</span>
         </button>
-        <p>MusicXML enthält deine Notenkorrekturen. Für Markierungen und Einstellungen nutze „Bibliothek sichern“.</p>
+        <button className="piece-row" onClick={()=>download(musicFile(piece))}><Download size={20}/><span>MusicXML exportieren</span></button>
+        {own && !legacyScan && <ScanSheet existing={piece} disabled={disabled} open={async next=>{await save(next,marks);setOpen(false)}}/>}
+        {own && <p>MusicXML enthält deine Notenkorrekturen. Für Markierungen und Einstellungen nutze „Bibliothek sichern“.</p>}
         {piece.report?.manuallyVerified && <p>Partitur geprüft</p>}
       </>}
       <h3>Markierungen</h3>

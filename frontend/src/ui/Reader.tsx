@@ -11,7 +11,7 @@ import { ChoirControls } from './ChoirControls'
 import { hintForRun } from '../core/reading'
 import type { SingingVoice } from '../core/pitchSmoothing'
 import { ScoreSession } from '../audio/scoreSession'
-import { readVoice, type VoiceSettings } from '../storage/voiceProfile'
+import { readVoice, saveVoice, type VoiceSettings } from '../storage/voiceProfile'
 import { readStrictness, saveStrictness } from '../storage/scoringSettings'
 import { PieceMenu } from './PieceTools'
 import { BarEditor } from './BarEditor'
@@ -104,7 +104,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   }
   const {octave,hint,zoom,all,showLyrics,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
   const {trackId,transpose,from,to,custom,record}=local.value
-  const voice=(choir||piece.scanVoice?local.value.voice:undefined)??piece.scanVoice??global.value.voice??profile?.voice??'bass'
+  const voice=(choir||piece.scanVoice?local.value.voice:undefined)??piece.scanVoice??profile?.voice??global.value.voice??'bass'
   const layout=global.value.layout??(voice==='bass'||voice==='tenor'?'bass':'treble')
   const strictness=rating.value
   const saveError=global.failed||local.failed||rating.failed
@@ -296,10 +296,11 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   return <main className="reader" data-playing={active}>
     <div className="score-head">
       <button className="icon-button" aria-label="Zur Bibliothek" onClick={back}><ArrowLeft /></button>
-      <h1><PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
-        selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics}}/></h1>
+      <h1 className="font-editorial">{piece.title}</h1>
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
+      <PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
+        selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics}}/>
     </div>
     <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}
       hit={active||friction?undefined:(measure,staff,entry)=>{
@@ -339,7 +340,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
           {active ? <Square size={18} fill="currentColor"/> : mode!=='listen' ? <Mic size={22}/> : <Play size={18} fill="currentColor"/>}
           <span>{active ? 'Stoppen' : start}</span>
         </button>
-        <BottomSheet title="Noten üben" trigger={<button className="icon-button" aria-label="Lesetraining einstellen"><SlidersVertical size={20}/></button>}>
+        <BottomSheet title="Stimmen-Mixer" trigger={<button className="mixer-button" aria-label="Stimmen-Mixer"><SlidersVertical size={18}/><span>Mixer</span></button>}>
           <p>{active ? ensembleMix && playing ? 'Passe die Mischung während der Probe an.' : 'Stoppe die Übung, um die Einstellungen zu ändern.' :
             choir && mode==='listen'?'Höre die Stimmen zusammen oder einzeln über den Mixer.':help[mode]}</p>
           {piece.report && <ScanReport report={piece.report} tracks={original.tracks}/>}
@@ -390,7 +391,15 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
             </>}
             {piece.builtIn && !friction && <Choice label="Schlüssel" options={layouts} value={layout} change={layout=>global.change({layout})}/>}
             {!rhythmOnly && <>
-              <Choice label="Stimmlage" options={profiles} value={voice} change={(v:SingingVoice) => choir||piece.scanVoice?local.change({voice:v}):global.change({voice:v})}/>
+              <Choice label="Stimmlage" options={profiles} value={voice} change={(v:SingingVoice) => {
+                if (choir||piece.scanVoice) local.change({voice:v})
+                else {
+                  const next={...profile,voice:v}
+                  setProfile(next)
+                  void saveVoice(next).catch(()=>{})
+                  if (global.value.voice) global.change({voice:undefined})
+                }
+              }}/>
               {!choir && <Choice label="Oktave" value={octave} options={{adapt_to_voice:'An Stimme anpassen',strict:'Wie notiert'}} change={octave=>global.change({octave})}/>}
               <Choice label="Stufen" value={hint} options={hints} change={hint=>global.change({hint})}/>
             </>}

@@ -4,6 +4,24 @@ import type { Report } from '../core/scoringEngine'
 
 const colors = {green:'good',yellow:'warn',red:'bad',missed:'bad'}
 
+// OSMD omits measure number 1 at the start of system 1; add a matching label so
+// every system start carries its measure number in both score view and stand mode.
+export function markFirstMeasureNumber(host:HTMLElement, color:string) {
+  host.querySelectorAll('.measure-number-1').forEach(node=>node.remove())
+  const first=host.querySelector<SVGGElement>('#osmd-m0-0')
+  const stave=first?.querySelector<SVGGraphicsElement>('.vf-stave')?.getBBox()
+  if (!first || !stave) return
+  const label=document.createElementNS('http://www.w3.org/2000/svg','text')
+  label.setAttribute('class','measure-number-1')
+  label.setAttribute('x',String(stave.x+2))
+  label.setAttribute('y',String(stave.y-10))
+  label.setAttribute('fill',color)
+  label.setAttribute('font-size','13')
+  label.setAttribute('font-style','italic')
+  label.textContent='1'
+  first.append(label)
+}
+
 // VexFlow positions the upper bracket from the stems and can draw through
 // a fermata or slur. Use SVG units so the same clearance survives PDF scaling.
 export function spaceTuplets(host:HTMLElement) {

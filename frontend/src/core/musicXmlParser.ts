@@ -192,9 +192,9 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
         const writtenClef = children(attributes,'clef')
         const sign = text(writtenClef,'sign')
         if (!settings.layout && sign) {
-          lower = sign === 'F'
           clefShift = Number(text(writtenClef,'clef-octave-change')) * 12
           if (!Number.isInteger(clefShift) || Math.abs(clefShift) > 24) throw Error(invalid)
+          lower = sign === 'F' || clefShift < 0
         }
         visible.push(item)
         continue
@@ -249,7 +249,8 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
       if (!rest) {
         const info = pitchInfo(children(note,'pitch'),tonic,fifths)
         const lowVoice = settings.voice === 'bass' || settings.voice === 'tenor'
-        const shift = settings.octave !== 'adapt_to_voice' ? clefShift : lower ? (lowVoice ? 0 : 12) : (lowVoice ? -12 : 0)
+        // MusicXML <pitch> already stores sounding pitch even when <clef-octave-change> is present.
+        const shift = settings.octave !== 'adapt_to_voice' ? 0 : lower ? (lowVoice ? 0 : 12) : (lowVoice ? -12 : 0)
         target.midi = info.midi + shift
         target.scaleDegree = info.accidental + (info.degree+1)
         if (lyric) target.lyric = lyric
@@ -331,6 +332,7 @@ type Lane = {
 const ticks = 10080
 const satb = ['soprano','alto','tenor','bass'] as const
 const labels = {soprano:'Sopran',alto:'Alt',tenor:'Tenor',bass:'Bass',custom:'Stimme',piano:'Klavier'}
+const shortLabels = {soprano:'S',alto:'A',tenor:'T',bass:'B',custom:'St.',piano:'Kl.'}
 
 function separate(score:Element[], scan=false, includeRests=false, editableTrack?:string) {
   const lanes = new Map<string,Lane>()
@@ -627,7 +629,7 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
   const parts=lines.map(({line},i)=>({
     part:children(children(parse(line.xml),'score-partwise'),'part'),':@':{'@_id':'P'+(i+1)}
   }))
-  const names=tracks.map((t,i)=>({'score-part':[field('part-name',t.label)],':@':{'@_id':'P'+(i+1)}}))
+  const names=tracks.map((t,i)=>({'score-part':[field('part-name',t.label),field('part-abbreviation',shortLabels[t.role])],':@':{'@_id':'P'+(i+1)}}))
   const xml=new XMLBuilder(options).build([{'score-partwise':[{'part-list':names},...parts]}]) as string
   const times=[...new Set(lines.flatMap(({line})=>line.bars.flatMap(b=>b.entries.map(e=>Math.round((b.start+e.beat)*ticks)))))].sort((a,b)=>a-b)
   const cursors=new Map(times.map((time,i)=>[time,i]))

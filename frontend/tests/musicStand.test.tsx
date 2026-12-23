@@ -71,7 +71,7 @@ it('öffnet die ausgewählte Stimme mit Notizen und erhält die Leseansicht nach
   document.documentElement.dataset.theme='dark'
   const user=userEvent.setup()
   render(<Reader piece={{id:'sheet:test',builtIn:false,title:'Lied',xml}} back={vi.fn()}/>)
-  await user.click(await screen.findByLabelText('Stück-Menü'))
+  await user.click(await screen.findByRole('button',{name:'Mehr'}))
   const reader=document.querySelector<HTMLElement>('.score-scroll')!
   reader.scrollTop=163
   await user.click(screen.getByText('Notenständer'))
@@ -87,9 +87,9 @@ it('öffnet die ausgewählte Stimme mit Notizen und erhält die Leseansicht nach
   expect(document.documentElement.dataset.theme).toBe('dark')
   expect(save).not.toHaveBeenCalled()
   expect(key('PageDown')).toBe(true)
-  await user.click(screen.getByLabelText('Stück-Menü'))
-  await user.click(screen.getByText('Korrektur & Bleistift'))
-  await user.click(screen.getByLabelText('Stück-Menü'))
+  await user.click(screen.getByRole('button',{name:'Mehr'}))
+  await user.click(screen.getByText('Bearbeiten'))
+  await user.click(screen.getByRole('button',{name:'Mehr'}))
   expect(screen.queryByText('Notenständer')).toBeNull()
 })
 

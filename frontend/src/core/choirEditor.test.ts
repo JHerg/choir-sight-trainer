@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {appendBar,correct,createSheet,firstPosition,insertNote,inspectBar,splitTriplet,staffPitch} from './editor'
+import {appendBar,correct,createSheet,firstPosition,insertNote,inspectBar,pitchMidi,splitTriplet,staffPitch,staffStep} from './editor'
 import {createChoirSheet,draftVoices,removeChoirBar,completeChoir,copyVerse} from './choirEditor'
 import {editLyric,lyricLine} from './lyricEditor'
 import {changeExpression} from './expression'
@@ -7,7 +7,7 @@ import {readEnsemble} from './musicXmlParser'
 import {mixPreset} from './loopController'
 
 const at=(n:number,measure=1,index=0)=>({track:'P'+n+'-V1',measure,index})
-const pitch=(n:number)=>staffPitch(3,n===4?'bass':'treble',0)
+const pitch=(n:number)=>staffPitch(3,n===4?'bass':n===3?'treble_8vb':'treble',0)
 const sheet=()=>createChoirSheet('Chor',0,'4/4')
 const parts=(xml:string)=>xml.match(/<part id="[^"]+">[\s\S]*?<\/part>/g)!
 const full=()=>[1,2,3,4].reduce((xml,n)=>insertNote(xml,at(n),pitch(n),4),sheet())
@@ -78,4 +78,34 @@ it('lässt einstimmige Entwürfe und die freie Takteingabe unverändert',()=>{
   expect(draftVoices(xml)).toEqual([{id:firstPosition.track,label:'Stimme'}])
   expect(completeChoir(xml)).toBe(xml)
   expect(appendBar(xml)).not.toContain('<rest')
+})
+
+it('speichert Tenor-Noten als klingende Tonhöhe im oktavierten Violinschlüssel ohne doppelte Oktavierung',()=>{
+  let xml=sheet()
+  // Bass G2-C3, Sopran C5-G5, Tenor auf 2. Linie (G4 notiert -> G3 klingend), 3. Zwischenraum (C5 -> C4), 3. Linie (H4 -> H3)
+  xml=insertNote(xml,at(4,1,0),staffPitch(0,'bass',0),2)
+  xml=insertNote(xml,at(4,1,1),staffPitch(3,'bass',0),2)
+  xml=insertNote(xml,at(1,1,0),staffPitch(5,'treble',0),2)
+  xml=insertNote(xml,at(1,1,1),staffPitch(9,'treble',0),2)
+  xml=insertNote(xml,at(2,1,0),staffPitch(3,'treble',0),4)
+  for (const [index,line] of [2,5,4].entries()) {
+    xml=insertNote(xml,at(3,1,index),staffPitch(line,'treble_8vb',0),1)
+  }
+  const saved=completeChoir(xml)
+  const tenorBar=inspectBar(saved,at(3))
+  expect(tenorBar.clef).toBe('treble_8vb')
+  expect(tenorBar.items.map(n=>n.pitch && [n.pitch.step,n.pitch.octave,staffStep(n.pitch,'treble_8vb'),pitchMidi(n.pitch)])).toEqual([
+    ['G',3,2,55],['C',4,5,60],['B',3,4,59],
+  ])
+  const all=readEnsemble(saved,{active:'P3-V1',all:true})
+  expect(all.tracks[0]!.notes.map(n=>n.midi)).toEqual([72,79]) // Sopran C5–G5
+  expect(all.tracks[2]!.notes.slice(0,3).map(n=>n.midi)).toEqual([55,60,59]) // Tenor klingend G3–C4–H3
+  expect(all.tracks[3]!.notes.map(n=>n.midi)).toEqual([43,48]) // Bass G2–C3
+  expect(all.xml).toContain('<clef-octave-change>-1</clef-octave-change>')
+  // OSMD addiert +1 Oktave bei clef-octave-change=-1 -> <octave>3/4</octave> erscheint visuell auf G4-C5-H4
+  const tenorPart=all.xml.match(/<part id="P3">[\s\S]*?<\/part>/)?.[0]??''
+  expect(tenorPart).toContain('<step>G</step><alter>0</alter><octave>3</octave>')
+  expect(tenorPart).toContain('<step>C</step><alter>0</alter><octave>4</octave>')
+  expect(tenorPart).toContain('<step>B</step><alter>0</alter><octave>3</octave>')
+  expect(readEnsemble(saved,{active:'P3-V1',all:false}).notes.slice(0,3).map(n=>n.midi)).toEqual([55,60,59])
 })

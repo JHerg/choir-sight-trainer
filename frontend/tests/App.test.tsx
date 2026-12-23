@@ -9,9 +9,13 @@ describe('App-Shell', () => {
     const user = userEvent.setup()
     render(<App />)
     expect(screen.getByText('Probenraum').getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('button', { name: 'Abend am Fluss üben' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ton prüfen' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Einsingen' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Bibliothek' }))
     expect(screen.getByText('Bibliothek').getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('heading',{level:1}).textContent).toBe('Deine Bibliothek')
+    expect(screen.getAllByRole('heading',{level:2}).map(h=>h.textContent)).toEqual(['Chorprobe','Eigene Partituren','Übungen'])
     for (const key of ['G-Dur','F-Dur','C-Dur']) {
       const option = screen.getByRole('button',{name:key})
       await user.click(option)

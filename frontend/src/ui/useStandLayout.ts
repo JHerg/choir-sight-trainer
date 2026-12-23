@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export const standQuery = [
-  '(orientation: landscape) and (max-height: 540px)',
-  '(orientation: landscape) and (pointer: coarse)',
-].join(', ')
+export const standQuery = '(orientation: landscape) and (max-height: 540px)'
 
 function subscribe(onChange: () => void) {
   const media = window.matchMedia(standQuery)

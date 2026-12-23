@@ -28,9 +28,10 @@ describe('MusicXML und Schlüsseltraining', () => {
   it('erkennt die Stufen in Des-Dur und einen notierten Oktavschlüssel', () => {
     const flat = tone('D',5).replace('</step>', '</step><alter>-1</alter>')
     expect(readMusicXml(xml(flat, -5)).notes[0]?.scaleDegree).toBe('1')
-    const octave = xml(tone('G',4)).replace('</clef>','<clef-octave-change>-1</clef-octave-change></clef>')
+    const octave = xml(tone('G',3)).replace('</clef>','<clef-octave-change>-1</clef-octave-change></clef>')
     expect(readMusicXml(octave, {octave:'strict'}).notes[0]?.midi).toBe(55)
     expect(readMusicXml(octave, {octave:'adapt_to_voice',voice:'tenor'}).notes[0]?.midi).toBe(55)
+    expect(readMusicXml(octave, {octave:'adapt_to_voice',voice:'soprano'}).notes[0]?.midi).toBe(67)
   })
 
   it('folgt bei Partituren der ersten Linie und zählt die Zeit von Akkordtönen nicht doppelt', () => {

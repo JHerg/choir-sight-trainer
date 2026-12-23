@@ -35,7 +35,7 @@ async function reader(showLyrics=true) {
   ])
   const user=userEvent.setup()
   render(<Reader piece={piece} back={vi.fn()}/>)
-  await user.click(await screen.findByLabelText('Stück-Menü'))
+  await user.click(await screen.findByRole('button',{name:'Mehr'}))
   return user
 }
 afterEach(()=>{
@@ -48,8 +48,8 @@ it('bietet den Druck nur für ein geladenes Stück außerhalb des Editors an',as
   library.unmount()
   const user=await reader()
   expect(screen.getByText('Drucken / PDF')).toBeTruthy()
-  await user.click(screen.getByText('Korrektur & Bleistift'))
-  await user.click(screen.getByLabelText('Stück-Menü'))
+  await user.click(screen.getByText('Bearbeiten'))
+  await user.click(screen.getByRole('button',{name:'Mehr'}))
   expect(screen.queryByText('Drucken / PDF')).toBeNull()
   expect(paper()).toBeNull()
 })
@@ -97,7 +97,7 @@ it.each(['afterprint','focus','media'])('setzt die Druckoptionen bei %s zurück 
   expect(scroll.scrollLeft).toBe(9)
   expect(document.documentElement.dataset.theme).toBe('dark')
   expect(save).not.toHaveBeenCalled()
-  await user.click(screen.getByLabelText('Stück-Menü'))
+  await user.click(screen.getByRole('button',{name:'Mehr'}))
   await user.click(screen.getByText('Drucken / PDF'))
   expect(switchFor('Liedtexte drucken').getAttribute('aria-checked')).toBe('false')
 })

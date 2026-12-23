@@ -26,7 +26,7 @@ const toggle=(label:string)=>screen.getByRole('switch',{name:label})
 async function open(piece=solo) {
   const user=userEvent.setup()
   const view=render(<Reader piece={piece} back={vi.fn()}/>)
-  await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+  await user.click(await screen.findByLabelText('Stimmen-Mixer'))
   return {user,close:view.unmount}
 }
 
@@ -151,7 +151,7 @@ describe('Lokale Einstellungen',()=>{
     render(<Library back={vi.fn()}/>)
     async function select(index:number) {
       await user.click((await screen.findAllByText('Chorstück'))[index]!)
-      await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+      await user.click(await screen.findByLabelText('Stimmen-Mixer'))
     }
     async function back() {
       await user.click(screen.getByLabelText('Schließen'))

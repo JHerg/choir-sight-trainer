@@ -136,7 +136,7 @@ main {
 
 .score-art {
   color: var(--accent-primary);
-  width: min(100%, 496px, 67dvh);
+  width: min(100%, 400px, 46dvh);
   max-height: 100%;
 }
 
@@ -309,13 +309,13 @@ p {
 }
 
 @media (max-width: 767px) and (min-height: 700px) {
-  .score-art { width: min(100%, 56dvh); }
-  .primary { margin-top: 64px; min-width: min(288px, 100%); }
+  .score-art { width: min(86%, 328px, 38dvh); }
+  .primary { margin-top: 48px; min-width: min(288px, 100%); }
 }
 
 @media (max-height: 699px) {
   .shell:not(.stand) main { padding-block: 16px; }
-  .shell:not(.stand) .score-art { width: min(100%, 48dvh); }
+  .shell:not(.stand) .score-art { width: min(82%, 300px, 34dvh); }
   .shell:not(.stand) .intro { padding-top: 16px; }
 }
 
@@ -341,7 +341,7 @@ p {
     grid-template-rows: minmax(64px, 1fr) auto minmax(max-content, .7fr);
     padding-block: 16px;
   }
-  .stand .score-art { width: min(70dvh, 100%); }
+  .stand .score-art { width: min(56dvh, 280px, 100%); }
   .stand .empty-library { width: 56px; height: 56px; }
   .stand .intro { padding-top: 8px; }
   .stand h1 { font-size: 2rem; }

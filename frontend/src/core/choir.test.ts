@@ -128,15 +128,18 @@ describe('Chorsatz',()=>{
     expect(result.xml.match(/<part id=/g)).toHaveLength(4)
     expect(readEnsemble(sample).xml.match(/<part id=/g)).toHaveLength(1)
   })
-  it('übernimmt Tenorschlüssel genau einmal und transponiert Notenbild und Zielton',()=>{
-    const music = xml(part('T',n('C',5),'G',-1)+part('B',n('C',3),'F'))
+  it('übernimmt Tenorschlüssel ohne doppelte Oktavierung und transponiert Notenbild und Zielton',()=>{
+    const music = xml(part('T',n('C',4),'G',-1)+part('B',n('C',3),'F'))
     const result = readEnsemble(music,{transpose:2})
     expect(result.tracks.map(t=>t.notes[0]!.midi)).toEqual([62,50])
     expect(result.tracks[0]!.clef).toBe('treble_8vb')
     expect(result.xml).toContain('<step>D</step>')
+    expect(result.xml).toContain('<octave>4</octave>')
     expect(readMusicXml(result.xml).notes[0]!.midi).toBe(62)
     expect(()=>readEnsemble(sample,{transpose:7})).toThrow()
     expect(readEnsemble(music,{transpose:-6}).notes[0]!.midi).toBe(54)
+    expect(readMusicXml(xml(part('T',n('G',3),'G',-1)),{octave:'adapt_to_voice',voice:'tenor'}).notes[0]!.midi).toBe(55)
+    expect(readMusicXml(xml(part('T',n('G',3),'G',-1)),{octave:'adapt_to_voice',voice:'soprano'}).notes[0]!.midi).toBe(67)
   })
   it('trennt gleichzeitige Akkordnoten und ergänzt Pausen bei versetztem Beginn',()=>{
     const result = readEnsemble(xml(part('P',n('E',4)+n('C',5,1,'<chord/>')+back+

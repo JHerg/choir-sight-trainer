@@ -81,8 +81,26 @@
   letter-spacing: normal;
 }
 
-.voice-actions { align-self: start; margin-top: 32px; }
+.voice-actions { align-self: start; margin-top: 24px; max-width: 100%; }
 .voice-buttons, .voice-options > div { display: flex; gap: 8px; justify-content: center; }
+.voice-buttons { max-width: 100%; }
+.voice-buttons .start-piece { max-width: min(100%, 20rem); }
+.voice-buttons .start-piece span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.secondary-action {
+  color: var(--accent-primary);
+  padding-inline: 16px;
+  font-size: 15px;
+}
+@media (hover: hover) {
+  .secondary-action:hover { background: var(--bg-surface); }
+}
 .voice-check[data-mic="listening"] .voice-buttons {
   display: grid;
   grid-template-columns: 7rem 9rem;
@@ -131,7 +149,9 @@
 .diagnostics dd { text-align: right; }
 
 @media (max-width: 380px) {
-  .voice-buttons .primary, .voice-choice { padding-inline: 8px; }
+  .voice-buttons .primary, .voice-choice { padding-inline: 12px; }
+  .voice-buttons .start-piece { font-size: 15px; }
+  .secondary-action { padding-inline: 12px; }
   .voice-options > div { display: grid; grid-template-columns: 1fr 1fr; }
 }
 

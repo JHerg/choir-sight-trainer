@@ -13,7 +13,7 @@
 .library .key-choice {
   padding: 0;
   gap: 0;
-  margin: 24px auto 16px;
+  margin: 16px auto;
   background: var(--bg-surface);
   border-radius: 32px;
 }

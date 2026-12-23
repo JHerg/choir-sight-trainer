@@ -52,10 +52,12 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
       render=new AbortController()
       const {signal}=render
       const ink=getComputedStyle(host).getPropertyValue('--text-primary').trim()
-      // Leave space for a whole choir system on a short landscape screen.
-      const zoom=Math.min(1.35,Math.max(.7,width/810),height/(125*tracks.length))
+      // Fit multiple measures per system on narrow phone portrait screens and keep whole choir systems in landscape.
+      const compact=width<600
+      const minZoom=compact?(tracks.length>1?.5:.58):.7
+      const zoom=Math.min(1.35,Math.max(minZoom,width/810),height/(125*tracks.length))
       setFailed(false)
-      void layoutPages(host,xml,{width,height,zoom,ink,ensemble:tracks.length>1,annotations:{marks,tracks}},signal)
+      void layoutPages(host,xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,annotations:{marks,tracks}},signal)
         .then(next=>{if (!signal.aborted) setPages(next)})
         .catch(()=>{if (!signal.aborted) {setFailed(true);setHud(true)}})
     })
@@ -123,7 +125,7 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
     <Dialog.Portal>
       <Dialog.Content className="music-stand" ref={panel} tabIndex={-1} aria-describedby={undefined}
         onOpenAutoFocus={e=>{e.preventDefault();panel.current?.focus({preventScroll:true})}}
-        onCloseAutoFocus={e=>{e.preventDefault();document.querySelector<HTMLElement>('.piece-title')?.focus({preventScroll:true})}}>
+        onCloseAutoFocus={e=>{e.preventDefault();document.querySelector<HTMLElement>('.more-button')?.focus({preventScroll:true})}}>
         <Dialog.Title className="sr-only">Notenständer</Dialog.Title>
         <div className="stand-surface" onPointerDown={down} onPointerUp={up}
           onPointerCancel={()=>{start.current=undefined}}>

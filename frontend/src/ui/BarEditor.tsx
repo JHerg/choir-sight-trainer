@@ -114,7 +114,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   const canSplit=!group && (item?.beats===1 || item?.beats===2)
 
   function play(p:Pitch|null|undefined) {
-    if (p) void audio.current.play(pitchMidi(p)-(bar.clef==='treble_8vb'?12:0)).catch(()=>warn('Ton konnte nicht abgespielt werden.'))
+    if (p) void audio.current.play(pitchMidi(p)).catch(()=>warn('Ton konnte nicht abgespielt werden.'))
   }
   function remember(before:typeof state,pending?:string) {
     history.current.push({snapshot:before,pending})

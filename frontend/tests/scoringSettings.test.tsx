@@ -24,7 +24,7 @@ describe('Bewertungsstrenge im Trainingsmenü', () => {
     async function open(firstVisit=false) {
       const view = render(<Reader piece={piece} back={vi.fn()}/>)
       expect(screen.queryByLabelText('Bewertungsstrenge')).toBeNull()
-      await user.click(await screen.findByLabelText('Lesetraining einstellen'))
+      await user.click(await screen.findByLabelText('Stimmen-Mixer'))
       if (firstVisit) {
         expect(screen.queryByLabelText('Bewertungsstrenge')).toBeNull()
         await user.selectOptions(screen.getByLabelText('Training'),'Singen mit Bewertung')

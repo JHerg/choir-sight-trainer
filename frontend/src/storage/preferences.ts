@@ -138,3 +138,15 @@ export function cachedTheme() {
 }
 export const themeStore=store('choir-theme-v1',value=>option(value,['light','dark'])??cachedTheme())
 export const awakeStore=store('choir-keep-awake-v1',value=>flag(value))
+
+const lastPieceKey='choir-last-piece-v1'
+export function readLastPieceId() {
+  try { return localStorage.getItem(lastPieceKey)||undefined }
+  catch { return undefined }
+}
+export function saveLastPieceId(id?:string) {
+  try {
+    if (id) localStorage.setItem(lastPieceKey,id)
+    else localStorage.removeItem(lastPieceKey)
+  } catch { /* Ignore when storage is blocked. */ }
+}
