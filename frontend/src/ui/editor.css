@@ -66,13 +66,14 @@
   max-width: 100%; overflow-x: auto;
 }
 .bar-head:has(.voice-strip) .bar-save { order: 2; }
-.voice-strip button, .voice-strip label {
+.voice-strip button, .voice-strip label, .bar-menu {
   flex: 0 0 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   position: relative; font-weight: 600;
 }
+.bar-menu { background: var(--bg-surface); color: var(--text-secondary); }
 .voice-strip button[aria-pressed=true] { color: var(--bg-canvas); background: var(--accent-primary); }
-.voice-strip select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.voice-strip label:focus-within { outline: 2px solid var(--accent-primary); outline-offset: -3px; }
+.voice-strip select, .bar-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.voice-strip label:focus-within, .bar-menu:focus-within { outline: 2px solid var(--accent-primary); outline-offset: -3px; }
 @media (min-width: 550px) and (max-width: 649px) {
   .bar-head:has(.voice-strip) { padding-inline: 0; gap: 1px; }
   .bar-head:has(.voice-strip) > div { flex-direction: column; align-items: center; gap: 0; min-width: 92px; }
@@ -150,6 +151,13 @@
   .bar-actions button, .bar-notes button { font-size: clamp(13px, 3.6vw, 16px); gap: 4px; }
   .bar-head { padding: 6px 4px; }
   .focus-stage { padding-inline: 6px; }
+}
+@media (max-width: 440px) {
+  .bar-head:has(.bar-menu) { gap: 2px; }
+  .bar-head:has(.bar-menu) > div { min-width: 84px; }
+  .bar-head:has(.bar-menu) h1 { font-size: 21px; }
+  .bar-head:has(.bar-menu) span { font-size: 12px; }
+  .bar-head:has(.bar-menu) .bar-save { padding-inline: 10px; }
 }
 @media (max-width: 359px) {
   .bar-dock { padding-inline: 4px; }

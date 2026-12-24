@@ -108,6 +108,12 @@ export function detachExpression(root:Node[],lane:Lane,note:Node[],reason:'delet
   }
 }
 
+export function splitTiesAtMeasure(root:Node[],lane:Lane,insertMeasure:number) {
+  for (const link of pairs(points(root,lane))) {
+    if (link.kind==='tie' && link.from.measure<insertMeasure && link.to.measure>=insertMeasure) removePair(link)
+  }
+}
+
 function hasRepeat(bar:Node[],side:Repeat) {
   return bar.some(item=>children([item],'barline').some(n=>n.repeat && attr(n,'direction')===side))
 }

@@ -312,3 +312,66 @@ it('schiebt eine Note nach der Auswahl ein und erhält Silbe, Nummer und Notiz b
   expect(save).toHaveBeenCalledWith(expect.objectContaining({xml:expect.stringContaining(lyric)}),[expect.objectContaining({label:'Leise'})])
   expect(readEnsemble(save.mock.calls[0]![0].xml).notes.map(n=>n.midi)).toEqual([43,45,50])
 })
+it('fügt Takte vor und nach dem Fokus-Takt ein (einstimmig & SATB), verschiebt Loop/Notizen und macht atomar rückgängig',async()=>{
+  // 1) Einstimmig: vor Takt 1 einfügen, Navigation prüfen, Verwerfen-Abfrage & direktes Speichern ohne Noteneingabe
+  const soloXml=insertNote(empty,firstPosition,staffPitch(0,'bass',-1),4)
+  const saveSolo=vi.fn(async(_next:Piece)=>{})
+  const closeSolo=vi.fn()
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
+  render(<BarEditor at={firstPosition} loop={{from:1,to:1}} piece={{...piece,xml:soloXml}}
+    tracks={[{id:'P1-V1',label:'Stimme'}]} marks={[{id:'m1',measure:1,type:'bookmark',label:'Einsatz'}]}
+    editing edit={vi.fn()} save={saveSolo} close={closeSolo}/>)
+  const user=userEvent.setup()
+  const soloMenu=screen.getByLabelText('Takt') as HTMLSelectElement
+  await user.selectOptions(soloMenu,'insert:before')
+  expect(screen.getByText('Takt 1')).toBeTruthy()
+  expect(btn('Vorheriger Takt').hasAttribute('disabled')).toBe(true)
+  expect(btn('Nächster Takt').hasAttribute('disabled')).toBe(false)
+  // X fragt nach, obwohl nur ein leerer Takt eingefügt wurde
+  await user.click(btn('Schließen'))
+  expect(confirm).toHaveBeenCalled()
+  expect(closeSolo).not.toHaveBeenCalled()
+  // Direktes Speichern ohne Noten im neuen leeren Takt funktioniert ohne Validierungsfehler
+  await user.click(btn('Fertig'))
+  await waitFor(()=>expect(saveSolo).toHaveBeenCalledWith(
+    expect.objectContaining({xml:expect.stringContaining('chorraum-fill-0-0')}),
+    [expect.objectContaining({id:'m1',measure:2})],
+    {from:2,to:2},
+  ))
+  expect(readEnsemble(saveSolo.mock.calls[0]![0].xml).bars.map(b=>b.beats)).toEqual([4,4])
+  cleanup()
+
+  // 2) SATB: Takt danach zwischen T1 und T2 einfügen, Haltebogen trennen, per Undo atomar wiederherstellen
+  let choirXml=appendBar(createChoirSheet('Abend',0,'4/4'))
+  choirXml=insertNote(choirXml,{track:'P4-V1',measure:1,index:0},staffPitch(0,'bass',0),4)
+  choirXml=insertNote(choirXml,{track:'P4-V1',measure:2,index:0},staffPitch(0,'bass',0),4)
+  choirXml=insertNote(choirXml,{track:'P1-V1',measure:1,index:0},staffPitch(5,'treble',0),4)
+  choirXml=insertNote(choirXml,{track:'P1-V1',measure:2,index:0},staffPitch(9,'treble',0),4)
+  choirXml=changeExpression(choirXml,{track:'P4-V1',measure:1,index:0},'tie')
+  const choirTracks=[
+    {id:'P1-V1',label:'Sopran',role:'soprano'},{id:'P2-V1',label:'Alt',role:'alto'},
+    {id:'P3-V1',label:'Tenor',role:'tenor'},{id:'P4-V1',label:'Bass',role:'bass'},
+  ]
+  const saveChoir=vi.fn(async(_next:Piece)=>{})
+  render(<BarEditor at={{track:'P4-V1',measure:1,index:0}} loop={{from:1,to:2}}
+    piece={{...piece,id:'sheet:satb',xml:choirXml}} tracks={choirTracks}
+    marks={[{id:'k1',measure:2,type:'pencil_note',label:'Atmen'}]}
+    editing edit={vi.fn()} save={saveChoir} close={vi.fn()}/>)
+  const choirMenu=screen.getByLabelText('Stimmen und Takt') as HTMLSelectElement
+  await user.selectOptions(choirMenu,'insert:after')
+  expect(screen.getByText('Takt 2')).toBeTruthy()
+  // Einmal Rückgängig stellt Takt 1, Haltebogen, Markierung & Loop atomar wieder her
+  await user.click(btn('Rückgängig'))
+  expect(screen.getByText('Takt 1')).toBeTruthy()
+  await user.selectOptions(choirMenu,'insert:after')
+  await user.click(btn('Fertig'))
+  await waitFor(()=>expect(saveChoir).toHaveBeenCalledWith(
+    expect.anything(),
+    [expect.objectContaining({id:'k1',measure:3})],
+    {from:1,to:3},
+  ))
+  const savedChoir=saveChoir.mock.calls[0]![0].xml as string
+  expect(savedChoir).not.toContain('<tie')
+  expect(readEnsemble(savedChoir,{active:'P4-V1',all:true}).bars.map(b=>b.beats)).toEqual([4,4,4])
+  confirm.mockRestore()
+})

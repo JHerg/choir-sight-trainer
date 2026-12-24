@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Bookmark, Download, Ellipsis, Maximize, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
+import type { LoopRange } from '../core/choirEditor'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece, type Piece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
@@ -16,7 +17,7 @@ export interface Tools {
   marks:Mark[]
   editing:boolean
   edit:(enabled:boolean)=>void
-  save:(next:Piece,marks:Mark[])=>Promise<void>
+  save:(next:Piece,marks:Mark[],loop?:LoopRange)=>Promise<void>
 }
 
 export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,xml,tracks}:Tools & {

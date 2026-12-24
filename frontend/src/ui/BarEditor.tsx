@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Plus, Undo2, Volume2, X } from 'lucide-react'
-import { completeChoir,copyVerse,removeChoirBar,resizeReport } from '../core/choirEditor'
+import { completeChoir,copyVerse,insertBar,removeBar,resizeReport,shiftLoop,shiftMarks,type LoopRange } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
 import { annotationAfterDelete, appendBar, checkReport, correct, durations, inspectBar, insertNote,
   isDraft, pitchMidi, pitchName, signatureAlter, splitTriplet, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
@@ -18,6 +18,7 @@ import './editor.css'
 interface EditorProps extends Tools {
   showLyrics?:boolean
   at:Selection
+  loop?:LoopRange
   tracks:{id:string,label:string,role?:string}[]
   close:(saved?:boolean)=>void
 }
@@ -33,7 +34,7 @@ function afterInsert(marks:ScoreAnnotation[],at:Selection,count=1) {
   })
 }
 
-export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyrics=true}:EditorProps) {
+export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,showLyrics=true}:EditorProps) {
   const own=ownPiece(piece)
   const choir=own && tracks.length>1
   const [guide,showGuide]=useState('')
@@ -42,7 +43,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
   const [state,set]=useState(()=>{
     const initial=inspectBar(piece.xml,at)
     const index=initial.items.findIndex(n=>n.slot===at.index)
-    return {xml:piece.xml,report:piece.report,marks,at:{...at,index},length:1,rest:false,verse:'1',added:[] as string[]}
+    return {xml:piece.xml,report:piece.report,marks,loop:loop??{from:1},at:{...at,index},length:1,rest:false,verse:'1',added:[] as string[]}
   })
   const history=useRef<{snapshot:typeof state,pending?:string}[]>([])
   const lastPitch=useRef<Selection|undefined>(undefined)
@@ -227,12 +228,24 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
       notify('Strophe '+state.verse+' an gleiche Einsätze kopiert.')
     } catch (e) {warn(e instanceof Error?e.message:'Kopieren fehlgeschlagen.')}
   }
-  function removeMeasure() {
-    if (!window.confirm('Takt '+measure+' in allen Stimmen samt Text und Notizen löschen?')) return
+  function insertMeasure(target:number) {
     change(()=>({
-      xml:removeChoirBar(xml,measure),at:{track,measure:Math.min(measure,bar.count-1),index:-1},
-      report:resizeReport(report,measure),
-      marks:state.marks.filter(m=>m.measure!==measure).map(m=>m.measure>measure?{...m,measure:m.measure-1}:m),
+      xml:insertBar(xml,target),at:{track,measure:target,index:-1},
+      report:resizeReport(report,target,'insert'),
+      marks:shiftMarks(state.marks,target,'insert'),
+      loop:shiftLoop(state.loop,target,'insert',bar.count+1),
+    }))
+  }
+  function removeMeasure() {
+    const prompt=choir
+      ?'Takt '+measure+' in allen Stimmen samt Text und Notizen löschen?'
+      :'Takt '+measure+' samt Text und Notizen löschen?'
+    if (!window.confirm(prompt)) return
+    change(()=>({
+      xml:removeBar(xml,measure),at:{track,measure:Math.min(measure,bar.count-1),index:-1},
+      report:resizeReport(report,measure,'remove'),
+      marks:shiftMarks(state.marks,measure,'remove'),
+      loop:shiftLoop(state.loop,measure,'remove',bar.count-1),
     }))
   }
   function annotate(type:ScoreAnnotation['type']) {
@@ -245,7 +258,7 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
     wait(true)
     try {
       const source=flush()
-      const xml=choir && source!==piece.xml?completeChoir(source):source
+      const xml=own && source!==piece.xml?completeChoir(source):source
       if (isDraft(xml) && !isDraft(piece.xml)) throw Error('Bitte füge mindestens einen Ton ein.')
       if (!isDraft(xml) && xml!==piece.xml) {
         const parsed=readEnsemble(xml,{scan:!!report})
@@ -254,7 +267,9 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
       const checked=report && tab==='Noten' && report.flaggedMeasures.some(f=>f.measure===measure && (!f.voiceId||f.voiceId===bar.part))
         ?checkReport(report,xml,cursor,true):report
       const next=xml===piece.xml && checked===piece.report?piece:{...piece,xml,report:checked}
-      await save(next,state.marks)
+      const loopChanged=!!loop && (state.loop.from!==loop.from || state.loop.to!==loop.to)
+      if (loopChanged) await save(next,state.marks,state.loop)
+      else await save(next,state.marks)
       close(true)
     } catch(e) {warn(e instanceof Error?e.message:'Speichern fehlgeschlagen.'); wait(false)}
   }
@@ -270,6 +285,19 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
       <button aria-label={last?'Takt hinzufügen':'Nächster Takt'} disabled={busy||(last&&!canAppend)} onClick={()=>navigate(1)}>
         {last&&canAppend?<Plus size={22}/>:<ArrowRight size={20}/>}
       </button>
+      {own && !choir && notes && <label className="bar-menu" title="Takt"><Ellipsis size={19}/>
+        <select aria-label="Takt" value="" disabled={busy} onChange={e=>{
+          const action=e.target.value
+          if (action==='insert:before') insertMeasure(measure)
+          else if (action==='insert:after') insertMeasure(measure+1)
+          else if (action==='remove') removeMeasure()
+        }}>
+          <option value="" disabled>Takt</option>
+          <option value="insert:before">Takt davor einfügen</option>
+          <option value="insert:after">Takt danach einfügen</option>
+          <option value="remove" disabled={bar.count<=1}>Takt löschen …</option>
+        </select>
+      </label>}
       {editing && <button className="bar-save" disabled={busy} onClick={()=>void finish()}>Fertig</button>}
       {choir && editing && <section role="group" className="voice-strip" aria-label="Fokus-Stimme">
         {tracks.map(t=>{
@@ -280,7 +308,9 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
         <label title="Stimmen und Takt"><Ellipsis size={19}/>
           <select aria-label="Stimmen und Takt" value="" disabled={busy} onChange={e=>{
             const action=e.target.value
-            if (action==='remove') removeMeasure()
+            if (action==='insert:before') insertMeasure(measure)
+            else if (action==='insert:after') insertMeasure(measure+1)
+            else if (action==='remove') removeMeasure()
             else if (action.startsWith('swap:')) update({swap:action.slice(5)})
             else showGuide(action.slice(6))
           }}>
@@ -289,6 +319,8 @@ export function BarEditor({at,piece,tracks,marks,editing,edit,save,close,showLyr
             {tracks.filter(t=>t.id!==track).map(t=><option key={t.id} value={'guide:'+t.id}>Orientierung · {t.label}</option>)}
             {notes && tracks.filter(t=>item?.swaps.includes(t.id)).map(t=>
               <option key={'swap'+t.id} value={'swap:'+t.id}>Tauschen mit {t.label}</option>)}
+            {notes && <option value="insert:before">Takt davor einfügen (alle Stimmen)</option>}
+            {notes && <option value="insert:after">Takt danach einfügen (alle Stimmen)</option>}
             {notes && <option value="remove" disabled={bar.count<=1}>Takt in allen Stimmen löschen …</option>}
           </select>
         </label>

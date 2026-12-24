@@ -18,6 +18,7 @@ import { BarEditor } from './BarEditor'
 import { readMarks,saveMarks,savePiece } from '../storage/pieces'
 import type { ScoreAnnotation } from '../core/types'
 import type { Selection } from '../core/editor'
+import type { LoopRange } from '../core/choirEditor'
 import { ScanReport } from './ScanSheet'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
@@ -170,10 +171,15 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
     if (mode==='phrase_loop') local.change({from:measure,to:Math.max(measure,lastMeasure)})
     setIndex(Math.max(0,score.notes.findIndex(n=>n.measure>=measure)))
   }
-  async function save(next:Piece,items:ScoreAnnotation[]) {
+  async function save(next:Piece,items:ScoreAnnotation[],nextLoop?:LoopRange) {
     if (piece===next) await saveMarks(id,items)
     else {
       await savePiece(next,items)
+      if (nextLoop) {
+        const nextSettings={...local.value,...nextLoop}
+        await localStore.save(nextSettings)
+        local.save(nextSettings)
+      }
       reset()
       setEntryPoint(1)
       updated?.(next)
@@ -285,7 +291,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   }
   if (!hydrated) return null
   const tools={piece,marks,editing,edit:toggleEdit,save,legacyScan:original.legacyScan}
-  if (at) return <BarEditor {...tools} at={at} showLyrics={showLyrics} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
+  if (at) return <BarEditor {...tools} at={at} loop={{from,to}} showLyrics={showLyrics} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
   const shown=(active||done) && playingNote?playingNote:score.notes[index]
   const status = done ? 'Geschafft' : active ? 'Takt ' + shown?.measure :
     entryPoint>1 && !friction ? 'Ab Takt '+entryPoint : assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label
