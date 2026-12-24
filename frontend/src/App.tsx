@@ -7,6 +7,8 @@ import { useScreenWakeLock } from './ui/useScreenWakeLock'
 import { useStandLayout } from './ui/useStandLayout'
 import { awakeStore, cachedTheme, themeStore } from './storage/preferences'
 import { usePreference } from './ui/usePreference'
+import { usePwaUpdate } from './ui/usePwaUpdate'
+import { UpdateBanner } from './ui/UpdateBanner'
 
 const pages = [
   { title: 'Probenraum', icon: Music2 },
@@ -21,6 +23,7 @@ export default function App() {
   const {value:theme,save:setTheme}=usePreference(themeStore,initialTheme)
   const {value:keepAwake,save:setKeepAwake}=usePreference(awakeStore,false)
   const stand = useStandLayout()
+  const pwaUpdate = usePwaUpdate()
   const inRoom = page === 'Probenraum'
   const unavailable = useScreenWakeLock(keepAwake && inRoom)
   const dark = theme === 'dark'
@@ -90,6 +93,8 @@ export default function App() {
           </div>
         </div>
       </header>
+      <UpdateBanner visible={pwaUpdate.visible} updating={pwaUpdate.updating}
+        onUpdate={pwaUpdate.update} onDismiss={pwaUpdate.dismiss} />
       {inRoom ? (
         <VoiceCheck openLibrary={() => setPage('Bibliothek')} alreadyAwake={keepAwake} />
       ) : (

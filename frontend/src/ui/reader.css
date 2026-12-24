@@ -1,5 +1,6 @@
 .shell:has(.reader) { padding: 0; }
-.shell:has(.reader) > header { display: none; }
+.shell:has(.reader) > header,
+.shell:has(.reader) .update-banner { display: none; }
 .shell main.reader {
   height: 100dvh;
   flex: none;

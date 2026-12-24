@@ -46,7 +46,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         globPatterns:['**/*.{js,mjs,css,html,ico,png,svg,woff2,m4a,mp3,mxl}'],
         navigateFallback: pages + 'index.html',
       },
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeManifestIcons: false,
       manifest: {
         name: 'Chorraum – Vom-Blatt-Singen',
