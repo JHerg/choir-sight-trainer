@@ -10,6 +10,37 @@ export type Change={remove?:boolean,pitch?:Pitch|null,beats?:number,swap?:string
 export const durations = [
   [4,'whole','Ganze'],[2,'half','Halbe'],[1,'quarter','Viertel'],[.5,'eighth','Achtel'],[.25,'16th','Sechzehntel'],[.125,'32nd','Zweiunddreißigstel'],
 ] as const
+export type Dots = 0 | 1 | 2
+const dotFactors = [1, 1.5, 1.75] as const
+export function dottedBeats(base:number,dots:Dots) {
+  return base*dotFactors[dots]
+}
+export function maxDotsFor(base:number):Dots {
+  if (base===2 || base===1) return 2
+  if (base===4 || base===.5 || base===.25) return 1
+  return 0
+}
+export function noteValue(beats:number):{base:number,dots:Dots} {
+  for (const [span] of durations) {
+    if (beats===span) return {base:span,dots:0}
+    if (beats===span*1.5) return {base:span,dots:1}
+    if (beats===span*1.75) return {base:span,dots:2}
+  }
+  return {base:beats,dots:0}
+}
+export function nextDots(base:number,current:Dots,canFit:(beats:number)=>boolean):Dots {
+  const max=maxDotsFor(base)
+  if (current===0) return max>=1 && canFit(dottedBeats(base,1)) ? 1 : 0
+  if (current===1) return max>=2 && canFit(dottedBeats(base,2)) ? 2 : 0
+  return 0
+}
+export function fitBaseDots(base:number,desired:Dots,canFit:(beats:number)=>boolean):number|undefined {
+  for (let d=Math.min(desired,maxDotsFor(base)) as Dots;d>=0;d--) {
+    const beats=dottedBeats(base,d as Dots)
+    if (canFit(beats)) return beats
+  }
+  return undefined
+}
 const letters='CDEFGAB'
 const offsets=[0,2,4,5,7,9,11]
 export function pitchMidi(p:Pitch) {
@@ -177,15 +208,17 @@ function rescale(nodes:Node[],factor:number) {
   }
 }
 function resize(note:Node[],beats:number,units:number) {
-  const choice=durations.find(([span])=>span===beats || span*1.5===beats)
-  if (!choice) throw Error('Unbekannter Notenwert.')
+  const parsed=noteValue(beats)
+  const choice=durations.find(([span])=>span===parsed.base)
+  if (!choice || dottedBeats(choice[0],parsed.dots)!==beats) throw Error('Unbekannter Notenwert.')
   for (let i=note.length-1;i>=0;i--) {
     const n=note[i]!
     if (n.dot||n.type||n['time-modification']||n.beam) note.splice(i,1)
   }
   note[note.findIndex(n=>n.duration)]=field('duration',units)
   const i=note.findIndex(n=>n.accidental||n.stem||n.staff||n.notations||n.lyric||n.notehead)
-  note.splice(i<0?note.length:i,0,field('type',choice[1]),...(beats===choice[0]?[]:[{dot:[]}]))
+  const dots=Array.from({length:parsed.dots},()=>({dot:[]}))
+  note.splice(i<0?note.length:i,0,field('type',choice[1]),...dots)
   if (note.some(n=>n.rest)) note[note.findIndex(n=>n.rest)]={rest:[]}
 }
 

@@ -133,6 +133,7 @@
 .bar-rows button[aria-pressed=true] { background: var(--accent-primary); color: var(--bg-canvas); }
 .bar-values button { flex-direction: column; gap: 4px; padding: 8px 0; font-size: 14px; }
 .bar-values svg, .bar-values span { height: 28px; line-height: 22px; font-size: 40px; }
+.bar-values .dot-glyph { letter-spacing: -0.08em; font-size: 36px; }
 .bar-values svg { width: 27px; }
 .bar-values button[aria-pressed=true] ellipse { fill: var(--accent-primary); }
 .bar-values button[aria-pressed=true] ellipse[fill=currentColor] { fill: currentColor; }

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ClefType } from '../core/types'
-import { type inspectBar, pitchName, staffPitch, staffStep } from '../core/editor'
+import { type inspectBar, noteValue, pitchName, staffPitch, staffStep } from '../core/editor'
 import { BassClef, TrebleClef } from './MiniStaff'
 import { Barline, FocusSigns, signLayout, type FocusSignsData } from './FocusSigns'
 
@@ -15,14 +15,9 @@ export function Signature({clef,fifths}:{clef:ClefType,fifths:number}) {
   </g>
 }
 
-export function noteValue(beats:number) {
-  const dotted=[.375,.75,1.5,3,6].includes(beats)
-  return {dotted,base:dotted?beats/1.5:beats}
-}
-
 // Coordinates in units of one staff space. The same figures label the toolbar.
 export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:boolean}) {
-  const {base,dotted}=noteValue(beats)
+  const {base,dots}=noteValue(beats)
   return <g fill="currentColor">
     {rest ? base>=2?<rect x="-.6" y={base===2?'-.5':'-1'} width="1.2" height=".5"/>:
       base===1?<path d="M-.4-1.6L.38-.6L0 0L.48.8Q-.6.39.02 1.5Q-1.2.48-.01.39L-.49-.26L0-.86Z"/>:
@@ -36,7 +31,8 @@ export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:b
         {base<1 && <path d="M.5-2.86C.75-2.15 1.86-1.78 1.1-.72Q1.44-1.68.5-1.96Z"/>}
         {base<=.25 && <path d="M.5-2.08C.78-1.41 1.87-1.1 1.16-.16Q1.4-.97.5-1.26Z"/>}
       </g>}
-    {dotted && <circle cx="1" cy="-.28" r=".14"/>}
+    {dots>=1 && <circle cx={dots===2?'.96':'1'} cy="-.28" r={dots===2?'.13':'.14'}/>}
+    {dots===2 && <circle cx="1.36" cy="-.28" r=".13"/>}
   </g>
 }
 
@@ -149,11 +145,13 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
           const active=selected===i
           const caption=captions?.[i]
           const fontSize=Math.min(20,Math.max(14,(width-14)/Math.max(1,(caption?.length??0)*.62)))
-          const noteScale=sign?Math.min(scale,width/3.65):scale
+          const doubleDot=!!item && !item.triplet && noteValue(item.beats).dots===2
+          const noteScale=sign && doubleDot ? Math.min(scale,width/4) : sign ? Math.min(scale,width/3.65) : doubleDot ? Math.min(scale,width/3.35) : scale
+          const shiftX=(sign?noteScale*.22:0)-(doubleDot?noteScale*.14:0)
           return <g key={i} color={active||!item?'var(--accent-primary)':'currentColor'}>
             {(active||!item) && <rect x={x-width/2+3} y={top} width={width-6} height={Math.max(0,bottom-top)} rx="14" fill="currentColor"
               fillOpacity={active?.12:.035} stroke="currentColor" strokeOpacity=".65" strokeDasharray={item?undefined:'5 6'}/>}
-            {item ? <g transform={'translate('+(x+(sign?noteScale*.22:0))+' '+y(line)+') scale('+noteScale+')'}>
+            {item ? <g transform={'translate('+(x+shiftX)+' '+y(line)+') scale('+noteScale+')'}>
               {sign && <text x="-.75" y=".57" fontSize="1.9" fill="currentColor" textAnchor="end">{sign}</text>}
               {Array.from({length:Math.floor(Math.abs(line-4)/2)-2},(_,j)=>{
                 const ledger=line<0?-2-j*2:10+j*2

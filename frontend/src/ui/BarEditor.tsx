@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Plus, Undo2, Volume2, X } from 'lucide-react'
 import { completeChoir,copyVerse,insertBar,removeBar,resizeReport,shiftLoop,shiftMarks,type LoopRange } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
-import { annotationAfterDelete, appendBar, checkReport, correct, durations, inspectBar, insertNote,
-  isDraft, pitchMidi, pitchName, signatureAlter, splitTriplet, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
+import { annotationAfterDelete, appendBar, checkReport, correct, dottedBeats, durations, fitBaseDots, inspectBar, insertNote,
+  isDraft, nextDots, noteValue, pitchMidi, pitchName, signatureAlter, splitTriplet, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
 import { editLyric, joinsRight, lyricLine, removeVerse, type Delimiter } from '../core/lyricEditor'
 import { LyricPanel } from './LyricPanel'
 import { changeExpression, expressionAt } from '../core/expression'
@@ -12,7 +12,7 @@ import { readEnsemble } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece } from '../storage/pieces'
 import type { Tools } from './PieceTools'
-import { FocusBar, Glyph, noteValue } from './FocusBar'
+import { FocusBar, Glyph } from './FocusBar'
 import './editor.css'
 
 interface EditorProps extends Tools {
@@ -106,13 +106,16 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   const last=measure===bar.count
   const nextLength=state.length<=remaining?state.length:[4,2,1,.5,.25].find(n=>n<=remaining)
   const length=group?.base??item?.beats??nextLength??state.length
-  const {base,dotted}=noteValue(length)
+  const {base,dots}=noteValue(length)
   const rest=item?!pitch:state.rest
   const reasons=report?.flaggedMeasures.filter(i=>i.measure===measure&&(!i.voiceId||i.voiceId===bar.part))
     .flatMap(i=>/Taktsumme|statt .*Schläge/.test(i.reason)?(bar.mismatch?[bar.message]:[]):[i.reason])??[]
   const canFit=(beats:number)=>group?(beats===.5||beats===1) && 2*(beats-group.base)<=Math.max(0,remaining):
     beats<=Math.max(remaining,0)+(item?.beats??0)
   const canSplit=!group && (item?.beats===1 || item?.beats===2)
+  const nextDot=group?dots:nextDots(base,dots,canFit)
+  const dotDisabled=!!group || (dots===0 && nextDot===0)
+  const dotLabel=dots===2?'Doppelt punktiert':dots===1?'Einfach punktiert':'Punktierung aus'
 
   function play(p:Pitch|null|undefined) {
     if (p) void audio.current.play(pitchMidi(p)).catch(()=>warn('Ton konnte nicht abgespielt werden.'))
@@ -368,16 +371,21 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
         </div>
         {notes && <div className="bar-rows">
           <div className="bar-values">
-            {durations.slice(0,5).map(([v,,name])=><button key={name} aria-label={name} aria-pressed={base===v}
-              disabled={!canFit(v*(dotted?1.5:1))} onClick={()=>resize(v*(dotted?1.5:1))}>
-              <svg viewBox="-1.7 -3.2 3.4 5" aria-hidden="true"><Glyph beats={v} rest={rest}/></svg>{v===.25?'1/16':name}
-            </button>)}
+            {durations.slice(0,5).map(([v,,name])=>{
+              const target=group?v:fitBaseDots(v,dots,canFit)
+              return <button key={name} aria-label={name} aria-pressed={base===v}
+                disabled={target===undefined||!canFit(target)} onClick={()=>{if(target!==undefined)resize(target)}}>
+                <svg viewBox="-1.7 -3.2 3.4 5" aria-hidden="true"><Glyph beats={v} rest={rest}/></svg>{v===.25?'1/16':name}
+              </button>
+            })}
             <button aria-pressed={rest} onClick={()=>{
               if (item) update({pitch:pitch?null:staffPitch(4,bar.clef,bar.fifths)})
               else set({...state,rest:!rest})
             }}><svg viewBox="-1.7 -2.2 3.4 4.4" aria-hidden="true"><Glyph beats={1} rest/></svg>Pause</button>
-            <button aria-pressed={dotted} disabled={!canFit(base*(dotted?1:1.5))||base<.25}
-              onClick={()=>resize(base*(dotted?1:1.5))}><span aria-hidden="true">·</span>Punktiert</button>
+            <button aria-label={dotLabel} aria-pressed={dots>0} disabled={dotDisabled}
+              onClick={()=>resize(dottedBeats(base,nextDot))}>
+              <span className="dot-glyph" aria-hidden="true">{dots===2?'··':'·'}</span>{dots===2?'Doppelt':'Punktiert'}
+            </button>
           </div>
           <div className="bar-pitch">
             {[-1,0,1].map(delta=><button key={delta} disabled={!pitch} aria-label={delta?(delta<0?'Einen Schritt tiefer':'Einen Schritt höher'):'Ton vorhören'}
