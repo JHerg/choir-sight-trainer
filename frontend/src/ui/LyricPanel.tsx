@@ -52,6 +52,16 @@ export function LyricPanel({input,verse,verses,position,value,present,previous,n
           e.preventDefault()
           if (next) move(1)
           else e.currentTarget.blur()
+        } else if (e.key==='Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const direction=e.shiftKey?-1:1
+          if (direction>0?next:previous) {
+            e.preventDefault()
+            move(direction)
+          } else move(0)
+        } else if (e.key==='Escape') {
+          e.preventDefault()
+          move(0)
+          e.currentTarget.blur()
         }
       }}
       onChange={e=>{

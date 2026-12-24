@@ -418,3 +418,40 @@ it('gibt Halbe + doppelt punktierte Viertel + 1/16 ein, stuft bei Wertwechsel he
   expect(savedXml.match(/<dot><\/dot>|<dot\s*\/>/g)).toHaveLength(2)
   expect(readEnsemble(savedXml).notes.map(n=>n.durationBeats)).toEqual([2,1.75,.25])
 })
+it('löscht Taktnotizen im Reiter Notizen atomar mit Rückgängig, erhält andere Markierungen und fragt bei X nach',async()=>{
+  const xml=insertNote(empty,firstPosition,staffPitch(0,'bass',-1),4)
+  const existing=[
+    {id:'n1',measure:1,type:'pencil_note' as const,label:'Weich ansetzen'},
+    {id:'n2',measure:1,type:'pencil_note' as const,label:'Nicht schleppen'},
+    {id:'b1',measure:1,type:'bookmark' as const,label:'Refrain'},
+    {id:'v1',measure:1,noteId:'P1-V1:0',type:'breath_mark' as const,label:'V'},
+    {id:'n3',measure:2,type:'pencil_note' as const,label:'Takt 2 bleibt'},
+  ]
+  const save=vi.fn(async(_next:Piece)=>{})
+  const close=vi.fn()
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
+  render(<BarEditor at={firstPosition} piece={{...piece,xml:appendBar(xml)}} tracks={[{id:'P1-V1',label:'Stimme'}]}
+    marks={existing} editing edit={vi.fn()} save={save} close={close}/>)
+  const user=userEvent.setup()
+  await user.click(btn('Notizen'))
+  const del=btn('Taktnotiz löschen')
+  expect(del.hasAttribute('disabled')).toBe(false)
+  // Löschen ohne Sicherheitsabfrage entfernt nur pencil_note im aktuellen Takt
+  await user.click(del)
+  expect(confirm).not.toHaveBeenCalled()
+  expect(del.hasAttribute('disabled')).toBe(true)
+  expect(screen.getByRole('status').textContent).toBe('Refrain · V')
+  // X fragt nach ungespeicherten Änderungen
+  await user.click(btn('Schließen'))
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(close).not.toHaveBeenCalled()
+  // Einmal Rückgängig stellt beide Taktnotizen wieder her
+  await user.click(btn('Rückgängig'))
+  expect(del.hasAttribute('disabled')).toBe(false)
+  expect(screen.getByRole('status').textContent).toContain('Weich ansetzen')
+  // Erneut löschen und mit Fertig speichern -> Lesezeichen, Atemzeichen & Takt 2 bleiben erhalten
+  await user.click(del)
+  await user.click(btn('Fertig'))
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(expect.anything(),[existing[2],existing[3],existing[4]]))
+  confirm.mockRestore()
+})

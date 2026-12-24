@@ -131,3 +131,43 @@ it('löscht eine Strophe erst nach Bestätigung und kann sie wiederherstellen',a
   expect(lyrics(edited.xml)).toEqual(lyrics(xml))
   expect(edited.xml).not.toContain('Lu')
 })
+it('springt per Tab und Shift+Tab über Pausen und Taktgrenzen, markiert Text und verlässt per Escape oder Rand-Tab',async()=>{
+  const {user,finish}=await setup()
+  const field=input()
+  await user.click(field)
+  // 1. Note in Takt 1 tippen -> Tab überspringt Pause -> landet auf Position 3 in Takt 1
+  await user.type(field,'Eins')
+  await user.keyboard('{Tab}')
+  expect(document.activeElement).toBe(field)
+  expect(button('Position 3 · C5').getAttribute('aria-pressed')).toBe('true')
+  // 2. Note tippen -> Tab überspringt reinen Pausentakt 2 -> landet in Takt 3 auf erster singbarer Note
+  await user.type(field,'Zwei')
+  await user.keyboard('{Tab}')
+  expect(document.activeElement).toBe(field)
+  expect(screen.getByText('Takt 3')).toBeTruthy()
+  expect(button('Position 2 · C5').getAttribute('aria-pressed')).toBe('true')
+  await user.type(field,'Drei')
+  // Shift+Tab springt über Pausentakt 2 zurück in Takt 1 und markiert bestehenden Text „Zwei“
+  await user.keyboard('{Shift>}{Tab}{/Shift}')
+  expect(document.activeElement).toBe(field)
+  expect(screen.getByText('Takt 1')).toBeTruthy()
+  expect(field.value).toBe('Zwei')
+  expect(field.selectionStart).toBe(0)
+  expect(field.selectionEnd).toBe(4)
+  // Direktes Überschreiben des markierten Texts
+  await user.keyboard('Neu')
+  // Vorwärts bis zur allerletzten Note (Takt 3, Position 3)
+  await user.keyboard('{Tab}{Tab}')
+  expect(screen.getByText('Takt 3')).toBeTruthy()
+  expect(button('Position 3 · C5').getAttribute('aria-pressed')).toBe('true')
+  await user.type(field,'Vier')
+  // Tab am Stückende speichert „Vier“ und lässt den Fokus ohne Fokus-Falle weiterwandern
+  await user.keyboard('{Tab}')
+  expect(document.activeElement).not.toBe(field)
+  // Escape verlässt das Feld jederzeit und speichert vorher
+  await user.click(field)
+  await user.keyboard('Fünf{Escape}')
+  expect(document.activeElement).not.toBe(field)
+  const saved=await finish()
+  expect(lyrics(saved.xml).map(n=>n?.text)).toEqual(['Eins','Neu','Drei','Fünf'])
+})

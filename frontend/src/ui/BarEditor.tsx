@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Plus, Undo2, Volume2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Plus, Trash2, Undo2, Volume2, X } from 'lucide-react'
 import { completeChoir,copyVerse,insertBar,removeBar,resizeReport,shiftLoop,shiftMarks,type LoopRange } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
 import { annotationAfterDelete, appendBar, checkReport, correct, dottedBeats, durations, fitBaseDots, inspectBar, insertNote,
@@ -257,6 +257,11 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     change(()=>({marks:[...state.marks,mark]}))
     write('')
   }
+  const hasBarNote=state.marks.some(m=>m.measure===measure && m.type==='pencil_note')
+  function removeBarNotes() {
+    if (!hasBarNote) return
+    change(()=>({marks:state.marks.filter(m=>!(m.measure===measure && m.type==='pencil_note'))}))
+  }
   async function finish() {
     wait(true)
     try {
@@ -427,7 +432,13 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             <button disabled={!pitch} onClick={()=>annotate('breath_mark')}>V · Atemzeichen</button>
             <button onClick={()=>annotate('bookmark')}><Bookmark size={16}/>Lesezeichen</button>
           </div>
-          <div>{undoButton}<button className="bar-save" disabled={!label.trim()} onClick={()=>annotate('pencil_note')}>Taktnotiz setzen</button></div>
+          <div className="bar-note-actions">
+            {undoButton}
+            <button aria-label="Taktnotiz löschen" disabled={!hasBarNote} onClick={removeBarNotes}>
+              <Trash2 size={17}/>Notiz löschen
+            </button>
+            <button className="bar-save" disabled={!label.trim()} onClick={()=>annotate('pencil_note')}>Taktnotiz setzen</button>
+          </div>
           <span role="status">{state.marks.filter(m=>m.measure===measure).map(m=>m.label).join(' · ')}</span>
         </div>}
       </>}
