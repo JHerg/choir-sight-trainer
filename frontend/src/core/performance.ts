@@ -8,10 +8,28 @@ export function visualNotes(notes:ReadingNote[]) {
   return notes.flatMap(n=>n.segments??[n])
 }
 
+export interface MeasureRange {
+  from: number
+  to: number
+  isPartial: boolean
+}
+
+export function clampMeasureRange(from: number, to: number | undefined, barCount: number): MeasureRange {
+  const max = Math.max(1, Math.floor(barCount))
+  const safeFrom = Number.isFinite(from) ? Math.min(max, Math.max(1, Math.floor(from))) : 1
+  const rawTo = to === undefined || !Number.isFinite(to) ? max : Math.floor(to)
+  const safeTo = Math.min(max, Math.max(safeFrom, rawTo))
+  return { from: safeFrom, to: safeTo, isPartial: safeFrom > 1 || safeTo < max }
+}
+
 // Every closing bar contributes one copy of its written section. Never
 // interpret a repeat in an already copied section or trust a file's times.
-function route(bars:Bar[],from:number,to:number) {
+function route(bars:Bar[],from:number,to:number,ignoreRepeats=false) {
   const order:number[]=[]
+  if (ignoreRepeats) {
+    for (let m=from;m<=to;m++) order.push(m)
+    return order
+  }
   let start=from
   for (let m=from;m<=to;m++) {
     const bar=bars[m-1]!
@@ -51,18 +69,26 @@ function dynamics(notes:ReadingNote[]) {
 
 // The engraving stays in written order. Give every part, the metronome,
 // the assessment and the display the same finite, expanded time axis.
-export function planPerformance(score:Ensemble,expressive:boolean,from=1,to=score.bars.length):Ensemble {
+export function planPerformance(
+  score:Ensemble,
+  expressive:boolean,
+  from=1,
+  to=score.bars.length,
+  options?:{ignoreRepeats?:boolean},
+):Ensemble {
+  const range=clampMeasureRange(from,to,score.bars.length)
+  const skipRepeats=options?.ignoreRepeats ?? range.isPartial
   const written=score.tracks.map(track=>visualNotes(track.notes))
-  const repeats=score.bars.some(b=>b.backward)
+  const repeats=!skipRepeats && score.bars.some(b=>b.backward)
   const marked=written.some(notes=>notes.some(n=>n.dynamic||n.wedges||n.fermata||n.tieStart))
-  if (!repeats && !marked) return from===1 && to===score.bars.length?score:excerpt(score,from,to)
+  if (!repeats && !marked) return !range.isPartial?score:excerpt(score,range.from,range.to)
   // Simultaneous fermatas in different parts stretch the ensemble only once.
   const holds=new Map<number,number>()
   if (expressive) for (const notes of written) for (const n of notes) if (n.fermata) {
     const end=n.beatStart+n.durationBeats
     holds.set(end,Math.max(holds.get(end)??0,n.durationBeats*.5))
   }
-  const order=route(score.bars,from,to)
+  const order=route(score.bars,range.from,range.to,skipRepeats)
   let time=0
   const bars=order.map(m=>{
     const bar=score.bars[m-1]!
@@ -94,7 +120,7 @@ export function planPerformance(score:Ensemble,expressive:boolean,from=1,to=scor
         return bar.start+local+(bar.pauses??[]).reduce((sum,h)=>sum+(h.at<=local+1e-7?h.extra:0),0)
       }
       if (curve.length) {
-        if (jump && (j>0 || from>1)) {
+        if (jump && (j>0 || range.from>1)) {
           const prior=curve.filter(p=>p.beat<source.start).at(-1)
           envelope.push({beat:bar.start,gain:prior?.gain??1,ramp:false})
         }

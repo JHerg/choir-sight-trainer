@@ -1,7 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Minus, Plus, Sun, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, Sun, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import type { ScoreAnnotation } from '../core/types'
+import { formatVerseSummary, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import { standDefaults, standStore } from '../storage/preferences'
 import { layoutPages, type ScorePage } from './scorePages'
 import { usePreference } from './usePreference'
@@ -16,10 +17,14 @@ interface StandProps {
   xml:string
   tracks:string[]
   marks:ScoreAnnotation[]
+  availableVerses?:number[]
+  verses?:number[] | null
+  showLyrics?:boolean
+  onChangeVerses?:(verses:number[] | null)=>void
   close:()=>void
 }
 
-export function MusicStand({xml,tracks,marks,close}:StandProps) {
+export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=true,onChangeVerses,close}:StandProps) {
   const panel=useRef<HTMLDivElement>(null)
   const frame=useRef<HTMLDivElement>(null)
   const work=useRef<HTMLDivElement>(null)
@@ -34,7 +39,11 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
   const [pages,setPages]=useState<ScorePage[]>([])
   const [failed,setFailed]=useState(false)
   const [hud,setHud]=useState(false)
+  const [verseOpen,setVerseOpen]=useState(false)
   const [awake,setAwake]=useState(true)
+  const canFilterVerses=showLyrics && !!availableVerses && availableVerses.length>=2 && !!onChangeVerses
+  const activeVerses=canFilterVerses?normalizeVerses(verses,availableVerses):null
+  useEffect(()=>{ if (!hud || !canFilterVerses) setVerseOpen(false) },[hud,canFilterVerses])
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
   const fullscreenSupported=typeof document!=='undefined' && !!document.fullscreenEnabled
@@ -169,7 +178,10 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
         case 'End': to=pages.length-1;break
         case 'Escape':
           event.preventDefault()
-          if (!event.repeat) handleClose()
+          if (!event.repeat) {
+            if (verseOpen) setVerseOpen(false)
+            else handleClose()
+          }
           return
         case 'Tab': dismissHint(); setHud(true); return
         default:return
@@ -182,7 +194,7 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
     }
     document.addEventListener('keydown',key,true)
     return ()=>document.removeEventListener('keydown',key,true)
-  },[index,pages,handleClose,dismissHint])
+  },[index,pages,handleClose,dismissHint,verseOpen])
 
   const start=useRef<{x:number,y:number,id:number}>(undefined)
   function down(e:PointerEvent<HTMLDivElement>) {
@@ -200,6 +212,10 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
       go(index+(dx<0?1:-1))
     } else if (Math.hypot(dx,dy)<=12) {
       dismissHint()
+      if (verseOpen) {
+        setVerseOpen(false)
+        return
+      }
       const area=e.currentTarget.getBoundingClientRect()
       const x=(from.x-area.left)/area.width
       if (x<.28) go(index-1)
@@ -225,7 +241,25 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
           </div>
         </div>
         {showCoach && <div className="stand-coach" role="status">Rand tippen: blättern · Mitte: Leiste</div>}
-        <div className="stand-bar" data-open={hud}>
+        {hud && verseOpen && canFilterVerses && (
+          <div className="stand-verse-popover" role="group" aria-label="Strophen filtern"
+            onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
+            <span className="stand-verse-heading">Strophen</span>
+            <div className="verse-pills">
+              <button type="button" aria-pressed={activeVerses===null}
+                onClick={()=>onChangeVerses(null)}>Alle</button>
+              {availableVerses.map(v=>(
+                <button key={v} type="button" aria-label={'Strophe '+v}
+                  aria-pressed={activeVerses!==null && activeVerses.includes(v)}
+                  onClick={()=>onChangeVerses(toggleVerse(activeVerses,v,availableVerses))}>
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="stand-bar" data-open={hud}
+          onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
           {hud && <>
             <button type="button" onClick={handleClose} aria-label="Beenden"><X size={20}/>Beenden</button>
             <button type="button" disabled={index===0} aria-label="Zurück" onClick={()=>{dismissHint();go(index-1)}}><ChevronLeft/></button>
@@ -246,6 +280,15 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
                 <Plus size={18}/>
               </button>
             </div>
+            {canFilterVerses && (
+              <button type="button" className="stand-verse-btn" aria-expanded={verseOpen} aria-haspopup="true"
+                aria-label={'Strophen: '+formatVerseSummary(activeVerses)}
+                data-active={activeVerses!==null || undefined}
+                onClick={()=>{dismissHint();setVerseOpen(v=>!v)}}>
+                <ListMusic size={18}/>
+                <span className="stand-verse-label">{formatVerseSummary(activeVerses)}</span>
+              </button>
+            )}
             {fullscreenSupported && (
               <button type="button" aria-pressed={fullscreen}
                 aria-label={fullscreen?'Vollbild beenden':'Vollbild'}

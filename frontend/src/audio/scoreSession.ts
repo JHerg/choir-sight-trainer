@@ -29,6 +29,7 @@ interface SessionOptions {
   trace: (time: number, cents: number | null, boundary: boolean) => void
   voice: SingingVoice
   wait: boolean
+  loop?: boolean
   live: boolean
   bpm: number
   move: (index: number) => void
@@ -59,7 +60,7 @@ export class ScoreSession {
   }
 
   async start() {
-    const { notes, wait, live, voice, move, sing } = this.options
+    const { notes, wait, loop = false, live, voice, move, sing } = this.options
     const { assessment, latency, bars, click, subdivision } = this.options
     const {mode,tracks,focus,record}=this.options
     let bpm=this.options.bpm
@@ -76,7 +77,7 @@ export class ScoreSession {
     const pulses = countGrid([{start:-lead,beats:lead},...bars],'quarter')
     let pulse = -1, bar = 0
     let previousTarget = -1
-    const cursor = wait ? new WaitCursor(notes.map(n => n.midi)) : undefined
+    let cursor = wait ? new WaitCursor(notes.map(n => n.midi)) : undefined
     try {
       if (cursor || live || assessment) {
         const profile = singerProfile(voice)
@@ -122,7 +123,7 @@ export class ScoreSession {
       const duration=bars.at(-1)!.start+bars.at(-1)!.beats
       let last=-1
       function needsPreview() { return mode==='phrase_loop' || mode==='friction_hold' }
-      const begin=(listen:boolean)=>{
+      const begin=(listen:boolean, scheduledOrigin?:number)=>{
         preview=listen
         seconds=60/bpm
         last=-1
@@ -130,7 +131,7 @@ export class ScoreSession {
         previousTarget=-1
         bar=0
         take=new VocalTake(assessment==='sing')
-        origin=context.currentTime+.1+(preview?0:lead*seconds)
+        origin=scheduledOrigin ?? context.currentTime+.1+(preview?0:lead*seconds)
         clock=new ScoreClock(notes,bpm,origin)
         display=this.options.visual?new ScoreClock(this.options.visual,bpm,origin):clock
         const cue=preview && mode==='friction_hold'
@@ -173,24 +174,41 @@ export class ScoreSession {
         // Choose the closest display frame. Never anticipate a wait-mode hit or the audio end.
         const halfFrame = Math.min(0.01, (now - previousFrame) / 2)
         previousFrame = now
-        if (cursor?.done) return this.end()
+        if (cursor?.done) {
+          if (!loop) return this.end()
+          cursor = new WaitCursor(notes.map(n => n.midi))
+          last = 0
+          move(0)
+          this.frame = requestAnimationFrame(draw)
+          return
+        }
         if (clock) {
           // Keep the microphone open through the last release and the calibrated input delay.
           const tail = assessment && !preview ? latency/1000 + .28 : 0
           const length=preview && mode==='friction_hold'?1:duration
-          if (now >= origin+length*seconds+tail) {
+          const passEnd = origin + length * seconds
+          const seamlessListenLoop = !preview && !assessment && loop
+          if (now >= (seamlessListenLoop ? passEnd - 0.04 : passEnd + tail)) {
             if (preview) begin(false)
             else if (assessment) {
               const report=evaluate(notes,take.attacks,bpm,latency,assessment,this.options.strictness)
               const recording=recorder && {buffer:recorder.buffer,bpm,tracks,focus,mix:this.options.mix}
               this.last={report,recording}
               recorder=undefined
-              if (!mode) return this.end()
-              const next=advance(mode,pass,bpm,report.rate,this.options.target)
-              if (!next.again) return this.end()
-              bpm=next.bpm
+              if (!mode) {
+                if (!loop) return this.end()
+                pass++
+                begin(false)
+              } else {
+                const next=advance(mode,pass,bpm,report.rate,this.options.target)
+                if (!next.again) return this.end()
+                bpm=next.bpm
+                pass++
+                begin(needsPreview())
+              }
+            } else if (loop) {
               pass++
-              begin(needsPreview())
+              begin(false, Math.max(now, passEnd))
             } else return this.end()
             this.frame=requestAnimationFrame(draw)
             return

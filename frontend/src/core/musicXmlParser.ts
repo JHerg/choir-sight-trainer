@@ -4,6 +4,7 @@ import type { ClefTrainingMode, SingingOctaveMode, TargetNote, VoiceTrack, ClefT
 import type { SingingVoice } from './pitchSmoothing'
 import type { HintMode } from './reading'
 import type { Bar } from './counting'
+import { filterPartMeasures, listScoreVerses, normalizeVerses } from './verseFilter'
 
 export const maxScoreBytes = 5 * 1024 * 1024
 const invalid = 'Bitte wähle eine gültige MusicXML-Partitur mit mindestens einer singbaren Stimme.'
@@ -52,6 +53,7 @@ export function decodeScore(bytes: Uint8Array): string {
 
 interface Settings {
   showLyrics?: boolean
+  verses?: number[] | null
   transpose?: number
   layout?: ClefTrainingMode
   voice?: SingingVoice
@@ -161,6 +163,9 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
   const part = children(score,'part')
   const measures = part.filter(e => e.measure)
   if (!measures.length) throw Error(invalid)
+  if (settings.showLyrics!==false && settings.verses?.length) {
+    filterPartMeasures(measures, settings.verses)
+  }
   const hints=settings.hints && settings.hints!=='off'
   const verse=hints && settings.showLyrics!==false ? hintVerse(measures) : '1'
   const notes: ReadingNote[] = []
@@ -605,6 +610,7 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
   if (!lanes.length || !lanes.some(l=>l.count)) throw Error(invalid)
   const title=text(children(score,'work'),'work-title')||text(score,'movement-title')
   const selected=lanes.find(l=>l.id===settings.active)??lanes.find(l=>l.count)!
+  const activeVerses=settings.showLyrics===false?null:normalizeVerses(settings.verses,listScoreVerses(source))
   const lines=lanes.map((lane,order)=>{
     const same=lanes.filter(l=>l.part===lane.part)
     const staff=lane.attributes.flat().find(a=>a.clef && (!attr(a,'number')||attr(a,'number')===lane.staff))
@@ -613,7 +619,7 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
     const role=identify(lane.name,clef,same.indexOf(lane),same.length,lanes.length===4?satb[order]:undefined)
     const single=lanes.length===1 && score.filter(e=>e.part).length===1
     const line=readMusicXml(single?source:lineXml(lane,lengths),{
-      ...settings,layout:single?settings.layout:undefined,octave:single?settings.octave:'strict',
+      ...settings,verses:activeVerses,layout:single?settings.layout:undefined,octave:single?settings.octave:'strict',
       hints:lane===selected?settings.hints:'off',
     },!lane.count)
     const generic= settings.scan && /^(voice|part|stimme|bass|tenor|sopran|alt)(\s*\d+)?$/i.test(lane.name.trim())

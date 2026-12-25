@@ -22,8 +22,8 @@ export interface Tools {
   save:(next:Piece,marks:Mark[],loop?:LoopRange)=>Promise<void>
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,xml,tracks,activeTrackLabel,audioExport}:Tools & {
-  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig
+export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses}:Tools & {
+  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void
 }) {
   const [open,setOpen]=useState(false)
   const [stand,setStand]=useState(false)
@@ -50,11 +50,14 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
   }
   const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportingAudio?'Audio exportieren':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
   return <>
-    {stand && !editing && <MusicStand xml={xml} marks={marks} tracks={tracks} close={()=>setStand(false)}/>}
+    {stand && !editing && <MusicStand xml={xml} marks={marks} tracks={tracks}
+      availableVerses={availableVerses} verses={selection.verses} showLyrics={selection.showLyrics!==false}
+      onChangeVerses={onChangeVerses} close={()=>setStand(false)}/>}
     <BottomSheet title={sheetTitle} open={open} onOpenChange={value=>value?setOpen(true):close()}
     trigger={<button className="more-button" disabled={disabled}>
       <Ellipsis size={18}/><span>Mehr</span></button>}>
-    {printing && !editing?<PrintOptions piece={piece} marks={marks} selection={selection} close={close}/>:
+    {printing && !editing?<PrintOptions piece={piece} marks={marks} selection={selection}
+      availableVerses={availableVerses} onChangeVerses={onChangeVerses} close={close}/>:
     configuring && editable && !legacyScan && !editing?<ScoreSignatureForm xml={piece.xml} track={selection.active??tracks[0]??''}
       trackLabel={activeTrackLabel} choir={!!activeTrackLabel} onCancel={()=>setConfiguring(false)}
       onApply={async nextXml=>{await save({...piece,xml:nextXml},marks);close()}}/>:

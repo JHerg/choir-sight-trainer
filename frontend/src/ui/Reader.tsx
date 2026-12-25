@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, Mic, Minus, Play, Plus, SlidersVertical, Square } from 'lucide-react'
+import { ArrowLeft, Mic, Minus, Play, Plus, SlidersVertical, Square, X } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
 import { audibleGain, holdDrill, mixPreset, type ChoirMode } from '../core/loopController'
-import { planPerformance, visualNotes } from '../core/performance'
+import { clampMeasureRange, planPerformance, visualNotes } from '../core/performance'
+import { formatVerseSummary, listScoreVerses, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import { pieceDefaults, pieceStore, readerDefaults, readerStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import type { Recording } from '../audio/takeRecorder'
@@ -91,8 +92,9 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
     return ()=>{closed=true}
   },[id])
   const original=useMemo(()=>readEnsemble(piece.xml,{scan:!!piece.report}),[piece])
+  const availableVerses=useMemo(()=>listScoreVerses(piece.xml),[piece.xml])
   const choir=original.tracks.length>1
-  const localStore=useMemo(()=>pieceStore(piece.id??piece.title,original),[piece,original])
+  const localStore=useMemo(()=>pieceStore(piece.id??piece.title,original,availableVerses),[piece,original,availableVerses])
   const global=usePreference(readerStore,readerDefaults)
   const local=usePreference(localStore,pieceDefaults)
   const rating=usePreference(strictnessStore,defaultStrictness)
@@ -111,7 +113,9 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
     global.change({mode})
   }
   const {octave,hint,zoom,all,showLyrics,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
-  const {trackId,transpose,from,to,custom,record}=local.value
+  const {trackId,transpose,from,to,verses,custom,record}=local.value
+  const loop=!!local.value.loop
+  const activeVerses=useMemo(()=>normalizeVerses(verses,availableVerses),[verses,availableVerses])
   const voice=(choir||piece.scanVoice?local.value.voice:undefined)??piece.scanVoice??profile?.voice??global.value.voice??'bass'
   const layout=global.value.layout??(voice==='bass'||voice==='tenor'?'bass':'treble')
   const strictness=rating.value
@@ -145,19 +149,20 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
     if (!hydrated) return original
     const ensemble=readEnsemble(piece.xml,{
       scan:!!piece.report,editing,layout:piece.builtIn?layout:undefined,voice,octave:editing?'strict':octave,
-      hints:editing?'off':degree,active:focus,all,showLyrics,transpose:editing?0:transpose,
+      hints:editing?'off':degree,active:focus,all,showLyrics,verses:editing?null:activeVerses,transpose:editing?0:transpose,
     })
     if (!friction) return ensemble
     const midi=ensemble.notes.find(n=>n.midi!==null)?.midi??original.notes.find(n=>n.midi!==null)!.midi!
     return holdDrill(midi)
-  },[piece,layout,voice,octave,degree,focus,all,showLyrics,transpose,friction,hydrated,original,editing])
+  },[piece,layout,voice,octave,degree,focus,all,showLyrics,activeVerses,transpose,friction,hydrated,original,editing])
   const ensembleMix=choir && !friction
   const selected=score.tracks.find(t=>t.id===score.active)!
   const visibleTracks=useMemo(()=>(all && ensembleMix ? score.tracks : [selected]).map(t=>t.id),[all,score,selected,ensembleMix])
   const displayedParts=useMemo(()=>piece.report && !friction ?
     (all?score.tracks:[selected]).map(t=>t.sourcePartId) : undefined,[piece,friction,all,score,selected])
   const mix=ensembleMix && custom ? custom : mixPreset(score.tracks,score.active,friction?'karaoke':'focus')
-  const lastMeasure=to??score.bars.length
+  const range=clampMeasureRange(from,to,score.bars.length)
+  const lastMeasure=range.to
   const playing=mode==='listen'||!!training||(mode==='sing'&&(choir||accompany||record))
   function selectTrack(id:string) {
     const role=score.tracks.find(t=>t.id===id)!.role
@@ -176,8 +181,16 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
     reset()
     edit(false)
     setEntryPoint(measure)
-    if (mode==='phrase_loop') local.change({from:measure,to:Math.max(measure,lastMeasure)})
+    if (mode==='phrase_loop' || range.isPartial) {
+      local.change({from:measure,to:measure>range.to?undefined:range.to})
+    }
     setIndex(Math.max(0,score.notes.findIndex(n=>n.measure>=measure)))
+  }
+  function clearRange() {
+    stopPlayback()
+    reset()
+    setEntryPoint(1)
+    local.change({from:1,to:undefined,loop:false})
   }
   async function save(next:Piece,items:ScoreAnnotation[],nextLoop?:LoopRange) {
     if (piece===next) await saveMarks(id,items)
@@ -224,7 +237,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   }
 
   function toggle(retry?:number) {
-    if (active && training) {
+    if (active && (training || (loop && !!assessment))) {
       session.current?.finishPass()
       return
     }
@@ -236,9 +249,9 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
       return
     }
     const kind=retry?'phrase_loop':training
-    const phrase=planPerformance(score,mode==='listen',
-      kind==='phrase_loop'?(retry??from):friction?1:entryPoint,
-      kind==='phrase_loop'?(retry??lastMeasure):score.bars.length)
+    const startBar=kind==='phrase_loop'?(retry??range.from):friction?1:range.isPartial?range.from:entryPoint
+    const endBar=kind==='phrase_loop'?(retry??range.to):friction?score.bars.length:range.isPartial?range.to:score.bars.length
+    const phrase=planPerformance(score,mode==='listen',startBar,endBar)
     if (!phrase.notes.some(n=>n.midi!==null)) {
       setMessage('Wähle einen Abschnitt mit mindestens einem Ton.')
       return
@@ -254,7 +267,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
     setPlayingNote(visual[0])
     const player = new ScoreSession({
       visual:visual.length===phrase.notes.length?undefined:visual,
-      notes:phrase.notes, bars:phrase.bars, bpm, voice, wait, live:live&&!rhythmOnly&&mode!=='listen', sing:setNote,
+      notes:phrase.notes, bars:phrase.bars, bpm, voice, wait, loop:!kind && !friction && loop, live:live&&!rhythmOnly&&mode!=='listen', sing:setNote,
       tracks:playing?phrase.tracks:[],focus:score.active,mode:kind,record:record&&assessment==='sing',
       mix:backing?mix:mix.map(c=>({...c,volume:0})),
       target:kind==='phrase_loop'&&ramp&&!retry?Math.max(target,bpm):undefined,
@@ -308,7 +321,13 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   const allMuted=ensembleMix && score.tracks.every((_,i)=>audibleGain(mix[i]!,mix)===0)
   const mixSummary=!ensembleMix?'Klavier':allMuted?'Alle Stimmen stumm':soloNames.length?'Solo · '+soloNames.join(', '):
     selected.label+(custom?' · Eigene Mischung':' · Fokus-Mix')
-  const exportLoop=(mode==='phrase_loop' || from>1 || lastMeasure<score.bars.length) ? {from,to:lastMeasure} : undefined
+  const exportLoop=range.isPartial ? {from:range.from,to:range.to} : undefined
+  const showLoopBadge=!training && !friction && loop
+  const showRangePill=!friction && (range.isPartial || showLoopBadge)
+  const rangeLabel=range.isPartial
+    ?(range.from===range.to?'Takt '+range.from:'Takte '+range.from+'–'+range.to)
+    :'Wiederholen'
+  const rangePillText=showLoopBadge ? rangeLabel+' · ↻' : rangeLabel
   const showRibbon = active && assessment==='sing' && ribbon && !stage?.preview
   const showStaff = active && live && !rhythmOnly && mode!=='listen' && !stage?.preview
   const showBeat = active && pulse && (pulse.lead || beatVisible)
@@ -320,12 +339,14 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
       <PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
         activeTrackLabel={choir?selected.label:undefined}
+        availableVerses={availableVerses}
+        onChangeVerses={next=>local.change({verses:normalizeVerses(next,availableVerses)})}
         audioExport={friction?undefined:{
           title:piece.title,score,mix,bpm,transpose,
           voiceLabel:ensembleMix?selected.label:undefined,
           mixSummary,loop:exportLoop,preferLoop:mode==='phrase_loop',stopPlayback,
         }}
-        selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics}}/>
+        selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics,verses:activeVerses}}/>
     </div>
     <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}
       hit={active||friction?undefined:(measure,staff,entry)=>{
@@ -348,14 +369,24 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
         {showRibbon && <PitchRibbon points={points} strictness={strictness}/>}
       </div>}
       {error || message ? <p role="alert">{error || message}</p> : report ? <AssessmentSheet report={report} recording={recording} practice={mode==='exam_run'?toggle:undefined} /> :
-        active && training && stage?.preview ? <p role="status">{reminder?'Kopfhörer empfohlen':stage.last!==undefined?'Zuletzt '+stage.last+' %':'Vorhören'} · {stage.bpm} BPM</p> :
-        showBeat && pulse ? <div className="pulse-row" data-lead={pulse.lead}>
-          {training && !pulse.lead && stage && <span>{stage.pass}. Runde · {stage.bpm} BPM</span>}
-          {pulse.lead && <span>{reminder?'Kopfhörer empfohlen':'Vorzählen'}</span>}
-          {pulse.total <= 8 ? Array.from({length:pulse.total},(_,i) =>
-            <span className="beat-number" data-current={pulse.number===i+1} key={i}>{i+1}</span>)
-            : <span>{pulse.number} / {pulse.total}</span>}
-        </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') : 'Noten werden gesetzt …'}</p>}
+        <div className="score-status-row">
+          {active && training && stage?.preview ? <p role="status">{reminder?'Kopfhörer empfohlen':stage.last!==undefined?'Zuletzt '+stage.last+' %':'Vorhören'} · {stage.bpm} BPM</p> :
+          showBeat && pulse ? <div className="pulse-row" data-lead={pulse.lead}>
+            {training && !pulse.lead && stage && <span>{stage.pass}. Runde · {stage.bpm} BPM</span>}
+            {pulse.lead && <span>{reminder?'Kopfhörer empfohlen':'Vorzählen'}</span>}
+            {pulse.total <= 8 ? Array.from({length:pulse.total},(_,i) =>
+              <span className="beat-number" data-current={pulse.number===i+1} key={i}>{i+1}</span>)
+              : <span>{pulse.number} / {pulse.total}</span>}
+          </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') + (showLyrics && activeVerses ? ' · '+formatVerseSummary(activeVerses) : '') : 'Noten werden gesetzt …'}</p>}
+          {showRangePill && (
+            <button type="button" className="range-pill"
+              aria-label="Takt-Bereich und Wiederholung zurücksetzen"
+              onClick={clearRange}>
+              <span>{rangePillText}</span>
+              <X size={15} aria-hidden="true"/>
+            </button>
+          )}
+        </div>}
       <div className="score-actions">
         <div className="mode-choice" role="group" aria-label="Übungsmodus"
           style={{ '--pill-index': wait ? 0 : 1, '--pill-count': 2 } as CSSProperties}>
@@ -381,13 +412,23 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
                 options={Object.fromEntries(score.tracks.map(t=>[t.id,t.label]))}/>
               <Switch label="Alle Stimmen zeigen" value={all} change={all=>global.change({all})}/>
             </>}
-            {mode==='phrase_loop' && <>
-              <label>Von Takt<select value={from} onChange={e=>{
-                const n=Number(e.target.value); local.change({from:n,to:n>lastMeasure?n:to})
+            {!friction && score.bars.length>1 && <>
+              <label>Von Takt<select value={range.from} onChange={e=>{
+                stopPlayback()
+                const n=Number(e.target.value)
+                local.change({from:n,to:n>lastMeasure?n:to})
+                setIndex(Math.max(0,score.notes.findIndex(note=>note.measure>=n)))
               }}>{score.bars.map((_,i)=><option key={i}>{i+1}</option>)}</select></label>
-              <label>Bis Takt<select value={lastMeasure} onChange={e=>local.change({to:Number(e.target.value)})}>
-                {score.bars.map((_,i)=>i>=from-1 && <option key={i}>{i+1}</option>)}
+              <label>Bis Takt<select value={lastMeasure} onChange={e=>{
+                stopPlayback()
+                const n=Number(e.target.value)
+                local.change({to:n>=score.bars.length?undefined:n})
+              }}>
+                {score.bars.map((_,i)=>i>=range.from-1 && <option key={i}>{i+1}</option>)}
               </select></label>
+            </>}
+            {!training && !friction && <Switch label="Abschnitt wiederholen" value={loop} change={v=>{stopPlayback();local.change({loop:v})}}/>}
+            {mode==='phrase_loop' && <>
               <Switch label="Tempo-Rampe" value={ramp} change={ramp=>global.change({ramp})}/>
               {ramp && <>
                 <label>Zieltempo<select value={Math.max(bpm,target)} onChange={e=>global.change({target:Number(e.target.value)})}>
@@ -404,6 +445,19 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
               {Array.from({length:13},(_,i)=><option key={i} value={i-6}>{i===6?'Original':(i>6?'+':'')+(i-6)+(Math.abs(i-6)===1?' Halbton':' Halbtöne')}</option>)}
             </select></label>
             <Switch label="Text anzeigen" value={showLyrics} change={showLyrics=>global.change({showLyrics})}/>
+            {showLyrics && availableVerses.length>=2 && <div className="reader-verses">
+              <span className="reader-verses-label" id="reader-verses-label">Strophen</span>
+              <div className="verse-pills" role="group" aria-labelledby="reader-verses-label">
+                <button type="button" aria-pressed={activeVerses===null} onClick={()=>local.change({verses:null})}>Alle</button>
+                {availableVerses.map(v=>(
+                  <button key={v} type="button" aria-label={'Strophe '+v}
+                    aria-pressed={activeVerses!==null && activeVerses.includes(v)}
+                    onClick={()=>local.change({verses:toggleVerse(activeVerses,v,availableVerses)})}>
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>}
             <Choice label="Zählzeiten" options={counting} value={countMode} change={countMode=>global.change({countMode})}/>
             {countMode!=='off' && <Switch label="Nur im ersten Durchlauf" value={fade} change={v=>{global.change({fade:v});setRun(1)}}/>}
             {!wait && <>

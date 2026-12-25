@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
+import { listScoreVerses, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import type { ScoreAnnotation } from '../core/types'
 import type { Piece } from '../storage/pieces'
 import { printDefaults, printStore, type PrintOrientation, type PrintSize } from '../storage/preferences'
@@ -17,7 +18,7 @@ import {
 import { usePreference } from './usePreference'
 import './print.css'
 
-export type PrintSelection=Pick<NonNullable<Parameters<typeof readEnsemble>[1]>,'active'|'all'|'layout'|'transpose'|'showLyrics'>
+export type PrintSelection=Pick<NonNullable<Parameters<typeof readEnsemble>[1]>,'active'|'all'|'layout'|'transpose'|'showLyrics'|'verses'>
 
 function annotation(mark:ScoreAnnotation) {
   if (mark.type==='bookmark') return 'Lesezeichen · '+mark.label
@@ -26,23 +27,31 @@ function annotation(mark:ScoreAnnotation) {
   return 'Atemzeichen'+(note?' nach Note '+(Number(note)+1):'')
 }
 
-export function PrintOptions({piece,marks,selection,close}:{
-  piece:Piece,marks:ScoreAnnotation[],selection:PrintSelection,close:()=>void
+export function PrintOptions({piece,marks,selection,availableVerses,onChangeVerses,close}:{
+  piece:Piece,marks:ScoreAnnotation[],selection:PrintSelection,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,close:()=>void
 }) {
   const {active,all,layout,transpose}=selection
   const printPref=usePreference(printStore,printDefaults)
   const size:PrintSize=printPref.value.size
   const orientation:PrintOrientation=printPref.value.orientation
   const sizeInfo=printSizeInfo(size)
+  const available=useMemo(()=>availableVerses??listScoreVerses(piece.xml),[availableVerses,piece.xml])
+  const [localVerses,setLocalVerses]=useState<number[]|null>(()=>normalizeVerses(selection.verses,available))
+  const verses=onChangeVerses?normalizeVerses(selection.verses,available):localVerses
   const [lyrics,setLyrics]=useState(selection.showLyrics!==false)
   const [notes,setNotes]=useState(false)
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
   const [pageCount,setPageCount]=useState<number>()
   const pages=useRef<HTMLDivElement>(null)
   const cancel=useRef<()=>void>(undefined)
+  function updateVerses(next:number[]|null) {
+    const normalized=normalizeVerses(next,available)
+    setLocalVerses(normalized)
+    onChangeVerses?.(normalized)
+  }
   const score=useMemo(()=>readEnsemble(piece.xml,{
-    active,all,layout,transpose,scan:!!piece.report,showLyrics:lyrics,hints:'off',
-  }),[piece,active,all,layout,transpose,lyrics])
+    active,all,layout,transpose,scan:!!piece.report,showLyrics:lyrics,verses:lyrics?verses:null,hints:'off',
+  }),[piece,active,all,layout,transpose,lyrics,verses])
   const heading=useMemo(()=>printHeading(score,!!all),[score,all])
 
   useEffect(()=>{
@@ -128,6 +137,19 @@ export function PrintOptions({piece,marks,selection,close}:{
     <button type="button" className="wake-row" role="switch" aria-checked={lyrics} onClick={()=>setLyrics(!lyrics)}>
       Liedtexte drucken<span className="switch"/>
     </button>
+    {lyrics && available.length>=2 && <div className="print-group">
+      <span className="print-label" id="print-verses-label">Strophen</span>
+      <div className="verse-pills" role="group" aria-labelledby="print-verses-label">
+        <button type="button" aria-pressed={verses===null} onClick={()=>updateVerses(null)}>Alle</button>
+        {available.map(v=>(
+          <button key={v} type="button" aria-label={'Strophe '+v}
+            aria-pressed={verses!==null && verses.includes(v)}
+            onClick={()=>updateVerses(toggleVerse(verses,v,available))}>
+            {v}
+          </button>
+        ))}
+      </div>
+    </div>}
     <button type="button" className="wake-row" role="switch" aria-checked={notes} onClick={()=>setNotes(!notes)}>
       Proben-Notizen drucken<span className="switch"/>
     </button>

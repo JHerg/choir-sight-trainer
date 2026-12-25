@@ -138,12 +138,64 @@
 
 .stand-hint { flex-basis: 100%; text-align: center; color: var(--text-secondary); font-size: 14px; line-height: 24px; }
 
+.stand-verse-btn {
+  border-radius: 999px;
+  padding-inline: 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.stand-verse-btn[data-active="true"],
+.stand-verse-btn[aria-expanded="true"] {
+  background: var(--glass-pill-bg);
+  border: 1px solid var(--glass-pill-border);
+  color: var(--accent-primary);
+  font-weight: 600;
+  box-shadow: var(--glass-highlight), var(--glass-pill-shadow);
+}
+
+/* Sibling layer above .stand-bar so backdrop-filter is never nested in Safari. */
+.stand-verse-popover {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  bottom: calc(80px + var(--safe-bottom));
+  width: max-content;
+  max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-radius: 22px;
+  background: var(--glass-bg-elevated);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+.stand-verse-heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 860px) {
+  .stand-bar:has(.stand-verse-btn) .stand-wake,
+  .stand-bar:has(.stand-verse-btn) .stand-btn-label { display: none; }
+}
 @media (max-width: 720px) {
   .stand-wake, .stand-btn-label { display: none; }
 }
 @media (max-width: 540px) {
   .music-stand:has([data-open=true]) .stand-page { bottom: 108px; }
   .music-stand:has(.stand-hint) .stand-page { bottom: 132px; }
+  .stand-verse-popover {
+    bottom: calc(122px + var(--safe-bottom));
+    justify-content: center;
+  }
   .stand-bar[data-open=true] {
     bottom: 0;
     left: 0;

@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.13.0',
+    date: '25.12.2026',
+    title: 'Strophen filtern & Takte wiederholen',
+    items: [
+      'Bei Liedern mit mehreren Strophen lassen sich einzelne oder mehrere Strophen gezielt ein- und ausblenden – im Notenständer, in der Partitur und beim Drucken (gemeinsame Refrains bleiben dabei automatisch sichtbar).',
+      'Jeder Takt-Bereich (von Takt bis Takt) lässt sich jetzt in allen Übe- und Anhörmodi gezielt abspielen und auf Wunsch als Endlos-Schleife wiederholen.',
+      'Aktive Takt-Bereiche und Wiederholungen bleiben pro Stück gespeichert und lassen sich direkt über die kleine Pille mit einem Tipp zurücksetzen.',
+    ],
+  },
+  {
     version: '1.12.0',
     date: '25.12.2026',
     title: 'Feinschliff & Glas-Optik',

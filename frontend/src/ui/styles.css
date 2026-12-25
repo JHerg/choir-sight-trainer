@@ -395,6 +395,40 @@ p {
   color: var(--accent-primary);
 }
 
+.verse-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.verse-pills button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums lining-nums;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.verse-pills button[aria-pressed="true"] {
+  border-color: var(--glass-pill-border);
+  color: var(--accent-primary);
+  background: var(--glass-pill-bg);
+  box-shadow: var(--glass-highlight), var(--glass-pill-shadow);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .verse-pills button {
+    transition: transform var(--dur-press) var(--ease-quiet), color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+  .verse-pills button:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+}
+
 .wake-row {
   border-top: 1px solid var(--border-subtle);
   border-radius: 0;

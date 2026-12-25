@@ -13,6 +13,7 @@ import {
   PITCH_PIPE_MIN_MIDI,
   type PitchPipeSettings,
 } from '../core/pitchPipe'
+import { listScoreVerses, normalizeVerses } from '../core/verseFilter'
 
 export interface ReaderSettings {
   layout?:ClefTrainingMode
@@ -42,6 +43,8 @@ export interface PieceSettings {
   custom?:MixerChannelState[]
   from:number
   to?:number
+  loop?:boolean
+  verses?:number[] | null
   transpose:number
   record:boolean
 }
@@ -157,13 +160,24 @@ function mixer(raw:unknown,score:Ensemble) {
   return channels
 }
 
-export function pieceSettings(raw:unknown,score:Ensemble):PieceSettings {
+function versesValue(raw:unknown, available:readonly number[]):number[] | null {
+  if (!Array.isArray(raw)) return null
+  const numbers = raw.filter((v): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1)
+  return normalizeVerses(numbers, available)
+}
+
+export function pieceSettings(raw:unknown,score:Ensemble,availableVerses?:readonly number[]):PieceSettings {
   const d=fields(raw)
   const from=number(d.from,1,score.bars.length)??1
   const trackId=score.tracks.find(track=>track.id===d.trackId)?.id
+  const loop=flag(d.loop,false)
+  const verses=versesValue(d.verses, availableVerses ?? listScoreVerses(score.xml))
   return {
     trackId, voice:voice(d.voice), custom:mixer(d.custom,score),
-    from,to:number(d.to,from,score.bars.length),transpose:number(d.transpose,-6,6)??0,record:flag(d.record),
+    from,to:number(d.to,from,score.bars.length),
+    ...(loop?{loop}:{}),
+    ...(verses?{verses}:{}),
+    transpose:number(d.transpose,-6,6)??0,record:flag(d.record),
   }
 }
 
@@ -181,7 +195,8 @@ export const pitchPipeStore=store('choir-pitch-pipe-v1',pitchPipeSettings)
 export const standStore=store('choir-stand-v1',standSettings)
 export const printStore=store('choir-print-v1',printSettings)
 export const readerStore=store('choir-reader-v1',readerSettings)
-export const pieceStore=(id:string,score:Ensemble)=>store('choir-piece-v1:'+id,data=>pieceSettings(data,score))
+export const pieceStore=(id:string,score:Ensemble,availableVerses?:readonly number[])=>
+  store('choir-piece-v1:'+id,data=>pieceSettings(data,score,availableVerses))
 
 export function cachedTheme() {
   try { return localStorage.getItem('theme')==='dark'?'dark' as const:'light' as const }
