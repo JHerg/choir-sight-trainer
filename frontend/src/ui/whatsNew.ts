@@ -7,6 +7,15 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.7.0',
+    date: '25.12.2026',
+    title: 'Audio zum Üben exportieren',
+    items: [
+      'Übe-Audiodateien (WAV) direkt über „Mehr“ → „Audio exportieren“ erstellen – genau mit deinem aktuellen Stimmen-Mix, Tempo und Transposition.',
+      'Wahlweise kompakt für Messenger (Mono) oder in voller Stereo-Qualität, für das ganze Stück oder den eingestellten Übe-Abschnitt.',
+    ],
+  },
+  {
     version: '1.6.0',
     date: '25.12.2026',
     title: 'Tonart, Taktart & Schlüssel anpassen',

@@ -39,6 +39,7 @@ it('zeigt die App-Version auf der Startseite und öffnet sowie schließt „Was 
 
   await user.click(trigger)
   expect(await screen.findByRole('heading',{name:'Was ist neu?'})).toBeTruthy()
+  expect(screen.getByText('Audio zum Üben exportieren')).toBeTruthy()
   expect(screen.getByText('Tonart, Taktart & Schlüssel anpassen')).toBeTruthy()
   expect(screen.getByText('Takte kopieren & einfügen')).toBeTruthy()
   expect(screen.getByText('Export mit Schreibschutz & neue Fassungen')).toBeTruthy()

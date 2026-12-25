@@ -46,3 +46,24 @@ export async function shareOrDownload(file:File,api:Partial<Pick<Navigator,'canS
   save(file)
   return 'downloaded'
 }
+
+export async function tryShareOrDownload(
+  file:File,
+  api:Partial<Pick<Navigator,'canShare'|'share'>>=navigator,
+  save=download,
+):Promise<'shared'|'downloaded'|'cancelled'|'needs-gesture'> {
+  const data={files:[file]}
+  try {
+    if(api.share && api.canShare?.(data)){
+      await api.share(data)
+      return 'shared'
+    }
+  } catch(error) {
+    if(error && typeof error==='object' && 'name' in error) {
+      if(error.name==='AbortError') return 'cancelled'
+      if(error.name==='NotAllowedError') return 'needs-gesture'
+    }
+  }
+  save(file)
+  return 'downloaded'
+}

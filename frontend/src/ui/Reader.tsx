@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft, Mic, Minus, Play, Plus, SlidersVertical, Square } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
-import { holdDrill, mixPreset, type ChoirMode } from '../core/loopController'
+import { audibleGain, holdDrill, mixPreset, type ChoirMode } from '../core/loopController'
 import { planPerformance, visualNotes } from '../core/performance'
 import { pieceDefaults, pieceStore, readerDefaults, readerStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
@@ -297,6 +297,17 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   const status = done ? 'Geschafft' : active ? 'Takt ' + shown?.measure :
     entryPoint>1 && !friction ? 'Ab Takt '+entryPoint : assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label
   const start = mode==='listen' ? 'Abspielen' : rhythmOnly ? (mode==='ta'?'Ta singen':'Klatschen') : 'Singen'
+  const soloNames=ensembleMix?score.tracks.filter((_,i)=>mix[i]?.solo).map(t=>t.label):[]
+  const allMuted=ensembleMix && score.tracks.every((_,i)=>audibleGain(mix[i]!,mix)===0)
+  const mixSummary=!ensembleMix?'Klavier':allMuted?'Alle Stimmen stumm':soloNames.length?'Solo · '+soloNames.join(', '):
+    selected.label+(custom?' · Eigene Mischung':' · Fokus-Mix')
+  const exportLoop=(mode==='phrase_loop' || from>1 || lastMeasure<score.bars.length) ? {from,to:lastMeasure} : undefined
+  const stopPlayback=()=>{
+    if (!active) return
+    session.current?.stop()
+    session.current=null
+    setActive(false)
+  }
   const showRibbon = active && assessment==='sing' && ribbon && !stage?.preview
   const showStaff = active && live && !rhythmOnly && !stage?.preview
   const showBeat = active && pulse && (pulse.lead || beatVisible)
@@ -308,6 +319,11 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
       <PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
         activeTrackLabel={choir?selected.label:undefined}
+        audioExport={friction?undefined:{
+          title:piece.title,score,mix,bpm,transpose,
+          voiceLabel:ensembleMix?selected.label:undefined,
+          mixSummary,loop:exportLoop,preferLoop:mode==='phrase_loop',stopPlayback,
+        }}
         selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics}}/>
     </div>
     <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}

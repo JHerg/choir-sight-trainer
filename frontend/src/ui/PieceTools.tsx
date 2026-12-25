@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Bookmark, Download, Ellipsis, Lock, Maximize, Music, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
+import { Bookmark, Download, Ellipsis, FileAudio, Lock, Maximize, Music, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
 import type { LoopRange } from '../core/choirEditor'
 import type { ScoreAnnotation } from '../core/types'
 import { editablePiece, ownPiece, type Piece } from '../storage/pieces'
+import { AudioExportForm, type AudioExportConfig } from './AudioExportForm'
 import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
 import { PrintOptions, type PrintSelection } from './PrintOptions'
@@ -21,19 +22,20 @@ export interface Tools {
   save:(next:Piece,marks:Mark[],loop?:LoopRange)=>Promise<void>
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,xml,tracks,activeTrackLabel}:Tools & {
-  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,xml:string,tracks:string[],activeTrackLabel?:string
+export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,xml,tracks,activeTrackLabel,audioExport}:Tools & {
+  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig
 }) {
   const [open,setOpen]=useState(false)
   const [stand,setStand]=useState(false)
   const [printing,setPrinting]=useState(false)
   const [configuring,setConfiguring]=useState(false)
+  const [exportingAudio,setExportingAudio]=useState(false)
   const [exportMode,setExportMode]=useState<'share'|'download'>()
   const [error,setError]=useState('')
   const own=ownPiece(piece)
   const editable=editablePiece(piece)
   const shareable=!piece.builtIn
-  function close() {setPrinting(false);setConfiguring(false);setExportMode(undefined);setError('');setOpen(false)}
+  function close() {setPrinting(false);setConfiguring(false);setExportingAudio(false);setExportMode(undefined);setError('');setOpen(false)}
   function runExport(mode:'share'|'download',readOnly?:boolean) {
     const file=musicFile(piece,readOnly===undefined?undefined:{readOnly})
     setExportMode(undefined)
@@ -46,7 +48,7 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       .then(()=>setOpen(false))
       .catch(()=>setError('Die Datei konnte nicht gespeichert werden.'))
   }
-  const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
+  const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportingAudio?'Audio exportieren':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
   return <>
     {stand && !editing && <MusicStand xml={xml} marks={marks} tracks={tracks} close={()=>setStand(false)}/>}
     <BottomSheet title={sheetTitle} open={open} onOpenChange={value=>value?setOpen(true):close()}
@@ -56,6 +58,7 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
     configuring && editable && !legacyScan && !editing?<ScoreSignatureForm xml={piece.xml} track={selection.active??tracks[0]??''}
       trackLabel={activeTrackLabel} choir={!!activeTrackLabel} onCancel={()=>setConfiguring(false)}
       onApply={async nextXml=>{await save({...piece,xml:nextXml},marks);close()}}/>:
+    exportingAudio && !editing && audioExport?<AudioExportForm config={audioExport} onCancel={()=>setExportingAudio(false)}/>:
     exportMode?<div className="piece-menu export-choice">
       <p>Wähle die Fassung für die Weitergabe:</p>
       <button className="export-option" onClick={()=>runExport(exportMode,false)}>
@@ -76,6 +79,9 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       </button>}
       {!editing && <button className="piece-row" onClick={()=>setPrinting(true)}>
         <Printer size={20}/><span>Drucken / PDF</span>
+      </button>}
+      {!editing && audioExport && <button className="piece-row" onClick={()=>setExportingAudio(true)}>
+        <FileAudio size={20}/><span>Audio exportieren</span>
       </button>}
       {legacyScan ? <p>Für Korrekturen und weitere Seiten bitte dieses ältere Stück neu scannen. Der Export enthält den ursprünglichen Scan.</p> :
       <button className="piece-row" aria-pressed={editing} onClick={()=>{edit(!editing);setOpen(false)}}>
