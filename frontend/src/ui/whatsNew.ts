@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.8.0',
+    date: '25.12.2026',
+    title: 'Klarere Noten & ruhigeres Anhören',
+    items: [
+      'Reines Anhören im Modus „Im Takt“ startet jetzt ohne Mikrofon – für klaren Klang und ruhige Proben auf Smartphone und Tablet.',
+      'Achtel-, Sechzehntelnoten und Triolen werden in Partitur, Editor, Druck und Export automatisch sauber mit Balken verbunden.',
+      'Haltebogen und Bindebogen sind im Editor klarer erklärt; Bindebögen klingen jetzt weich gebunden und können über mehrere Töne gespannt werden.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '25.12.2026',
     title: 'Audio zum Üben exportieren',

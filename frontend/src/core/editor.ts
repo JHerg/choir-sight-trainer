@@ -1,5 +1,6 @@
 import { automaticRest, musicTree, scoreTicks, type XmlElement as Node } from './musicXmlParser'
 import { appendChoirBar } from './choirEditor'
+import { beamMeasureAt } from './beaming'
 import { detachExpression } from './expression'
 import type { ClefType, OmrQualityReport, ScoreAnnotation } from './types'
 
@@ -320,6 +321,7 @@ export function splitTriplet(xml:string,at:Selection) {
   }
   writeTriplet([note,middle,last],event.beats===1?.5:1,divisions*factor)
   bar.splice(bar.findIndex(n=>n.note===note)+1,0,{note:middle},{note:last})
+  beamMeasureAt(root,lane.partIndex,at.measure-1,lane.voice,lane.staff)
   return build(root)
 }
 
@@ -362,6 +364,7 @@ function editTriplet(xml:string,at:Selection,info:ReturnType<typeof open>,group:
     writeTriplet(notes,base,divisions)
     adjustBackup(bar,bar.findIndex(n=>n.note===note),delta*divisions)
   }
+  beamMeasureAt(root,lane.partIndex,at.measure-1,lane.voice,lane.staff)
   return build(root)
 }
 
@@ -405,12 +408,14 @@ export function correct(xml:string, at:Selection, change:Change) {
       const source=pitchOf(note)
       replacePitch(note,pitchOf(other.note),fifths)
       replacePitch(other.note,source,open(xml,{...at,track:change.swap}).fifths)
+      beamMeasureAt(root,partner.partIndex,at.measure-1,partner.voice,partner.staff)
     }
   }
   if (!chord && next!==beats) {
     const after=leader && change.remove ? Number(text(following,'duration')) : next*divisions*factor
     adjustBackup(bar,position,Math.round(after-beats*divisions*factor))
   }
+  beamMeasureAt(root,lane.partIndex,at.measure-1,lane.voice,lane.staff)
   return build(root)
 }
 
@@ -447,6 +452,7 @@ export function insertNote(xml:string,at:Selection,pitch:Pitch|null,beats:number
   replacePitch(note,pitch,fifths,explicit)
   bar.splice(position,0,{note})
   adjustBackup(bar,position,units)
+  beamMeasureAt(root,lane.partIndex,at.measure-1,lane.voice,lane.staff)
   return build(root)
 }
 

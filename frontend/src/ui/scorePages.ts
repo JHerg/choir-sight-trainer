@@ -37,6 +37,7 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
     backend:'svg',autoResize:false,disableCursor:true,drawTitle:false,drawCredits:false,
     drawSubtitle:false,drawComposer:false,drawLyricist:false,drawPartNames:ensemble,
     drawPartAbbreviations:ensemble,drawMeasureNumbers:true,drawMeasureNumbersOnlyAtSystemStart:true,
+    autoBeam:true,autoBeamOptions:{beam_rests:false,maintain_stem_directions:false},
     stretchLastSystemLine:true,newSystemFromXML:false,newPageFromXML:false,newSystemFromNewPageInXML:false,
     coloringEnabled:false,defaultColorMusic:ink,defaultColorLabel:ink,
   })

@@ -435,7 +435,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             current.shared?'Gemeinsamer Liedtext für mehrere Stimmen.':
             'Leertaste für ein Wortende · Bindestrich für die nächste Silbe'):
             tab==='Vortrag'?(!item?'Note oder Pause im Takt auswählen':pitch?
-              pitchName(pitch)+' · Bögen bis zur Folgenote · Erneut tippen zum Entfernen':'Pause · Fermate oder Wiederholung wählen'):
+              pitchName(pitch)+' · Erneut tippen zum Entfernen':'Pause · Fermate oder Wiederholung wählen'):
             reasons.length?reasons.join(' · '):
             notes && group?(group.base===.5?'Achteltriole':'Vierteltriole')+' · Wert gilt für alle drei':
             notes && canSplit?(item.beats===1?'Triole teilt in drei Achtel':'Triole teilt in drei Viertel'):
@@ -518,7 +518,12 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
         </div>}
         {tab==='Vortrag' && editable && <ExpressionPanel key={track+':'+measure+':'+index}
           signs={signs} at={cursor} pitched={!!pitch} undo={undoButton}
-          apply={(kind,target)=>change(()=>({xml:changeExpression(xml,cursor,kind,target)}))}/>}
+          apply={(kind,target)=>{
+            const addingSamePitchSlur=kind==='slur' && !signs.slur && (target??1)===1 && signs.samePitchNext
+            if (change(()=>({xml:changeExpression(xml,cursor,kind,target)})) && addingSamePitchSlur) {
+              notify('Tipp: Gleiche Töne verbindest du ohne neuen Anschlag mit dem Haltebogen.')
+            }
+          }}/>}
         {textMode && (current?<LyricPanel input={input} verse={state.verse} verses={verses}
           position={track+':'+measure+':'+current.at.index} value={word} present={!!current.syllable}
           previous={position>0} next={position<entries.length-1}

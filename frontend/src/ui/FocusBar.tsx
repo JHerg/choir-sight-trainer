@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ClefType } from '../core/types'
+import { computeFocusBeams } from '../core/beaming'
 import { type inspectBar, noteValue, pitchName, staffPitch, staffStep } from '../core/editor'
 import { BassClef, TrebleClef } from './MiniStaff'
 import { Barline, FocusSigns, signLayout, type FocusSignsData } from './FocusSigns'
@@ -16,7 +17,7 @@ export function Signature({clef,fifths}:{clef:ClefType,fifths:number}) {
 }
 
 // Coordinates in units of one staff space. The same figures label the toolbar.
-export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:boolean}) {
+export function Glyph({beats,rest,down=false,beamed=false}:{beats:number,rest:boolean,down?:boolean,beamed?:boolean}) {
   const {base,dots}=noteValue(beats)
   return <g fill="currentColor">
     {rest ? base>=2?<rect x="-.6" y={base===2?'-.5':'-1'} width="1.2" height=".5"/>:
@@ -27,9 +28,9 @@ export function Glyph({beats,rest,down=false}:{beats:number,rest:boolean,down?:b
       </g>:
       <g transform={down?'rotate(180)':undefined}>
         <ellipse rx={base>=4?.76:.6} ry=".4" transform="rotate(-20)" fill={base>=2?'var(--bg-canvas)':'currentColor'} stroke="currentColor" strokeWidth=".14"/>
-        {base<4 && <path d="M.56-.1V-2.85" stroke="currentColor" strokeWidth=".12"/>}
-        {base<1 && <path d="M.5-2.86C.75-2.15 1.86-1.78 1.1-.72Q1.44-1.68.5-1.96Z"/>}
-        {base<=.25 && <path d="M.5-2.08C.78-1.41 1.87-1.1 1.16-.16Q1.4-.97.5-1.26Z"/>}
+        {!beamed && base<4 && <path d="M.56-.1V-2.85" stroke="currentColor" strokeWidth=".12"/>}
+        {!beamed && base<1 && <path d="M.5-2.86C.75-2.15 1.86-1.78 1.1-.72Q1.44-1.68.5-1.96Z"/>}
+        {!beamed && base<=.25 && <path d="M.5-2.08C.78-1.41 1.87-1.1 1.16-.16Q1.4-.97.5-1.26Z"/>}
       </g>}
     {dots>=1 && <circle cx={dots===2?'.96':'1'} cy="-.28" r={dots===2?'.13':'.14'}/>}
     {dots===2 && <circle cx="1.36" cy="-.28" r=".13"/>}
@@ -67,6 +68,16 @@ export function FocusBar({bar,signs,selected,writable,space,onTap,captions,refer
     // Break only between complete groups, even with a trailing insertion slot.
     const before=crossing.start,after=before+3
     count=before>0 && (after>=columns.length || count-before===1)?before:after
+  } else if (split && count<columns.length) {
+    // Prefer breaking between complete beam groups when wrapping dense bars onto two rows.
+    const beam=computeFocusBeams(columns,bar.expected||4,bar.unit||4)
+      .find(g=>g.items[0]!.index<count && g.items.at(-1)!.index>=count)
+    if (beam) {
+      const before=beam.items[0]!.index,after=beam.items.at(-1)!.index+1
+      if (before>0 || after<columns.length) {
+        count=before>0 && (after>=columns.length || count-before<=after-count)?before:after
+      }
+    }
   }
   const rows=count<columns.length?2:1
   return <div className="focus-staves" ref={host}>
@@ -108,6 +119,22 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
   const total=Math.max(size.width,header+width*columns.length+tail)
   const center=(i:number)=>header+width*(i+.5)
   const scale=Math.min(2*step,width/2.95,36)
+  const beamGroups=computeFocusBeams(columns,bar.expected||4,bar.unit||4)
+  const beamed=new Map<number,{down:boolean}>()
+  const groupLayouts=beamGroups.map(group=>{
+    const avg=group.items.reduce((sum,it)=>sum+(lines[it.index]??4),0)/group.items.length
+    const down=avg>=4
+    for (const it of group.items) beamed.set(it.index,{down})
+    return {group,down}
+  })
+  const colGeom=columns.map((item,i)=>{
+    const x=center(i)
+    const sign=item?.explicit && item.pitch?['𝄫','♭','♮','♯','𝄪'][item.pitch.alter+2]:''
+    const doubleDot=!!item && !item.triplet && noteValue(item.beats).dots===2
+    const noteScale=sign && doubleDot ? Math.min(scale,width/4) : sign ? Math.min(scale,width/3.65) : doubleDot ? Math.min(scale,width/3.35) : scale
+    const shiftX=(sign?noteScale*.22:0)-(doubleDot?noteScale*.14:0)
+    return {x,nx:x+shiftX,sign,noteScale}
+  })
   const activeGroup=columns[selected]?.triplet
   const groupStart=activeGroup && activeGroup.start-offset
   useLayoutEffect(()=>{
@@ -139,25 +166,22 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
           <Signature clef={clef} fifths={fifths}/>
         </g>
         {columns.map((item,i)=>{
-          const x=center(i)
+          const {x,nx,sign,noteScale}=colGeom[i]!
           const line=lines[i]??4
-          const sign=item?.explicit && item.pitch?['𝄫','♭','♮','♯','𝄪'][item.pitch.alter+2]:''
           const active=selected===i
           const caption=captions?.[i]
           const fontSize=Math.min(20,Math.max(14,(width-14)/Math.max(1,(caption?.length??0)*.62)))
-          const doubleDot=!!item && !item.triplet && noteValue(item.beats).dots===2
-          const noteScale=sign && doubleDot ? Math.min(scale,width/4) : sign ? Math.min(scale,width/3.65) : doubleDot ? Math.min(scale,width/3.35) : scale
-          const shiftX=(sign?noteScale*.22:0)-(doubleDot?noteScale*.14:0)
+          const beam=beamed.get(i)
           return <g key={i} color={active||!item?'var(--accent-primary)':'currentColor'}>
             {(active||!item) && <rect x={x-width/2+3} y={top} width={width-6} height={Math.max(0,bottom-top)} rx="14" fill="currentColor"
               fillOpacity={active?.12:.035} stroke="currentColor" strokeOpacity=".65" strokeDasharray={item?undefined:'5 6'}/>}
-            {item ? <g transform={'translate('+(x+shiftX)+' '+y(line)+') scale('+noteScale+')'}>
+            {item ? <g transform={'translate('+nx+' '+y(line)+') scale('+noteScale+')'}>
               {sign && <text x="-.75" y=".57" fontSize="1.9" fill="currentColor" textAnchor="end">{sign}</text>}
               {Array.from({length:Math.floor(Math.abs(line-4)/2)-2},(_,j)=>{
                 const ledger=line<0?-2-j*2:10+j*2
                 return <path key={j} stroke="currentColor" strokeWidth=".07" d={'M-.85 '+((y(ledger)-y(line))/noteScale)+'h1.7'}/>
               })}
-              <Glyph beats={item.triplet?.base??item.beats} rest={!item.pitch} down={line>=4}/>
+              <Glyph beats={item.triplet?.base??item.beats} rest={!item.pitch} down={beam?beam.down:line>=4} beamed={!!beam}/>
             </g>:<path d={'M'+(x-10)+' '+middle+'h20m-10 -10v20'} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>}
             {caption && <text className="focus-syllable" x={x} y={height-guideHeight-10} textAnchor="middle"
               fontSize={fontSize} fill="currentColor" fontWeight={active?650:450}
@@ -166,6 +190,45 @@ function StaffRow({bar,signs,columns,offset,size,writable,selected,onTap,caption
               <ellipse cx={x} cy={y(hint.line)} rx={scale*.6} ry={scale*.42} fill="var(--accent-primary)" opacity=".48"/>
               <text x={x} y={hint.line>4?height-guideHeight-8:21} textAnchor="middle" fill="var(--accent-primary)" fontSize="16">{pitchName(staffPitch(hint.line,clef,fifths))}</text>
             </g>}
+          </g>
+        })}
+        {groupLayouts.map(({group,down},gi)=>{
+          const pts=group.items.map(it=>{
+            const g=colGeom[it.index]!
+            const ny=y(lines[it.index]??4)
+            return {
+              index:it.index,
+              sx:g.nx+(down?-.56:.56)*g.noteScale,
+              sy:ny+(down?.1:-.1)*g.noteScale,
+              ny,
+              ns:g.noteScale,
+            }
+          })
+          const sxByIndex=new Map(pts.map(p=>[p.index,p.sx]))
+          const stemW=Math.max(1.4,.12*scale)
+          const beamH=Math.max(3.2,.34*scale)
+          const rawBeamY=down
+            ? Math.max(...pts.map(p=>p.ny+2.85*p.ns))
+            : Math.min(...pts.map(p=>p.ny-2.85*p.ns))
+          const beamY=Math.max(top+beamH/2+2,Math.min(bottom-beamH/2-2,rawBeamY))
+          const y2=beamY+(down?-1:1)*beamH*1.65
+          const firstX=pts[0]!.sx-stemW/2
+          const lastX=pts.at(-1)!.sx+stemW/2
+          const hookW=Math.min(16,Math.max(8,width*.28))
+          return <g key={gi} data-sign="beam" pointerEvents="none">
+            {pts.map(p=><line key={p.index} x1={p.sx} y1={p.sy} x2={p.sx} y2={beamY}
+              stroke={selected===p.index?'var(--accent-primary)':'currentColor'} strokeWidth={stemW}/>)}
+            <rect x={firstX} y={beamY-beamH/2} width={Math.max(stemW,lastX-firstX)} height={beamH} fill="currentColor" rx=".6"/>
+            {group.level2Spans.map((span,si)=>{
+              const x1=(sxByIndex.get(span.from)??firstX)-stemW/2
+              const x2=(sxByIndex.get(span.to)??lastX)+stemW/2
+              return <rect key={'s'+si} x={x1} y={y2-beamH/2} width={Math.max(stemW,x2-x1)} height={beamH} fill="currentColor" rx=".6"/>
+            })}
+            {group.level2Hooks.map((hook,hi)=>{
+              const sx=sxByIndex.get(hook.index)??firstX
+              const hx=hook.direction==='forward'?sx-stemW/2:sx+stemW/2-hookW
+              return <rect key={'h'+hi} x={hx} y={y2-beamH/2} width={hookW} height={beamH} fill="currentColor" rx=".6"/>
+            })}
           </g>
         })}
         <FocusSigns layout={layout} groups={groups} offset={offset} x={center} start={header} end={total-tail} top={top} bottom={bottom}/>

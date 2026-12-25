@@ -194,8 +194,13 @@ function open(xml:string,at:Selection) {
 }
 
 export function expressionAt(xml:string,at:Selection) {
-  const {starting,targets,all,links,has}=open(xml,at)
+  const {here,starting,targets,all,links,has}=open(xml,at)
   const span=starting('wedge')
+  const slurSpan=starting('slur')
+  const tieSpan=starting('tie')
+  const nextTarget=targets[0]
+  const samePitchNext=!!here && here.note.some(n=>n.pitch) && !!nextTarget &&
+    all[all.indexOf(here)+1]===nextTarget && nextTarget.measure<=here.measure+1 && pitch(here)===pitch(nextTarget)
   // The focus staff needs the whole written measure, even when the editor
   // has no active note. A null endpoint continues across a barline.
   const symbols=all.filter(p=>p.measure===at.measure).map(p=>{
@@ -212,7 +217,9 @@ export function expressionAt(xml:string,at:Selection) {
   }))
   return {
     symbols,spans,
-    tie:!!starting('tie'),slur:!!starting('slur'),fermata:!!symbols[at.index]?.fermata,
+    tie:!!tieSpan,canTie:!!tieSpan || samePitchNext,samePitchNext,
+    slur:!!slurSpan,slurEnd:slurSpan?targets.indexOf(slurSpan.to)+1:1,
+    fermata:!!symbols[at.index]?.fermata,
     forward:has('forward'),backward:has('backward'),
     dynamic:symbols[at.index]?.dynamic,
     wedge:span && attr(wedge(span.start)!,'type'),end:span?targets.indexOf(span.to)+1:1,
@@ -246,7 +253,8 @@ export function changeExpression(xml:string,at:Selection,kind:Expression,target=
   const existing=starting(link)
   if (existing) {
     removePair(existing)
-    if (link!=='wedge' || (kind===attr(wedge(existing.start)!,'type') && existing.to===targets[target-1])) return build(root)
+    if (link==='tie' || (link==='slur' && existing.to===targets[target-1]) ||
+      (link==='wedge' && kind===attr(wedge(existing.start)!,'type') && existing.to===targets[target-1])) return build(root)
   }
   const end=targets[link==='tie'?0:target-1]
   if (!end) throw Error('Bitte zuerst eine Folgenote einfügen.')

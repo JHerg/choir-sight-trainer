@@ -210,7 +210,7 @@ export class ScoreSession {
       draw()
     } catch {
       this.end(this.microphone && !this.context
-        ? 'Bitte erlaube den Mikrofonzugriff über HTTPS oder spiele im Takt ohne Live-Anzeige.'
+        ? 'Bitte erlaube den Mikrofonzugriff über HTTPS oder nutze „Im Takt“ zum reinen Anhören.'
         : 'Die Wiedergabe konnte nicht starten. Bitte versuche es erneut.')
     }
   }

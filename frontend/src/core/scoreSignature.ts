@@ -1,4 +1,5 @@
 import { automaticRest, musicTree, type XmlElement as Node } from './musicXmlParser'
+import { beamMeasureRow } from './beaming'
 import { completeChoir } from './choirEditor'
 import type { ClefType } from './types'
 
@@ -366,6 +367,7 @@ export function updateScoreSignature(xml: string, patch: ScoreSignaturePatch): s
             row.splice(restIdx, 1, { note: nextBody })
           }
         }
+        beamMeasureRow(row, currentDiv, parsedMeter.beats, parsedMeter.beatType)
       }
     }
   }

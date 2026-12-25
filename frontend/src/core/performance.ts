@@ -109,6 +109,7 @@ export function planPerformance(score:Ensemble,expressive:boolean,from=1,to=scor
           last.segments??=[{...last}]
           last.segments.push(segment)
           last.durationBeats+=segment.durationBeats
+          last.slurred=segment.slurred
         } else notes.push(segment)
         previous=segment
       }

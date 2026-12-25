@@ -64,6 +64,7 @@ export interface ReadingNote extends TargetNote {
   segments?:ReadingNote[]
   tieStart?:boolean
   tieStop?:boolean
+  slurred?:boolean
   fermata?:boolean
   dynamic?:string
   wedges?:string[]
@@ -167,6 +168,7 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
   const rate=source.includes('time-modification')?scoreTicks(measures):1
   let divisions = 1, position = 0, cursor = 0, tonic = 0, fifths = 0, lower = false, clefShift = 0
   let voice = ''
+  const activeSlurs = new Set<string>()
   for (const [index, bar] of measures.entries()) {
     const measure = children([bar],'measure')
     // The single-line reader receives one isolated voice in written order.
@@ -240,8 +242,14 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
       }
       const notation=children(note,'notations')
       if (notation.some(n=>n.fermata)) target.fermata=true
-      if (note.some(n=>n.tie && attr(n,'type')==='start')) target.tieStart=true
-      if (note.some(n=>n.tie && attr(n,'type')==='stop')) target.tieStop=true
+      if (note.some(n=>n.tie && attr(n,'type')==='start') || notation.some(n=>n.tied && attr(n,'type')==='start')) target.tieStart=true
+      if (note.some(n=>n.tie && attr(n,'type')==='stop') || notation.some(n=>n.tied && attr(n,'type')==='stop')) target.tieStop=true
+      if (!rest) {
+        const slurs=notation.filter(n=>n.slur)
+        for (const s of slurs) if (attr(s,'type')==='stop') activeSlurs.delete(attr(s,'number')||'1')
+        for (const s of slurs) if (attr(s,'type')==='start') activeSlurs.add(attr(s,'number')||'1')
+        if (activeSlurs.size>0) target.slurred=true
+      }
       const lyric = text(children(note,'lyric'),'text')
       if (settings.showLyrics===false || rest) {
         for (let i=note.length-1;i>=0;i--) if (note[i]!.lyric) note.splice(i,1)
@@ -265,6 +273,7 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
         previous.segments??=[{...previous}]
         previous.segments.push(target)
         previous.durationBeats += duration
+        previous.slurred = target.slurred
       } else notes.push(target)
       barInfo.entries.push({beat:(position-start)/rate,id:notes.at(-1)!.id})
       position += rate===1?duration:Number(text(note,'duration'))*(rate/divisions)

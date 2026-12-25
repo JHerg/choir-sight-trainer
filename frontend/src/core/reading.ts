@@ -53,7 +53,7 @@ export class ScoreClock {
       time: origin + n.beatStart * 60 / bpm,
       duration: n.durationBeats * 60 / bpm,
       midi: n.midi,
-      ...('segments' in n && n.segments?{tied:true}:{}),
+      ...(('segments' in n && n.segments) || ('slurred' in n && n.slurred) ? {tied:true} : {}),
     }))
     const last = this.events.at(-1)!
     this.end = last.time + last.duration

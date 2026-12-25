@@ -195,6 +195,10 @@
   background-color: var(--bg-canvas); text-overflow: ellipsis;
 }
 .expression-panel strong { font: 600 20px Georgia, serif; }
+.expression-hint {
+  margin: 0; font-size: 13px; line-height: 1.35; color: var(--text-secondary);
+  text-align: center; text-wrap: balance;
+}
 .bar-rows .bar-pitch { grid-template-columns: minmax(44px,1fr) minmax(72px,1.7fr) repeat(4, minmax(44px,1fr)); }
 .bar-rows .bar-actions { grid-template-columns: .8fr 1fr 1fr 1.2fr; }
 .bar-actions button[aria-pressed=true]:disabled { opacity: 1; }

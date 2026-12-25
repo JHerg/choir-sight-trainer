@@ -126,8 +126,9 @@ export class ChoirMixer {
       for (const note of track.notes) {
         if (note.midi===null) continue
         const time=origin+note.beatStart*60/bpm
-        const tied='segments' in note && !!(note as {segments?:unknown[]}).segments
-        const duration=note.durationBeats*60/bpm*(tied?1:.96)
+        const legato=('segments' in note && !!(note as {segments?:unknown[]}).segments) ||
+          ('slurred' in note && !!(note as {slurred?:boolean}).slurred)
+        const duration=note.durationBeats*60/bpm*(legato?1:.96)
         instrument.start({note:note.midi,time,duration,velocity})
       }
     }

@@ -12,11 +12,12 @@ interface Props {
 
 export function ExpressionPanel({signs,at,pitched,apply,undo}:Props) {
   const [target,setTarget]=useState(1)
-  const end=signs.wedge?signs.end:target
+  const end=signs.wedge?signs.end:signs.slur?signs.slurEnd:target
   return <div className="bar-rows expression-panel">
+    <p className="expression-hint">Haltebogen = gleicher Ton durchgehalten · Bindebogen = verschiedene Töne gebunden</p>
     <div>
-      <button disabled={!pitched} aria-pressed={signs.tie} onClick={()=>apply('tie')}>Haltebogen</button>
-      <button disabled={!pitched} aria-pressed={signs.slur} onClick={()=>apply('slur')}>Bindebogen</button>
+      <button disabled={!pitched || !signs.canTie} aria-pressed={signs.tie} onClick={()=>apply('tie')}>Haltebogen</button>
+      <button disabled={!pitched || (!signs.slur && !signs.targets.length)} aria-pressed={signs.slur} onClick={()=>apply('slur',end)}>Bindebogen</button>
       <button disabled={at.index<0} aria-pressed={signs.fermata} onClick={()=>apply('fermata')}>Fermate</button>
     </div>
     <div>
@@ -42,10 +43,11 @@ export function ExpressionPanel({signs,at,pitched,apply,undo}:Props) {
           </svg>
           {kind==='crescendo'?'Lauter':'Leiser'}
         </button>)}
-      <select aria-label="Zielnote der Gabel" disabled={!pitched||!signs.targets.length} value={end}
+      <select aria-label="Zielnote für Bogen und Gabel" disabled={!pitched||!signs.targets.length} value={end}
         onChange={e=>{
           const next=Number(e.target.value)
           if (signs.wedge==='crescendo'||signs.wedge==='diminuendo') apply(signs.wedge,next)
+          else if (signs.slur) apply('slur',next)
           setTarget(next)
         }}>
         {!signs.targets.length && <option>Zielnote</option>}

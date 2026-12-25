@@ -99,7 +99,14 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   const [profile,setProfile]=useState<VoiceSettings>()
   const [audition,setAudition] = useState(!!preview)
   const mode = audition ? 'listen' : global.value.mode
+  function stopPlayback() {
+    if (!session.current && !active) return
+    session.current?.stop()
+    session.current = null
+    setActive(false)
+  }
   function selectMode(mode:typeof global.value.mode) {
+    stopPlayback()
     setAudition(false)
     global.change({mode})
   }
@@ -247,8 +254,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
     setPlayingNote(visual[0])
     const player = new ScoreSession({
       visual:visual.length===phrase.notes.length?undefined:visual,
-      notes:phrase.notes, bars:phrase.bars, bpm, voice, wait, live:live&&!rhythmOnly, sing:setNote,
-      tracks:playing?phrase.tracks:[],focus:score.active,mode:kind,record,
+      notes:phrase.notes, bars:phrase.bars, bpm, voice, wait, live:live&&!rhythmOnly&&mode!=='listen', sing:setNote,
+      tracks:playing?phrase.tracks:[],focus:score.active,mode:kind,record:record&&assessment==='sing',
       mix:backing?mix:mix.map(c=>({...c,volume:0})),
       target:kind==='phrase_loop'&&ramp&&!retry?Math.max(target,bpm):undefined,
       assessment, strictness, click:click&&!wait, subdivision, latency:profile?.offset??60,
@@ -302,14 +309,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   const mixSummary=!ensembleMix?'Klavier':allMuted?'Alle Stimmen stumm':soloNames.length?'Solo · '+soloNames.join(', '):
     selected.label+(custom?' · Eigene Mischung':' · Fokus-Mix')
   const exportLoop=(mode==='phrase_loop' || from>1 || lastMeasure<score.bars.length) ? {from,to:lastMeasure} : undefined
-  const stopPlayback=()=>{
-    if (!active) return
-    session.current?.stop()
-    session.current=null
-    setActive(false)
-  }
   const showRibbon = active && assessment==='sing' && ribbon && !stage?.preview
-  const showStaff = active && live && !rhythmOnly && !stage?.preview
+  const showStaff = active && live && !rhythmOnly && mode!=='listen' && !stage?.preview
   const showBeat = active && pulse && (pulse.lead || beatVisible)
   return <main className="reader" data-playing={active}>
     <div className="score-head">
@@ -433,7 +434,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
               <output>{bpm} BPM</output>
               <button className="icon-button" aria-label="Schneller" disabled={bpm>=160} onClick={() => global.change({bpm:bpm+4})}><Plus size={18}/></button>
             </div>}
-            {!rhythmOnly && <Switch label="Live-Notensystem" value={live} change={live=>global.change({live})}/>}
+            {!rhythmOnly && mode!=='listen' && <Switch label="Live-Notensystem" value={live} change={live=>global.change({live})}/>}
             {saveError && <p role="status">Die Auswahl gilt nur für diese Sitzung.</p>}
             <button className="restore-options" onClick={restore}>Standard wiederherstellen</button>
           </fieldset>

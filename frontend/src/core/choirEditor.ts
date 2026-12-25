@@ -1,4 +1,5 @@
 import {automaticRest,musicTree,type XmlElement as Node} from './musicXmlParser'
+import {beamMeasureAt} from './beaming'
 import {detachExpression,splitTiesAtMeasure,stripBoundaryExpressions} from './expression'
 import type {OmrQualityReport,ScoreAnnotation} from './types'
 
@@ -425,6 +426,7 @@ export function pasteBar(xml:string,at:{track:string,measure:number},clip:BarCli
   if (parts.length===1 && !cloned.length) {
     barNode[':@']={...barNode[':@'] as Record<string,string>,'@_id':'chorraum-bar-0-'+(at.measure-1)}
   }
+  beamMeasureAt(root,lane.partIndex,at.measure-1,lane.voice,lane.staff)
   return completeChoir(build(root))
 }
 
