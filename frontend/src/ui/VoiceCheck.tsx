@@ -14,6 +14,7 @@ import { Reader } from './Reader'
 import { ScoreIllustration } from './ScoreIllustration'
 import { useVoiceCheck } from './useVoiceCheck'
 import { useScreenWakeLock } from './useScreenWakeLock'
+import { APP_VERSION, RELEASES } from './whatsNew'
 import './voice.css'
 
 const labels = { bass: 'Bass', tenor: 'Tenor', alto: 'Alt', soprano: 'Sopran' }
@@ -151,6 +152,32 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
             <button className="secondary-action" onClick={() => setPractice(true)}>
               <Piano size={18} />Einsingen
             </button>
+          </div>
+        )}
+        {!active && (
+          <div className="version-footer">
+            <span>Version {APP_VERSION}</span>
+            <span aria-hidden="true">·</span>
+            <BottomSheet title="Was ist neu?" trigger={
+              <button type="button" className="whats-new-trigger" aria-label={'Was ist neu in Version ' + APP_VERSION}>
+                Was ist neu?
+              </button>
+            }>
+              <div className="whats-new-list">
+                {RELEASES.map(release => (
+                  <section className="release-card" key={release.version}>
+                    <div className="release-meta">
+                      <span className="release-version">Version {release.version}</span>
+                      <time>{release.date}</time>
+                    </div>
+                    <h3>{release.title}</h3>
+                    <ul>
+                      {release.items.map(item => <li key={item}>{item}</li>)}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </BottomSheet>
           </div>
         )}
         {!active && (

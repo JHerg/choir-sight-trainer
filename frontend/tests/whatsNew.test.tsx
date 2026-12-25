@@ -1,0 +1,49 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import pkg from '../package.json'
+import { VoiceCheck } from '../src/ui/VoiceCheck'
+import { APP_VERSION, RELEASES } from '../src/ui/whatsNew'
+
+vi.mock('idb-keyval',()=>({entries:vi.fn(async()=>[]),get:vi.fn(async()=>undefined),set:vi.fn(async()=>{})}))
+
+afterEach(()=>{
+  cleanup()
+})
+
+it('hält Versionsdaten vollständig, nicht leer und synchron mit package.json',()=>{
+  expect(RELEASES.length).toBeGreaterThanOrEqual(4)
+  expect(APP_VERSION).toBe(RELEASES[0]!.version)
+  expect(APP_VERSION).toBe(pkg.version)
+  for (const release of RELEASES) {
+    expect(release.version).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(release.date).toMatch(/^\d{2}\.\d{2}\.\d{4}$/)
+    expect(release.title.trim().length).toBeGreaterThan(0)
+    expect(release.items.length).toBeGreaterThanOrEqual(2)
+    for (const item of release.items) {
+      expect(item.trim().length).toBeGreaterThan(0)
+    }
+  }
+})
+
+it('zeigt die App-Version auf der Startseite und öffnet sowie schließt „Was ist neu?“ per Klick',async()=>{
+  const user=userEvent.setup()
+  render(<VoiceCheck openLibrary={vi.fn()} alreadyAwake={false}/>)
+
+  expect(screen.getByText('Version '+APP_VERSION)).toBeTruthy()
+  const trigger=screen.getByRole('button',{name:'Was ist neu in Version '+APP_VERSION})
+  expect(trigger.textContent).toBe('Was ist neu?')
+
+  // Historie ist initial nicht geöffnet (kein automatisches Pop-up)
+  expect(screen.queryByText('Export mit Schreibschutz & neue Fassungen')).toBeNull()
+
+  await user.click(trigger)
+  expect(await screen.findByRole('heading',{name:'Was ist neu?'})).toBeTruthy()
+  expect(screen.getByText('Export mit Schreibschutz & neue Fassungen')).toBeTruthy()
+  expect(screen.getByText('Bibliothek & Vorhören im Editor')).toBeTruthy()
+  expect(screen.getByText('Editor-Komfort & Update-Hinweis')).toBeTruthy()
+  expect(screen.getByText('Mehr Möglichkeiten beim Notenschreiben')).toBeTruthy()
+
+  await user.click(screen.getByRole('button',{name:'Schließen'}))
+  expect(screen.queryByRole('heading',{name:'Was ist neu?'})).toBeNull()
+})

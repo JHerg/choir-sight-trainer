@@ -1,0 +1,49 @@
+export interface ReleaseNote {
+  version: string
+  date: string
+  title: string
+  items: readonly string[]
+}
+
+export const RELEASES: readonly ReleaseNote[] = [
+  {
+    version: '1.4.0',
+    date: '25.12.2026',
+    title: 'Export mit Schreibschutz & neue Fassungen',
+    items: [
+      'Partituren beim Teilen oder Exportieren wahlweise als „Bearbeitbar“ oder als „Schreibgeschützt“ (Übe-Fassung für den Chor) weitergeben.',
+      'Beim Import einer neuen Fassung lässt sich das bestehende Stück direkt ersetzen – eigene Markierungen, Lesezeichen und Einstellungen bleiben dabei erhalten.',
+      'Schreibgeschützte Stücke lassen sich bei Bedarf jederzeit als bearbeitbare Kopie duplizieren.',
+    ],
+  },
+  {
+    version: '1.3.0',
+    date: '25.12.2026',
+    title: 'Bibliothek & Vorhören im Editor',
+    items: [
+      'Eigene Partituren direkt in der Bibliothek über das Menü „···“ umbenennen und duplizieren.',
+      'Den aktuellen Takt im Noten-Editor per „▶ Takt“ direkt vorhören – bei mehrstimmigen Chorsätzen mit hervorgehobener eigener Stimme.',
+    ],
+  },
+  {
+    version: '1.2.0',
+    date: '24.12.2026',
+    title: 'Editor-Komfort & Update-Hinweis',
+    items: [
+      'Taktnotizen lassen sich im Reiter „Notizen“ direkt löschen und bei Bedarf wieder rückgängig machen.',
+      'Bei der Texteingabe springst du per Tab-Taste und Umschalt+Tab bequem zur nächsten oder vorherigen Note – auch über Taktgrenzen hinweg.',
+      'Ein ruhiger Hinweis meldet neue App-Versionen, sodass laufende Proben oder Eingaben niemals überraschend unterbrochen werden.',
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '24.12.2026',
+    title: 'Mehr Möglichkeiten beim Notenschreiben',
+    items: [
+      'Leere Takte vor, zwischen oder nach dem aktuellen Takt einfügen und löschen – auch synchron über alle Chorstimmen hinweg.',
+      'Doppelte Punktierung für Halbe und Viertel direkt im Noten-Editor verfügbar.',
+    ],
+  },
+] as const
+
+export const APP_VERSION = RELEASES[0]!.version
