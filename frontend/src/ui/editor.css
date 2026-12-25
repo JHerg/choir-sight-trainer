@@ -11,6 +11,24 @@
 .piece-menu h3 { margin-top: 24px; color: var(--accent-primary); font-weight: 600; }
 .piece-menu .piece-row[aria-pressed=true] { color: var(--accent-primary); font-weight: 650; }
 .piece-menu p { color: var(--text-secondary); text-wrap: pretty; }
+.readonly-badge {
+  display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; margin: 0 0 12px;
+  background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: 12px;
+  font-size: 14px; color: var(--text-secondary); line-height: 1.4;
+}
+.readonly-badge svg { flex-shrink: 0; margin-top: 2px; color: var(--accent-primary); }
+.export-choice { display: grid; gap: 12px; }
+.export-choice p { margin: 0 0 4px; }
+.export-option {
+  display: flex; align-items: flex-start; justify-content: flex-start; gap: 14px; width: 100%; min-height: 64px;
+  padding: 14px 16px; text-align: left; border-radius: 16px;
+  background: var(--bg-canvas); border: 1px solid var(--border-subtle);
+}
+.export-option svg { flex-shrink: 0; margin-top: 2px; color: var(--accent-primary); }
+.export-option span { display: grid; gap: 2px; min-width: 0; }
+.export-option strong { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+.export-option small { font-size: 14px; color: var(--text-secondary); line-height: 1.35; text-wrap: pretty; }
+.export-back { width: 100%; min-height: 48px; color: var(--text-secondary); border-radius: 24px; margin-top: 4px; }
 .mark-row, .editing-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }

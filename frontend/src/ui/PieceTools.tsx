@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Bookmark, Download, Ellipsis, Maximize, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
+import { Bookmark, Download, Ellipsis, Lock, Maximize, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
 import type { LoopRange } from '../core/choirEditor'
 import type { ScoreAnnotation } from '../core/types'
-import { ownPiece, type Piece } from '../storage/pieces'
+import { editablePiece, ownPiece, type Piece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
 import { PrintOptions, type PrintSelection } from './PrintOptions'
@@ -26,16 +26,46 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
   const [open,setOpen]=useState(false)
   const [stand,setStand]=useState(false)
   const [printing,setPrinting]=useState(false)
+  const [exportMode,setExportMode]=useState<'share'|'download'>()
   const [error,setError]=useState('')
   const own=ownPiece(piece)
+  const editable=editablePiece(piece)
   const shareable=!piece.builtIn
-  function close() {setPrinting(false);setOpen(false)}
+  function close() {setPrinting(false);setExportMode(undefined);setError('');setOpen(false)}
+  function runExport(mode:'share'|'download',readOnly?:boolean) {
+    const file=musicFile(piece,readOnly===undefined?undefined:{readOnly})
+    setExportMode(undefined)
+    if (mode==='download') {
+      download(file)
+      setOpen(false)
+      return
+    }
+    void shareOrDownload(file)
+      .then(()=>setOpen(false))
+      .catch(()=>setError('Die Datei konnte nicht gespeichert werden.'))
+  }
+  const sheetTitle=printing?'Drucken / PDF':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
   return <>
     {stand && !editing && <MusicStand xml={xml} marks={marks} tracks={tracks} close={()=>setStand(false)}/>}
-    <BottomSheet title={printing?'Drucken / PDF':piece.title} open={open} onOpenChange={value=>value?setOpen(true):close()}
+    <BottomSheet title={sheetTitle} open={open} onOpenChange={value=>value?setOpen(true):close()}
     trigger={<button className="more-button" disabled={disabled}>
       <Ellipsis size={18}/><span>Mehr</span></button>}>
-    {printing && !editing?<PrintOptions piece={piece} marks={marks} selection={selection} close={close}/>:<div className="piece-menu">
+    {printing && !editing?<PrintOptions piece={piece} marks={marks} selection={selection} close={close}/>:
+    exportMode?<div className="piece-menu export-choice">
+      <p>Wähle die Fassung für die Weitergabe:</p>
+      <button className="export-option" onClick={()=>runExport(exportMode,false)}>
+        <Pencil size={20}/>
+        <span><strong>Bearbeitbar</strong><small>Lese- & Schreibrechte · Standard</small></span>
+      </button>
+      <button className="export-option" onClick={()=>runExport(exportMode,true)}>
+        <Lock size={20}/>
+        <span><strong>Schreibgeschützt</strong><small>Übe-Fassung für den Chor · Noten & Text gesperrt, eigene Notizen bleiben möglich</small></span>
+      </button>
+      <button className="export-back" onClick={()=>setExportMode(undefined)}>Zurück</button>
+    </div>:<div className="piece-menu">
+      {own && piece.readOnly && <p className="readonly-badge">
+        <Lock size={15} aria-hidden="true"/> Schreibgeschützt · Noten & Text gesperrt, eigene Notizen bleiben möglich.
+      </p>}
       {!editing && <button className="piece-row" onClick={()=>{close();setStand(true)}}>
         <Maximize size={20}/><span>Notenständer</span>
       </button>}
@@ -44,16 +74,17 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       </button>}
       {legacyScan ? <p>Für Korrekturen und weitere Seiten bitte dieses ältere Stück neu scannen. Der Export enthält den ursprünglichen Scan.</p> :
       <button className="piece-row" aria-pressed={editing} onClick={()=>{edit(!editing);setOpen(false)}}>
-        <Pencil size={20}/><span>{editing?'Bearbeiten beenden':own?'Bearbeiten':'Bleistift & Lesezeichen'}</span>
+        <Pencil size={20}/><span>{editing?(editable?'Bearbeiten beenden':'Bleistift beenden'):editable?'Bearbeiten':'Bleistift & Lesezeichen'}</span>
       </button>}
       {shareable && <>
-        <button className="piece-row" onClick={()=>void shareOrDownload(musicFile(piece))
-          .catch(()=>setError('Die Datei konnte nicht gespeichert werden.'))}>
+        <button className="piece-row" onClick={()=>editable?setExportMode('share'):runExport('share')}>
           <Share2 size={20}/><span>Teilen</span>
         </button>
-        <button className="piece-row" onClick={()=>download(musicFile(piece))}><Download size={20}/><span>MusicXML exportieren</span></button>
-        {own && !legacyScan && <ScanSheet existing={piece} disabled={disabled} open={async next=>{await save(next,marks);setOpen(false)}}/>}
-        {own && <p>MusicXML enthält deine Notenkorrekturen. Für Markierungen und Einstellungen nutze „Bibliothek sichern“.</p>}
+        <button className="piece-row" onClick={()=>editable?setExportMode('download'):runExport('download')}>
+          <Download size={20}/><span>MusicXML exportieren</span>
+        </button>
+        {editable && !legacyScan && <ScanSheet existing={piece} disabled={disabled} open={async next=>{await save(next,marks);setOpen(false)}}/>}
+        {editable && <p>MusicXML enthält deine Notenkorrekturen. Für Markierungen und Einstellungen nutze „Bibliothek sichern“.</p>}
         {piece.report?.manuallyVerified && <p>Partitur geprüft</p>}
       </>}
       <h3>Markierungen</h3>

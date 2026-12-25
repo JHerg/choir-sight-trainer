@@ -3,7 +3,7 @@ import { ChevronDown, Headphones, LibraryBig, Mic, Music2, Piano, Play, Square }
 import { entries } from 'idb-keyval'
 import evening from '../abend.musicxml?raw'
 import { isDraft } from '../core/editor'
-import { ownPiece, type Piece } from '../storage/pieces'
+import { editablePiece, type Piece } from '../storage/pieces'
 import { readLastPieceId, saveLastPieceId } from '../storage/preferences'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
@@ -46,7 +46,7 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
     return () => { closed = true }
   }, [])
 
-  if (opened && ownPiece(opened) && isDraft(opened.xml)) {
+  if (opened && editablePiece(opened) && isDraft(opened.xml)) {
     return <Draft piece={opened} updated={next => { setFeatured(next); setOpened(next) }} back={() => setOpened(undefined)} />
   }
   if (opened) {

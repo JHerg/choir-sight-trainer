@@ -1,29 +1,41 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight, Copy, Ellipsis, FileMusic, Import, Pencil, Trash2 } from 'lucide-react'
-import { entries, set } from 'idb-keyval'
+import { ArrowLeft, ChevronRight, Copy, Ellipsis, FileMusic, Import, Lock, Pencil, Trash2 } from 'lucide-react'
+import { entries, get, set } from 'idb-keyval'
 import catalog from '../exercises.json'
-import { decodeScore, maxScoreBytes, readEnsemble } from '../core/musicXmlParser'
+import { decodeScore, maxScoreBytes, readEnsemble, type Ensemble } from '../core/musicXmlParser'
 import evening from '../abend.musicxml?raw'
 import { Reader } from './Reader'
 import { NewSheet, Draft } from './NewSheet'
 import { isDraft } from '../core/editor'
+import { findMatchingVersion, isScoreReadOnly } from '../core/scoreAccess'
 import { libraryStore, readLastPieceId, saveLastPieceId } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
 import { BackupSheet, SearchSheet } from './LibraryTools'
 import { musicAccept } from './libraryFiles'
-import { deletePiece, duplicatePiece, ownPiece, renamePiece, type Piece } from '../storage/pieces'
+import { deletePiece, duplicatePiece, editablePiece, ownPiece, readMarks, renamePiece, replacePieceVersion, type Piece } from '../storage/pieces'
 import './library.css'
 
 export type {Piece} from '../storage/pieces'
 const keys = ['C','G','F'] as const
+
+interface PendingImport {
+  existing:Piece & {id:string}
+  title:string
+  xml:string
+  readOnly?:boolean
+  score:Ensemble
+  markCount:number
+  hasSettings:boolean
+}
 
 export function Library({ back }: { back: () => void }) {
   const filter=usePreference(libraryStore,'C' as const)
   const key=filter.value
   const [selected, select] = useState<Piece>()
   const [preview,setPreview] = useState(false)
+  const [readerNotice, setReaderNotice] = useState('')
   const [saved, setSaved] = useState<Piece[]>([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -31,6 +43,7 @@ export function Library({ back }: { back: () => void }) {
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [renameError, setRenameError] = useState('')
+  const [pendingImport, setPendingImport] = useState<PendingImport>()
   const file = useRef<HTMLInputElement>(null)
   const pickScore=()=>file.current?.click()
   function closeMenu() {
@@ -47,10 +60,20 @@ export function Library({ back }: { back: () => void }) {
     return () => { closed = true }
   }, [])
 
-  function openPiece(piece:Piece, isPreview=false) {
+  function openPiece(piece:Piece, isPreview=false, notice='') {
     if (!piece.builtIn && piece.id) saveLastPieceId(piece.id)
     setPreview(isPreview)
+    setReaderNotice(notice)
     select(piece)
+  }
+
+  async function saveNewPiece(title:string, xml:string, readOnly?:boolean) {
+    const id='sheet:'+crypto.randomUUID()
+    const piece:Piece={id,xml,title,builtIn:false,...(readOnly?{readOnly:true}:{})}
+    setSaved(previous=>[piece,...previous])
+    try { await set(id,piece) }
+    catch { setMessage('Diese Partitur bleibt nur bis zum Verlassen der Bibliothek verfügbar.') }
+    openPiece(piece)
   }
 
   async function open(item: File | typeof catalog[number],fromSearch=false) {
@@ -65,19 +88,63 @@ export function Library({ back }: { back: () => void }) {
       const title = builtIn ? item.title + ' · ' + key + '-Dur' : score.title || item.name.replace(/\.[^.]+$/, '')
       const previous=!builtIn && saved.find(p=>p.xml===xml)
       if (previous) { openPiece(previous); return true }
-      const id=builtIn?'exercise:'+item.file:'sheet:'+crypto.randomUUID()
-      const piece = {id,xml, title, builtIn}
+      const readOnly=!builtIn && isScoreReadOnly(xml)?true:undefined
       if (!builtIn) {
-        setSaved(previous => [piece,...previous])
-        try { await set(id,piece) }
-        catch { setMessage('Diese Partitur bleibt nur bis zum Verlassen der Bibliothek verfügbar.') }
+        const match=findMatchingVersion(saved.filter(ownPiece),title,xml)
+        if (match) {
+          const [existingMarks,existingSettings]=await Promise.all([
+            readMarks(match.id).catch(()=>[]),
+            get<unknown>('choir-piece-v1:'+match.id).catch(()=>undefined),
+          ])
+          setPendingImport({
+            existing:match,title,xml,readOnly,score,
+            markCount:existingMarks.length,
+            hasSettings:existingSettings!==undefined,
+          })
+          return true
+        }
+        await saveNewPiece(title,xml,readOnly)
+        return true
       }
-      openPiece(piece)
+      const id='exercise:'+item.file
+      openPiece({id,xml,title,builtIn:true})
       return true
     } catch (reason) {
       if (!fromSearch) setMessage(reason instanceof Error && reason.message.startsWith('Bitte') ? reason.message :
         'Partitur nicht lesbar. Bitte wähle eine MusicXML-Datei im Format XML oder MXL.')
       return false
+    } finally { setLoading(false) }
+  }
+
+  async function confirmReplaceVersion() {
+    if (!pendingImport) return
+    setLoading(true)
+    try {
+      const {existing,title,xml,readOnly,score}=pendingImport
+      const result=await replacePieceVersion(existing,{title,xml,readOnly},score)
+      setSaved(list=>list.map(p=>p.id===result.piece.id?result.piece:p))
+      setPendingImport(undefined)
+      const keptLabel=result.keptMarks===1?'1 Markierung übernommen':result.keptMarks+' Markierungen übernommen'
+      const notice=result.removedMarks>0
+        ? keptLabel+', '+result.removedMarks+' außerhalb der neuen Taktzahl entfernt.'
+        : result.keptMarks>0
+          ? 'Neue Fassung übernommen · '+(result.keptMarks===1?'1 Markierung behalten.':result.keptMarks+' Markierungen behalten.')
+          : 'Neue Fassung übernommen.'
+      setMessage('')
+      openPiece(result.piece,false,notice)
+    } catch {
+      setMessage('Die neue Fassung konnte nicht gespeichert werden.')
+      setPendingImport(undefined)
+    } finally { setLoading(false) }
+  }
+
+  async function confirmImportAsNew() {
+    if (!pendingImport) return
+    setLoading(true)
+    try {
+      const {title,xml,readOnly}=pendingImport
+      setPendingImport(undefined)
+      await saveNewPiece(title,xml,readOnly)
     } finally { setLoading(false) }
   }
 
@@ -132,9 +199,10 @@ export function Library({ back }: { back: () => void }) {
     finally { setLoading(false) }
   }
 
-  if (selected && ownPiece(selected) && isDraft(selected.xml))
+  if (selected && editablePiece(selected) && isDraft(selected.xml))
     return <Draft piece={selected} updated={updated} back={()=>select(undefined)}/>
-  if (selected) return <Reader piece={selected} updated={updated} preview={preview} back={() => {setPreview(false); select(undefined)}} resetFilter={()=>filter.save('C')} />
+  if (selected) return <Reader piece={selected} updated={updated} preview={preview} notice={readerNotice}
+    back={() => {setPreview(false); setReaderNotice(''); select(undefined)}} resetFilter={()=>filter.save('C')} />
   return (
     <main className="library">
       <div className="library-head">
@@ -164,7 +232,9 @@ export function Library({ back }: { back: () => void }) {
       {!saved.length && <p>Über „Importieren“ öffnest du .mxl-, .musicxml- oder .xml-Dateien.</p>}
       {saved.map(item => <div className="own-row" key={item.id}>
         <button className="piece-row" disabled={loading} onClick={() => openPiece(item)}>
-        <FileMusic size={20} /><span>{item.title}</span><ChevronRight size={18} />
+        <FileMusic size={20} /><span>{item.title}</span>
+        {item.readOnly && <Lock size={15} className="piece-lock" aria-label="Schreibgeschützt"/>}
+        <ChevronRight size={18} />
         </button>
         {ownPiece(item) && <button className="icon-button" disabled={loading} aria-label={item.title+' verwalten'}
           onClick={()=>{setMenuPiece(item);setRenaming(false);setRenameValue(item.title);setRenameError('')}}>
@@ -185,9 +255,12 @@ export function Library({ back }: { back: () => void }) {
           </form>
         ) : (
           <div className="piece-menu">
-            <button className="piece-row" disabled={loading} onClick={()=>{setRenameValue(menuPiece.title);setRenameError('');setRenaming(true)}}>
+            {menuPiece.readOnly && <p className="readonly-badge">
+              <Lock size={15} aria-hidden="true"/> Schreibgeschützt · Duplizieren erstellt eine bearbeitbare Kopie.
+            </p>}
+            {editablePiece(menuPiece) && <button className="piece-row" disabled={loading} onClick={()=>{setRenameValue(menuPiece.title);setRenameError('');setRenaming(true)}}>
               <Pencil size={20}/><span>Umbenennen</span>
-            </button>
+            </button>}
             <button className="piece-row" disabled={loading} onClick={()=>void duplicate(menuPiece)}>
               <Copy size={20}/><span>Duplizieren</span>
             </button>
@@ -196,6 +269,30 @@ export function Library({ back }: { back: () => void }) {
             </button>
           </div>
         ))}
+      </BottomSheet>
+      <BottomSheet title="Neue Fassung erkannt"
+        open={!!pendingImport} onOpenChange={open=>{if(!open && !loading) setPendingImport(undefined)}}>
+        {pendingImport && <div className="version-sheet">
+          <p>„{pendingImport.existing.title}“ ist bereits in deiner Bibliothek.</p>
+          <p className="version-detail">
+            {pendingImport.markCount>0 && pendingImport.hasSettings
+              ? (pendingImport.markCount===1?'Deine Markierung':'Deine '+pendingImport.markCount+' Markierungen')+' und Stück-Einstellungen bleiben erhalten.'
+              : pendingImport.markCount>0
+                ? (pendingImport.markCount===1?'Deine Markierung bleibt':'Deine '+pendingImport.markCount+' Markierungen bleiben')+' erhalten.'
+                : pendingImport.hasSettings
+                  ? 'Deine Stück-Einstellungen (Stimme, Mixer, Loop) bleiben erhalten.'
+                  : 'Ersetzt die bisherige Fassung ohne doppelten Eintrag.'}
+          </p>
+          <button type="button" className="primary" disabled={loading} onClick={()=>void confirmReplaceVersion()}>
+            {pendingImport.markCount>0?'Bestehendes Stück ersetzen & Markierungen behalten':'Bestehendes Stück ersetzen'}
+          </button>
+          <button type="button" className="file-action" disabled={loading} onClick={()=>void confirmImportAsNew()}>
+            Als neues Stück anlegen
+          </button>
+          <button type="button" className="version-cancel" disabled={loading} onClick={()=>setPendingImport(undefined)}>
+            Abbrechen
+          </button>
+        </div>}
       </BottomSheet>
       <h2 className="font-editorial">Übungen</h2>
       <div className="key-choice" role="group" aria-label="Tonart">

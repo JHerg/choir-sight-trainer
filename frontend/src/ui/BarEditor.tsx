@@ -12,7 +12,7 @@ import { changeExpression, expressionAt } from '../core/expression'
 import { ExpressionPanel } from './ExpressionPanel'
 import { readEnsemble } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
-import { ownPiece } from '../storage/pieces'
+import { editablePiece } from '../storage/pieces'
 import type { Tools } from './PieceTools'
 import { FocusBar, Glyph } from './FocusBar'
 import './editor.css'
@@ -38,11 +38,11 @@ function afterInsert(marks:ScoreAnnotation[],at:Selection,count=1) {
 }
 
 export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,showLyrics=true,bpm=80}:EditorProps) {
-  const own=ownPiece(piece)
-  const choir=own && tracks.length>1
+  const editable=editablePiece(piece)
+  const choir=editable && tracks.length>1
   const [guide,showGuide]=useState('')
   const [notice,notify]=useState('')
-  const [tab,setTab]=useState<typeof tabs[number]>(own?'Noten':'Notizen')
+  const [tab,setTab]=useState<typeof tabs[number]>(editable?'Noten':'Notizen')
   const [state,set]=useState(()=>{
     const initial=inspectBar(piece.xml,at)
     const index=initial.items.findIndex(n=>n.slot===at.index)
@@ -98,8 +98,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   const item=bar.items[index]
   const pitch=item?.pitch
   useEffect(()=>{if (pitch) lastPitch.current=cursor},[cursor,pitch])
-  const notes=editing && own && tab==='Noten'
-  const textMode=editing && own && tab==='Text'
+  const notes=editing && editable && tab==='Noten'
+  const textMode=editing && editable && tab==='Text'
   const line=useMemo(()=>textMode?lyricLine(xml,track,state.verse):undefined,[textMode,xml,track,state.verse])
   const entries=line?.notes??[]
   const here=entries.filter(n=>n.at.measure===measure)
@@ -302,7 +302,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     wait(true)
     try {
       const source=flush()
-      const xml=own && source!==piece.xml?completeChoir(source):source
+      const xml=editable && source!==piece.xml?completeChoir(source):source
       if (isDraft(xml) && !isDraft(piece.xml)) throw Error('Bitte füge mindestens einen Ton ein.')
       if (!isDraft(xml) && xml!==piece.xml) {
         const parsed=readEnsemble(xml,{scan:!!report})
@@ -332,7 +332,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       <button aria-label={last?'Takt hinzufügen':'Nächster Takt'} disabled={busy||(last&&!canAppend)} onClick={()=>navigate(1)}>
         {last&&canAppend?<Plus size={22}/>:<ArrowRight size={20}/>}
       </button>
-      {own && !choir && notes && <label className="bar-menu" title="Takt"><Ellipsis size={19}/>
+      {editable && !choir && notes && <label className="bar-menu" title="Takt"><Ellipsis size={19}/>
         <select aria-label="Takt" value="" disabled={busy} onChange={e=>{
           const action=e.target.value
           if (action==='insert:before') insertMeasure(measure)
@@ -388,7 +388,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             notes && group?(group.base===.5?'Achteltriole':'Vierteltriole')+' · Wert gilt für alle drei':
             notes && canSplit?(item.beats===1?'Triole teilt in drei Achtel':'Triole teilt in drei Viertel'):
             notes?(last&&canAppend&&!room?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
-            pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.title}
+            pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.readOnly?'Schreibgeschützt · '+piece.title:piece.title}
         </div>
         <button type="button" className="bar-preview"
           aria-label={previewing?'Takt-Vorhören stoppen':'Takt vorhören'}
@@ -401,9 +401,9 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       </div>
     </div>
     <fieldset className="bar-dock" disabled={busy}>
-      {!editing?<button className="bar-save" onClick={()=>edit(true)}>{own?'Korrektur aktivieren':'Bleistift aktivieren'}</button>:<>
+      {!editing?<button className="bar-save" onClick={()=>edit(true)}>{editable?'Korrektur aktivieren':'Bleistift aktivieren'}</button>:<>
         <div className="bar-tabs" role="group" aria-label="Bearbeitungsbereich">
-          {tabs.map(t=><button key={t} aria-pressed={tab===t} disabled={!own&&t!=='Notizen'} onClick={()=>{
+          {tabs.map(t=><button key={t} aria-pressed={tab===t} disabled={!editable&&t!=='Notizen'} onClick={()=>{
             if (t===tab || (textMode && !textChange({}))) return
             const last=lastPitch.current
             if (t==='Text' && !pitch && last?.track===track && last.measure===measure && bar.items[last.index]?.pitch)
@@ -463,7 +463,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             {undoButton}
           </div>
         </div>}
-        {tab==='Vortrag' && own && <ExpressionPanel key={track+':'+measure+':'+index}
+        {tab==='Vortrag' && editable && <ExpressionPanel key={track+':'+measure+':'+index}
           signs={signs} at={cursor} pitched={!!pitch} undo={undoButton}
           apply={(kind,target)=>change(()=>({xml:changeExpression(xml,cursor,kind,target)}))}/>}
         {textMode && (current?<LyricPanel input={input} verse={state.verse} verses={verses}

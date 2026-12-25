@@ -15,7 +15,7 @@ import { readVoice, saveVoice, type VoiceSettings } from '../storage/voiceProfil
 import { readStrictness, saveStrictness } from '../storage/scoringSettings'
 import { PieceMenu } from './PieceTools'
 import { BarEditor } from './BarEditor'
-import { readMarks,saveMarks,savePiece } from '../storage/pieces'
+import { editablePiece,readMarks,saveMarks,savePiece } from '../storage/pieces'
 import type { ScoreAnnotation } from '../core/types'
 import type { Selection } from '../core/editor'
 import type { LoopRange } from '../core/choirEditor'
@@ -79,7 +79,7 @@ function Choice<T extends string>({ label, value, options, change }: {
 
 const strictnessStore={read:readStrictness,save:saveStrictness}
 
-export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, back: () => void, resetFilter?:()=>void}) {
+export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, notice?:string, back: () => void, resetFilter?:()=>void}) {
   const [editing,edit]=useState(false)
   const [at,setAt]=useState<Selection>()
   const [marks,setMarks]=useState<ScoreAnnotation[]>([])
@@ -123,7 +123,8 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   const [active, setActive] = useState(false)
   const [ready, setReady] = useState(false)
   const [done, setDone] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(notice ?? '')
+  useEffect(() => { if (notice) setMessage(notice) }, [notice])
   const [error, setError] = useState('')
   const [index, setIndex] = useState(0)
   const [playingNote,setPlayingNote]=useState<{cursor:number,measure:number}>()
@@ -321,7 +322,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
       }} parts={displayedParts} scan={friction?undefined:piece.report} dim={ensembleMix&&all} measure={shown?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
       index={shown?.cursor??0} zoom={zoom} ready={setReady} failed={setError}/>
     {editing ? <div className="editing-bar">
-      <span>{error || 'Bearbeiten · Note antippen'}</span>
+      <span>{error || (editablePiece(piece) ? 'Bearbeiten · Note antippen' : 'Bleistift · Note antippen')}</span>
       <button onClick={()=>toggleEdit(false)}>Fertig</button>
     </div> : <div className="score-controls">
       {(showStaff || showRibbon) && <div className="live-reference">

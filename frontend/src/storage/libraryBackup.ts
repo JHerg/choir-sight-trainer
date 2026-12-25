@@ -34,9 +34,10 @@ function valid(condition:unknown):asserts condition {
 
 function validateItem(item:BackupItem):BackupItem {
   const {piece,annotations,settings}=item
-  const {id,title,xml,builtIn,report,scanVoice,scanScope}=piece
+  const {id,title,xml,builtIn,readOnly,report,scanVoice,scanScope}=piece
   valid(builtIn===false && typeof id==='string' && /^sheet:[^\s]+$/.test(id))
   valid(typeof title==='string' && title.trim() && typeof xml==='string')
+  valid(readOnly===undefined || typeof readOnly==='boolean')
   valid(scanVoice===undefined || ['bass','tenor','alto','soprano'].includes(scanVoice))
   valid(scanScope===undefined || scanScope==='all' || scanScope==='target')
   const score=isDraft(xml)?undefined:readEnsemble(xml,{scan:!!report})
@@ -66,7 +67,7 @@ function validateItem(item:BackupItem):BackupItem {
       valid(normalized.custom && settings.custom.every(c=>typeof c.muted==='boolean' && typeof c.solo==='boolean'))
     }
   }
-  return {piece:{id,title,xml,builtIn,report,scanVoice,scanScope},annotations,settings:normalized}
+  return {piece:{id,title,xml,builtIn,...(readOnly===undefined?{}:{readOnly}),report,scanVoice,scanScope},annotations,settings:normalized}
 }
 
 export function parseBackup(text:string):BackupItem[] {

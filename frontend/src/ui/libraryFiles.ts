@@ -1,3 +1,4 @@
+import { setScoreReadOnly } from '../core/scoreAccess'
 import type { Piece } from '../storage/pieces'
 
 const xmlType='application/vnd.recordare.musicxml+xml'
@@ -10,11 +11,16 @@ export function musicAccept(device:Pick<Navigator,'userAgent'|'maxTouchPoints'>=
   return '.mxl,.musicxml,.xml,application/vnd.recordare.musicxml,'+xmlType+',application/xml,text/xml,application/zip'
 }
 
-export function musicFile(piece:Piece) {
+export function musicFile(piece:Piece, options?:{readOnly?:boolean}) {
   const clean=piece.title.replace(/[\u0000-\u001f<>:"/\\|?*]+/g,' ').replace(/\s+/g,' ')
     .trim().replace(/\.(musicxml|mxl|xml)$/i,'').replace(/^[. ]+|[. ]+$/g,'')
   const stem=Array.from(clean).slice(0,80).join('') || 'Partitur'
-  return new File([piece.xml],stem+'.musicxml',{type:xmlType})
+  const xml=options?.readOnly!==undefined
+    ? setScoreReadOnly(piece.xml,options.readOnly)
+    : piece.readOnly
+      ? setScoreReadOnly(piece.xml,true)
+      : piece.xml
+  return new File([xml],stem+'.musicxml',{type:xmlType})
 }
 
 export function download(file:File) {

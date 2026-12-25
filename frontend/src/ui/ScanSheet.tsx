@@ -6,7 +6,7 @@ import type { OmrQualityReport } from '../core/types'
 import { mergeScan } from '../core/editor'
 import type { SingingVoice } from '../core/pitchSmoothing'
 import { readVoice } from '../storage/voiceProfile'
-import { ownPiece } from '../storage/pieces'
+import { editablePiece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
 import { ScanGuide } from './LibraryTools'
 import type { Piece } from './Library'
@@ -89,7 +89,7 @@ async function recognize(pages:ScanPage[], title:string, signal:AbortSignal,
     throw Error('Der Stapel ist zu groß. Bitte weniger Seiten zusammen scannen.')
   const body = new FormData()
   if (existing) {
-    if (!ownPiece(existing)) throw Error('Eingebaute Stücke sind geschützt.')
+    if (!editablePiece(existing)) throw Error('Dieses Stück ist schreibgeschützt.')
     body.append('existing',new Blob([existing.xml],{type:'application/xml'}),'partitur.musicxml')
   }
   body.append('target',scanVoice)
