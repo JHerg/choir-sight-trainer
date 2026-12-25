@@ -82,7 +82,7 @@
   padding: 8px 16px; background: var(--bg-surface); color: var(--accent-primary);
   border-top: 1px solid var(--border-subtle); font-weight: 600;
 }
-.editing-bar button { background: var(--accent-primary); color: var(--bg-canvas); padding: 0 16px; border-radius: 24px; }
+.editing-bar button { background: var(--accent-primary); color: var(--bg-canvas); min-height: 44px; padding: 0 18px; border-radius: 24px; }
 
 .sheet-wizard { display: grid; gap: 16px; padding-block: 16px; }
 .sheet-wizard h3 { font-weight: 600; color: var(--text-secondary); }

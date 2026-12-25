@@ -35,6 +35,7 @@ Tippe unten (auf dem Tablet oben) auf **Bibliothek**:
 In jeder geöffneten Partitur stehen dir zwei Wege offen:
 
 - **Üben (Partituransicht):** Wähle unten **Warten** (der Marker wartet auf deinen gesungenen Ton) oder **Im Takt** (das Klavier spielt ohne Mikrofon vor). Über **Mixer** stellst du deine Stimme lauter, die anderen leiser, wählst einen Takt-Bereich oder verlangsamst das Tempo.
+- **Bleistift & Stempel (direkt an der Note):** Tippe oben rechts auf **Mehr → Bleistift & Stempel** (bzw. **Bleistift & Lesezeichen**), tippe auf eine Note und setze mit einem Tipp Chor-Stempel (`↑`, `↓`, `V`, `—`, `//`, `!`, `*`, `◎`) oder eine kurze Notiz (bis 20 Zeichen). Alles erscheint automatisch auch im Notenständer und beim Drucken.
 - **Notenständer (für Probe & Auftritt):** Tippe oben rechts auf **Mehr → Notenständer**.
   - **Blättern:** Tippe auf den **rechten Rand** (weiter) oder **linken Rand** (zurück) – oder wische nach links/rechts.
   - **Leiste einblenden:** Tippe in die **Mitte** des Notenblatts. Dort stellst du die Notengröße (`− / 100 % / +`), **Vollbild** und **Wachhalten** ein und wechselst bei Mappen über `‹ 1/2 ›` direkt zum nächsten Stück.

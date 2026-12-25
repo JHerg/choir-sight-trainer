@@ -1,4 +1,5 @@
 import type { Ensemble } from '../core/musicXmlParser'
+import type { ScoreAnnotation } from '../core/types'
 import type { PrintOrientation, PrintSize } from '../storage/preferences'
 import { layoutPages } from './scorePages'
 
@@ -55,7 +56,7 @@ export async function renderPrintPages(
   xml:string,
   ensemble:boolean,
   signal:AbortSignal,
-  options?:{ zoom?: number, orientation?: PrintOrientation },
+  options?:{ zoom?: number, orientation?: PrintOrientation, annotations?: { marks: ScoreAnnotation[], tracks: string[] } },
 ): Promise<number> {
   // A4 portrait: 210 × 297 mm -> 186 × 273 mm printable (12 mm margins).
   // A4 landscape: 297 × 210 mm -> 273 × 186 mm printable (12 mm margins).
@@ -68,7 +69,8 @@ export async function renderPrintPages(
   const height=Math.min(maxHeight,totalHeight-Math.ceil(heading))
   if (height<60) throw Error('Überschrift zu lang')
   const zoom=options?.zoom??.75
-  const pages=await layoutPages(host,xml,{width,height,zoom,ink:'#000000',ensemble},signal)
+  const annotations=options?.annotations?.marks.length ? { ...options.annotations, ink: '#000000' } : undefined
+  const pages=await layoutPages(host,xml,{width,height,zoom,ink:'#000000',ensemble,annotations},signal)
   if (signal.aborted) return 0
   host.replaceChildren()
   for (const {svg} of pages) {

@@ -1,4 +1,5 @@
 import { createStore, entries, promisifyRequest, type UseStore } from 'idb-keyval'
+import { isValidStampId } from '../core/annotations'
 import { readEnsemble } from '../core/musicXmlParser'
 import { firstPosition, inspectBar, isDraft } from '../core/editor'
 import { scanResult } from '../core/scan'
@@ -65,9 +66,12 @@ function validateItem(item:BackupItem):BackupItem {
   valid(Array.isArray(annotations))
   for(const mark of annotations){
     valid(typeof mark.id==='string' && typeof mark.label==='string' &&
-      ['bookmark','breath_mark','pencil_note'].includes(mark.type) &&
+      ['bookmark','breath_mark','pencil_note','note_stamp'].includes(mark.type) &&
       Number.isInteger(mark.measure) && mark.measure>=1 && mark.measure<=count &&
-      (mark.noteId===undefined || typeof mark.noteId==='string'))
+      (mark.noteId===undefined || typeof mark.noteId==='string') &&
+      (mark.type==='note_stamp'
+        ? isValidStampId(mark.stamp) && typeof mark.noteId==='string'
+        : mark.stamp===undefined))
   }
   const normalized=settings===undefined || !score ? undefined : pieceSettings(settings,score,listScoreVerses(xml))
   if(normalized){

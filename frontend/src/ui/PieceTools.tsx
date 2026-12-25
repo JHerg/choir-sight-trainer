@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Bookmark, Download, Ellipsis, FileAudio, Lock, Maximize, Music, Pencil, Printer, Share2, Trash2 } from 'lucide-react'
+import { Bookmark, Download, Ellipsis, FileAudio, Lock, Maximize, Music, Pencil, Printer, Share2, Stamp, Trash2 } from 'lucide-react'
+import { isValidStampId, parseNoteId, stampById } from '../core/annotations'
 import type { LoopRange } from '../core/choirEditor'
 import type { ScoreAnnotation } from '../core/types'
 import { editablePiece, ownPiece, type Piece } from '../storage/pieces'
@@ -19,10 +20,23 @@ export interface Tools {
   marks:Mark[]
   editing:boolean
   edit:(enabled:boolean)=>void
+  pencilMode?:boolean
+  togglePencil?:(enabled:boolean)=>void
   save:(next:Piece,marks:Mark[],loop?:LoopRange)=>Promise<void>
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,standOptions,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride}:Tools & {
+function menuMarkLabel(mark: Mark) {
+  if (mark.type === 'note_stamp') {
+    const def = isValidStampId(mark.stamp) ? stampById(mark.stamp) : undefined
+    return def ? `${def.symbol} ${def.label}` : mark.label
+  }
+  if (mark.type === 'breath_mark') return 'V · Atemzeichen'
+  const parsed = parseNoteId(mark.noteId)
+  if (mark.type === 'pencil_note' && parsed) return `Note ${parsed.entryIndex + 1} · ${mark.label}`
+  return mark.label
+}
+
+export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,togglePencil,save,jump,disabled,selection,standOptions,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride}:Tools & {
   jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean
 }) {
   const [open,setOpen]=useState(false)
@@ -78,18 +92,30 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       {own && piece.readOnly && <p className="readonly-badge">
         <Lock size={15} aria-hidden="true"/> Schreibgeschützt · Noten & Text gesperrt, eigene Notizen bleiben möglich.
       </p>}
-      {!editing && <button className="piece-row" onClick={()=>{close();setStand(true)}}>
+      {!editing && <button className="piece-row" onClick={()=>{togglePencil?.(false);close();setStand(true)}}>
         <Maximize size={20}/><span>Notenständer</span>
       </button>}
-      {!editing && <button className="piece-row" onClick={()=>setPrinting(true)}>
+      {!editing && <button className="piece-row" onClick={()=>{togglePencil?.(false);setPrinting(true)}}>
         <Printer size={20}/><span>Drucken / PDF</span>
       </button>}
-      {!editing && audioExport && <button className="piece-row" onClick={()=>setExportingAudio(true)}>
+      {!editing && audioExport && <button className="piece-row" onClick={()=>{togglePencil?.(false);setExportingAudio(true)}}>
         <FileAudio size={20}/><span>Audio exportieren</span>
       </button>}
       {legacyScan ? <p>Für Korrekturen und weitere Seiten bitte dieses ältere Stück neu scannen. Der Export enthält den ursprünglichen Scan.</p> :
-      <button className="piece-row" aria-pressed={editing} onClick={()=>{edit(!editing);setOpen(false)}}>
-        <Pencil size={20}/><span>{editing?(editable?'Bearbeiten beenden':'Bleistift beenden'):editable?'Bearbeiten':'Bleistift & Lesezeichen'}</span>
+      editable ? <>
+        {!editing && togglePencil && <button className="piece-row" aria-pressed={pencilMode} onClick={()=>{togglePencil(!pencilMode);setOpen(false)}}>
+          <Stamp size={20}/><span>{pencilMode?'Bleistift beenden':'Bleistift & Stempel'}</span>
+        </button>}
+        <button className="piece-row" aria-pressed={editing} onClick={()=>{edit(!editing);setOpen(false)}}>
+          <Pencil size={20}/><span>{editing?'Bearbeiten beenden':'Bearbeiten'}</span>
+        </button>
+      </> :
+      <button className="piece-row" aria-pressed={togglePencil?pencilMode:editing} onClick={()=>{
+        if (togglePencil) togglePencil(!pencilMode)
+        else edit(!editing)
+        setOpen(false)
+      }}>
+        <Pencil size={20}/><span>{(togglePencil?pencilMode:editing)?'Bleistift beenden':'Bleistift & Lesezeichen'}</span>
       </button>}
       {editable && !legacyScan && !editing && <button className="piece-row" onClick={()=>setConfiguring(true)}>
         <Music size={20}/><span>Tonart, Taktart & Schlüssel</span>
@@ -109,8 +135,8 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
       {!!marks.length && <button className="piece-row" onClick={()=>{jump(1);setOpen(false)}}>Zum Anfang</button>}
       {!marks.length && <p>Aktiviere den Bleistift und tippe im Notenbild auf eine Stelle.</p>}
       {marks.map(m=><div key={m.id} className="mark-row">
-        <button onClick={()=>{jump(m.measure);setOpen(false)}}><Bookmark size={18}/>Takt {m.measure} · {m.label}</button>
-        <button aria-label={'Markierung löschen · '+m.label} onClick={()=>void save(piece,marks.filter(item=>item!==m))
+        <button onClick={()=>{jump(m.measure);setOpen(false)}}><Bookmark size={18}/>Takt {m.measure} · {menuMarkLabel(m)}</button>
+        <button aria-label={'Markierung löschen · '+menuMarkLabel(m)} onClick={()=>void save(piece,marks.filter(item=>item!==m))
           .catch(()=>setError('Markierung konnte nicht gelöscht werden.'))}><Trash2 size={18}/></button>
       </div>)}
       {error && <p role="alert">{error}</p>}

@@ -9,7 +9,7 @@ interface Format {
   ink:string
   ensemble:boolean
   compact?:boolean
-  annotations?:{marks:ScoreAnnotation[],tracks:string[]}
+  annotations?:{marks:ScoreAnnotation[],tracks:string[],ink?:string}
 }
 
 export function parseScoreDocument(xml:string, compact:boolean) {
@@ -53,8 +53,12 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
       rules.MinimumDistanceBetweenSystems=Math.max(rules.MinimumDistanceBetweenSystems??7,8.5)
     }
     if (annotations?.marks.length) {
-      rules.PageTopMargin=7
-      rules.MinimumDistanceBetweenSystems=10
+      rules.PageTopMargin=Math.max(rules.PageTopMargin,9.5)
+      rules.MinimumDistanceBetweenSystems=Math.max(rules.MinimumDistanceBetweenSystems??7,12)
+      rules.StaffDistance=Math.max(rules.StaffDistance,9.5)
+      rules.BetweenStaffDistance=Math.max(rules.BetweenStaffDistance,9.5)
+      rules.MinSkyBottomDistBetweenStaves=Math.max(rules.MinSkyBottomDistBetweenStaves,4.5)
+      rules.MinSkyBottomDistBetweenSystems=Math.max(rules.MinSkyBottomDistBetweenSystems,5.5)
     }
     rules.RenderLyrics=true
     rules.DefaultColorLyrics=ink
@@ -68,7 +72,7 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
     view.render()
     spaceTuplets(work)
     markFirstMeasureNumber(work,ink)
-    if (annotations?.marks.length) markPencil(work,annotations.marks,annotations.tracks,false)
+    if (annotations?.marks.length) markPencil(work,annotations.marks,annotations.tracks,false,{ink:annotations.ink})
     const pages:ScorePage[]=[]
     for (const svg of work.querySelectorAll<SVGSVGElement>('svg[id^="osmdSvgPage"]')) {
       if (!svg.querySelector('.osmd-staffline')) continue

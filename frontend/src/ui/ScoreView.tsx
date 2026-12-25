@@ -10,6 +10,7 @@ interface Props {
   tracks:string[]
   annotations:ScoreAnnotation[]
   editing:boolean
+  selectedNote?:{measure:number,staff:number,entry:number}
   hit?:(measure:number,staff:number,entry:number)=>void
   parts?:Array<string|undefined>
   scan?:OmrQualityReport
@@ -25,7 +26,7 @@ interface Props {
   failed: (message: string) => void
 }
 
-export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
+export function ScoreView({ tracks, annotations, editing, selectedNote, hit, parts, scan, xml, bars, counts, report, index, zoom, ready, failed, dim, measure }: Props) {
   const annotated=annotations.length>0
   const [compact,setCompact]=useState(()=>typeof window!=='undefined' && window.matchMedia('(max-width: 599px)').matches)
   useEffect(()=>{
@@ -52,10 +53,10 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
         })
       }
       markScore(sheet,bars,counts,report,scan,parts)
-      markPencil(sheet,annotations,tracks,editing)
+      markPencil(sheet,annotations,tracks,editing,{selected:selectedNote})
     }
     if (move.current) marks.current()
-  }, [bars,counts,report,dim,scan,parts,annotations,tracks,editing])
+  }, [bars,counts,report,dim,scan,parts,annotations,tracks,editing,selectedNote])
   useLayoutEffect(() => {
     focus.current=measure && (dim || xml.includes('<lyric')) ? '#osmd-m'+(measure-1)+'-'+bars[measure-1]?.staff : ''
     reviewing.current = !!report
@@ -156,10 +157,16 @@ export function ScoreView({ tracks, annotations, editing, hit, parts, scan, xml,
       rules.CursorIgnoreRepetitions = true
       rules.PageLeftMargin = grand ? 2.6 : 1
       rules.PageRightMargin = 1
-      rules.PageTopMargin = annotated ? 7 : counts==='off' ? 3.5 : 5
+      rules.PageTopMargin = annotated ? 8.5 : counts==='off' ? 3.5 : 5
       if (xml.includes('<tuplet')) rules.PageTopMargin=Math.max(4,rules.PageTopMargin)
       rules.PageBottomMargin = 2
-      rules.MinimumDistanceBetweenSystems = annotated ? 10 : counts==='off' ? 5 : 8
+      rules.MinimumDistanceBetweenSystems = annotated ? 12 : counts==='off' ? 5 : 8
+      if (annotated) {
+        rules.StaffDistance = Math.max(rules.StaffDistance, 9.5)
+        rules.BetweenStaffDistance = Math.max(rules.BetweenStaffDistance, 9.5)
+        rules.MinSkyBottomDistBetweenStaves = Math.max(rules.MinSkyBottomDistBetweenStaves, 4.5)
+        rules.MinSkyBottomDistBetweenSystems = Math.max(rules.MinSkyBottomDistBetweenSystems, 5.5)
+      }
       rules.RenderLyrics = true
       rules.DefaultColorLyrics = colors.getPropertyValue('--text-primary').trim()
       rules.LyricsHeight = 1.65

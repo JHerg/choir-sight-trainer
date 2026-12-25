@@ -1,5 +1,6 @@
 import type { SingingVoice } from '../core/pitchSmoothing'
 import {delMany,get,set,setMany} from 'idb-keyval'
+import { noteCountsFromEnsemble } from '../core/annotations'
 import { copyTitle, renameScoreXml } from '../core/editor'
 import type { Ensemble } from '../core/musicXmlParser'
 import { reconcileLoop, reconcileMarks, setScoreReadOnly } from '../core/scoreAccess'
@@ -91,7 +92,7 @@ export async function replacePieceVersion(
     get<ScoreAnnotation[]>('marks:'+existing.id),
     get<unknown>('choir-piece-v1:'+existing.id),
   ])
-  const {kept,removedCount}=reconcileMarks(Array.isArray(rawMarks)?rawMarks:[],measureCount)
+  const {kept,removedCount}=reconcileMarks(Array.isArray(rawMarks)?rawMarks:[],measureCount,noteCountsFromEnsemble(newScore))
   const next:Piece & {id:string}={
     id:existing.id,
     title:incoming.title,

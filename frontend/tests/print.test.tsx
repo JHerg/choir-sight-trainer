@@ -61,8 +61,14 @@ it('druckt wahlweise ein sauberes Blatt oder nach Takt sortierte Proben-Notizen'
   expect(paper()?.textContent).not.toContain('Refrain')
   expect(vi.mocked(renderPrintPages).mock.calls.at(-1)?.[1]).toContain('Licht')
   await user.click(switchFor('Proben-Notizen drucken'))
-  expect(paper()?.textContent).toMatch(/Takt 1.*Atemzeichen.*Takt 3.*Leise.*Takt 5.*Refrain/)
+  // Atemzeichen (V) wird direkt auf das Notenblatt gedruckt, nicht im Textanhang doppelt aufgeführt.
+  expect(vi.mocked(renderPrintPages).mock.calls.at(-1)?.[4]?.annotations?.marks).toEqual(
+    expect.arrayContaining([expect.objectContaining({ type: 'breath_mark', label: 'V' })]),
+  )
+  expect(paper()?.textContent).toMatch(/Takt 3.*Leise.*Takt 5.*Refrain/)
+  expect(paper()?.textContent).not.toContain('Atemzeichen')
   await user.click(switchFor('Proben-Notizen drucken'))
+  expect(vi.mocked(renderPrintPages).mock.calls.at(-1)?.[4]?.annotations).toBeUndefined()
   await user.click(switchFor('Liedtexte drucken'))
   expect(paper()?.textContent).not.toContain('Leise')
   expect(vi.mocked(renderPrintPages).mock.calls.at(-1)?.[1]).not.toContain('<lyric')

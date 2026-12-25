@@ -5,7 +5,7 @@
 Alle Audio-, Stimm-, Mixer- und Bewertungsfunktionen laufen zu **100 % lokal im Browser** – ohne Benutzerkonto, ohne Cloud und ohne KI-API im Live-Betrieb.
 
 - **Direkt ausprobieren (GitHub Pages):** [https://jherg.github.io/choir-sight-trainer/](https://jherg.github.io/choir-sight-trainer/)
-- **Aktuelle Version:** `1.16.0`
+- **Aktuelle Version:** `1.17.0`
 
 ---
 
@@ -14,7 +14,7 @@ Alle Audio-, Stimm-, Mixer- und Bewertungsfunktionen laufen zu **100 % lokal im 
 | Dokument | Zielgruppe | Inhalt |
 | :--- | :--- | :--- |
 | [Schnelleinstieg](docs/schnelleinstieg.md) | Chorsänger:innen (auch zum Teilen in der Chorgruppe) | In 2 Minuten startklar: App installieren, Stimmlage wählen, Mappe öffnen, blättern & anstimmen. |
-| [Handbuch](docs/handbuch.md) | Sänger:innen & Chorleitung | Alle Funktionen nach Alltagssituationen: Probenraum, Mappen, Mixer, Notenständer, Strophen ausrollen, Druck/PDF, Editor, Sicherung & Spickzettel. |
+| [Handbuch](docs/handbuch.md) | Sänger:innen & Chorleitung | Alle Funktionen nach Alltagssituationen: Probenraum, Mappen, Mixer, Bleistift & Stempel, Notenständer, Strophen ausrollen, Druck/PDF, Editor, Sicherung & Spickzettel. |
 | [Architektur & Entwicklung](docs/architektur.md) | Entwickler:innen | Core-Reinheit, alle 15 Speicher-Schlüssel, Dateiformate, OMR-Scan-Dienst, HTTPS-Dev-Server, Tests & Release-Ablauf. |
 | [Design-System](DESIGN_SYSTEM.md) | Design & UI | Farbpalette, Liquid-Glass-Ebenentrennung (Matt vs. Glas), Touch-Ergonomie und Anti-Cockpit-Regeln. |
 

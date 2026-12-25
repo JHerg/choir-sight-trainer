@@ -39,6 +39,7 @@ it('zeigt die App-Version auf der Startseite und öffnet sowie schließt „Was 
 
   await user.click(trigger)
   expect(await screen.findByRole('heading',{name:'Was ist neu?'})).toBeTruthy()
+  expect(screen.getByText('Stempel & Notizen direkt an der Note')).toBeTruthy()
   expect(screen.getByText('Schnelleinstieg & Handbuch in der App')).toBeTruthy()
   expect(screen.getByText('Fehlerbehebungen & Feinschliff')).toBeTruthy()
   expect(screen.getByText('Strophen hintereinander lesen')).toBeTruthy()

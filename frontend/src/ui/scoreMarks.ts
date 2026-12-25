@@ -1,4 +1,5 @@
 import type { OmrQualityReport, ScoreAnnotation } from '../core/types'
+import { isBarNote, isNoteText, parseNoteId } from '../core/annotations'
 import { countGrid, type Bar, type CountMode } from '../core/counting'
 import type { Report } from '../core/scoringEngine'
 
@@ -121,50 +122,271 @@ export function markScore(host: HTMLElement, bars: Bar[], counts: CountMode, rep
   })
 }
 
+export interface PencilRenderOptions {
+  ink?: string
+  selected?: { measure: number; staff: number; entry: number }
+}
+
 // Group IDs are regenerated on every OSMD layout. Use the same positions as
 // the engraving, including rests and tied notes, rather than screen offsets.
-export function markPencil(host:HTMLElement, marks:ScoreAnnotation[], tracks:string[], editing:boolean) {
-  host.querySelectorAll('.pencil-mark,.edit-area').forEach(n=>n.remove())
-  const svg='http://www.w3.org/2000/svg'
-  host.querySelectorAll<SVGGElement>('[id^="osmd-m"]').forEach(group=>{
-    const ids=/^osmd-m(\d+)-(\d+)$/.exec(group.id)
-    if (!ids) return
-    const measure=Number(ids[1])+1, staff=Number(ids[2])
-    const bar=group.querySelector<SVGGraphicsElement>('.vf-stave')?.getBBox()
-    if (!bar) return
-    if (editing || group.querySelector('.scan-mark')) {
-      const area=document.createElementNS(svg,'rect')
-      area.classList.add('edit-area')
-      area.setAttribute('x',String(bar.x))
-      area.setAttribute('y',String(bar.y-12))
-      area.setAttribute('width',String(bar.width))
-      area.setAttribute('height',String(bar.height+24))
-      area.setAttribute('fill','transparent')
-      group.prepend(area)
-      group.setAttribute('role','button')
-      group.setAttribute('tabindex','0')
-      group.setAttribute('aria-label','Takt '+measure+(editing?' bearbeiten':' prüfen'))
-    } else {
-      for (const key of ['role','tabindex','aria-label']) group.removeAttribute(key)
+export function markPencil(
+  host: HTMLElement,
+  marks: ScoreAnnotation[],
+  tracks: string[],
+  editing: boolean,
+  options?: PencilRenderOptions,
+) {
+  host.querySelectorAll('.pencil-mark,.edit-area,.pencil-focus').forEach(n => n.remove())
+  const svg = 'http://www.w3.org/2000/svg'
+  const ink = options?.ink ?? 'var(--accent-primary)'
+  const systemIds = new Map<Element, number>()
+  const systemBounds = new Map<number, { left: number; right: number }>()
+  const svgObstacles = new Map<SVGSVGElement, DOMRect[]>()
+  const placedText = new Map<string, Array<{ left: number; right: number; y: number }>>()
+
+  function obstaclesFor(svgEl: SVGSVGElement | null): DOMRect[] {
+    if (!svgEl) return []
+    let list = svgObstacles.get(svgEl)
+    if (!list) {
+      list = []
+      // Collect boxed rehearsal marks (e.g. "1. Strophe") or overhead labels (inside or outside measures).
+      svgEl.querySelectorAll<SVGGraphicsElement>('rect, text').forEach(el => {
+        if (el.closest('.vf-stavenote, .vf-stave, .osmd-lyrics, .pencil-mark, .edit-area, .pencil-focus, .scan-mark, .count-label')) return
+        if (el.classList.contains('pencil-mark') || el.classList.contains('edit-area') || el.classList.contains('pencil-focus') || el.classList.contains('measure-number-1') || el.classList.contains('count-label')) return
+        const b = el.getBBox()
+        if (b.width > 14 && b.height > 8 && b.width < 260 && b.height < 48) {
+          list!.push(b)
+        }
+      })
+      svgObstacles.set(svgEl, list)
     }
-    const notes=group.querySelectorAll<SVGGraphicsElement>('.vf-stavenote')
-    const items=marks.filter(m=>m.measure===measure &&
-      (m.noteId?m.noteId.startsWith(tracks[staff]+':'):staff===0))
-    let used=0
-    for (const mark of items) {
-      const label=document.createElementNS(svg,'text')
-      const box=mark.noteId?notes[Number(mark.noteId.split(':').at(-1))]?.getBBox():undefined
-      const x=box?box.x+box.width+2:bar.x+6
-      const name=(mark.type==='bookmark'?'◆ ':'')+mark.label
-      const max=Math.max(2,Math.floor((bar.width-12)/8))
-      label.textContent=name.length>max?name.slice(0,max-1)+'…':name
-      label.setAttribute('class','pencil-mark')
-      label.setAttribute('x',String(x))
-      label.setAttribute('y',String(bar.y-(box?12:30+used++*15)))
-      label.setAttribute('fill','var(--accent-primary)')
-      label.setAttribute('font-size','14')
-      label.setAttribute('font-style','italic')
-      group.append(label)
+    return list
+  }
+
+  function systemInfo(group: SVGGElement, bar: DOMRect) {
+    const line = group.closest('.osmd-staffline') ?? group.ownerSVGElement ?? group
+    let id = systemIds.get(line)
+    if (id === undefined) {
+      id = systemIds.size
+      systemIds.set(line, id)
+      let left = Infinity
+      let right = -Infinity
+      line.querySelectorAll<SVGGraphicsElement>('.vf-stave').forEach(stave => {
+        const b = stave.getBBox()
+        if (b.width > 0) {
+          left = Math.min(left, b.x)
+          right = Math.max(right, b.x + b.width)
+        }
+      })
+      const svgWidth = group.ownerSVGElement?.viewBox?.baseVal?.width ?? 0
+      if (!Number.isFinite(left) || !Number.isFinite(right)) {
+        left = bar.x
+        right = bar.x + bar.width
+      }
+      if (svgWidth > 20) {
+        left = Math.max(2, left)
+        right = Math.min(svgWidth - 2, right)
+      }
+      systemBounds.set(id, { left, right })
+    }
+    return { id, bounds: systemBounds.get(id)! }
+  }
+
+  host.querySelectorAll<SVGGElement>('[id^="osmd-m"]').forEach(group => {
+    const ids = /^osmd-m(\d+)-(\d+)$/.exec(group.id)
+    if (!ids) return
+    const measure = Number(ids[1]) + 1, staff = Number(ids[2])
+    const bar = group.querySelector<SVGGraphicsElement>('.vf-stave')?.getBBox()
+    if (!bar) return
+    const notes = group.querySelectorAll<SVGGraphicsElement>('.vf-stavenote')
+    let area: SVGRectElement | undefined
+    if (editing || group.querySelector('.scan-mark')) {
+      let areaTop = bar.y - 28
+      let areaBottom = bar.y + bar.height + 16
+      notes.forEach(n => {
+        const nb = n.getBBox()
+        if (nb.height > 0) {
+          areaTop = Math.min(areaTop, nb.y - 10)
+          areaBottom = Math.max(areaBottom, nb.y + nb.height + 10)
+        }
+      })
+      area = document.createElementNS(svg, 'rect')
+      area.classList.add('edit-area')
+      area.setAttribute('x', String(bar.x))
+      area.setAttribute('y', String(areaTop))
+      area.setAttribute('width', String(bar.width))
+      area.setAttribute('height', String(areaBottom - areaTop))
+      area.setAttribute('fill', 'transparent')
+      group.prepend(area)
+      group.setAttribute('role', 'button')
+      group.setAttribute('tabindex', '0')
+      group.setAttribute('aria-label', 'Takt ' + measure + (editing ? ' bearbeiten' : ' prüfen'))
+    } else {
+      for (const key of ['role', 'tabindex', 'aria-label']) group.removeAttribute(key)
+    }
+
+    const sel = options?.selected
+    if (editing && sel && sel.measure === measure && sel.staff === staff) {
+      const targetNote = notes[sel.entry]
+      const focusBox = (targetNote?.querySelector<SVGGraphicsElement>('.vf-notehead') ?? targetNote)?.getBBox()
+      if (focusBox && focusBox.width > 0) {
+        const ring = document.createElementNS(svg, 'rect')
+        ring.classList.add('pencil-focus')
+        ring.setAttribute('x', String(focusBox.x - 5))
+        ring.setAttribute('y', String(focusBox.y - 4))
+        ring.setAttribute('width', String(focusBox.width + 10))
+        ring.setAttribute('height', String(focusBox.height + 8))
+        ring.setAttribute('rx', '5')
+        ring.setAttribute('fill', ink)
+        ring.setAttribute('fill-opacity', '0.15')
+        ring.setAttribute('stroke', ink)
+        ring.setAttribute('stroke-width', '1.5')
+        ring.setAttribute('pointer-events', 'none')
+        if (area) area.after(ring)
+        else group.prepend(ring)
+      }
+    }
+
+    const trackId = tracks[staff]
+    const { id: sysId, bounds: sys } = systemInfo(group, bar)
+    const hasBounds = sys.right - sys.left >= 24
+    const overhead = staff === 0 ? obstaclesFor(group.ownerSVGElement).filter(
+      b => b.x + b.width >= bar.x - 4 && b.x <= bar.x + bar.width + 4 && b.y + b.height <= bar.y + 4 && b.y >= bar.y - 60,
+    ) : []
+    const laneKey = sysId + ':' + staff
+    let placed = placedText.get(laneKey)
+    if (!placed) {
+      placed = []
+      placedText.set(laneKey, placed)
+    }
+
+    // Group note-level marks on this (measure, staff) by entry index.
+    const byEntry = new Map<number, { stamp?: ScoreAnnotation; breath?: ScoreAnnotation; noteText?: ScoreAnnotation }>()
+    for (const m of marks) {
+      if (m.measure !== measure || !m.noteId) continue
+      const parsed = parseNoteId(m.noteId)
+      if (!parsed || parsed.trackId !== trackId) continue
+      const bucket = byEntry.get(parsed.entryIndex) ?? {}
+      if (m.type === 'note_stamp') bucket.stamp = m
+      else if (m.type === 'breath_mark') bucket.breath = m
+      else if (isNoteText(m)) bucket.noteText = m
+      byEntry.set(parsed.entryIndex, bucket)
+    }
+
+    let minNoteY = bar.y - 14
+    const sortedEntries = [...byEntry.keys()].sort((a, b) => a - b)
+    for (const entryIndex of sortedEntries) {
+      const bucket = byEntry.get(entryIndex)!
+      const noteEl = notes[entryIndex]
+      if (!noteEl) continue
+      const noteBox = noteEl.getBBox()
+      const headBox = noteEl.querySelector<SVGGraphicsElement>('.vf-notehead')?.getBBox() ?? noteBox
+      const cx = headBox.x + headBox.width / 2
+      let noteTop = Math.min(bar.y, noteBox.y)
+      for (const box of overhead) {
+        if (cx + 12 >= box.x && cx - 12 <= box.x + box.width) {
+          noteTop = Math.min(noteTop, box.y - 3)
+        }
+      }
+
+      // Layer 1a: breath mark (V) positioned right-above the notehead.
+      if (bucket.breath) {
+        const label = document.createElementNS(svg, 'text')
+        const bx = hasBounds ? Math.min(sys.right - 10, headBox.x + headBox.width + 4) : headBox.x + headBox.width + 4
+        const by = Math.max(13, Math.min(bar.y - 10, noteTop - 6))
+        label.textContent = bucket.breath.label || 'V'
+        label.setAttribute('class', 'pencil-mark pencil-breath')
+        label.setAttribute('data-mark-type', 'breath_mark')
+        label.setAttribute('x', String(bx))
+        label.setAttribute('y', String(by))
+        label.setAttribute('fill', ink)
+        label.setAttribute('font-size', '13')
+        label.setAttribute('font-weight', '700')
+        label.setAttribute('font-style', 'italic')
+        group.append(label)
+        placed.push({ left: bx - 1, right: bx + 10, y: by })
+        minNoteY = Math.min(minNoteY, by - 12)
+      }
+
+      // Layer 1b: note stamp centered above the notehead.
+      let stampY: number | undefined
+      if (bucket.stamp) {
+        const label = document.createElementNS(svg, 'text')
+        const sx = hasBounds ? Math.max(sys.left + 8, Math.min(sys.right - 8, cx)) : cx
+        stampY = Math.max(14, Math.min(bar.y - 11, noteTop - 7))
+        label.textContent = bucket.stamp.label
+        label.setAttribute('class', 'pencil-mark pencil-stamp')
+        label.setAttribute('data-mark-type', 'note_stamp')
+        label.setAttribute('text-anchor', 'middle')
+        label.setAttribute('x', String(sx))
+        label.setAttribute('y', String(stampY))
+        label.setAttribute('fill', ink)
+        label.setAttribute('font-size', '14')
+        label.setAttribute('font-weight', '700')
+        group.append(label)
+        const stampHalfW = Math.max(7, bucket.stamp.label.length * 4.5)
+        placed.push({ left: sx - stampHalfW, right: sx + stampHalfW, y: stampY })
+        minNoteY = Math.min(minNoteY, stampY - 13)
+      }
+
+      // Layer 2: short note text centered above stamp/note, horizontally clamped and collision-staggered.
+      if (bucket.noteText) {
+        const label = document.createElementNS(svg, 'text')
+        label.textContent = bucket.noteText.label
+        label.setAttribute('class', 'pencil-mark pencil-note-text')
+        label.setAttribute('data-mark-type', 'note_text')
+        label.setAttribute('text-anchor', 'middle')
+        label.setAttribute('fill', ink)
+        label.setAttribute('font-size', '12')
+        label.setAttribute('font-style', 'italic')
+        label.setAttribute('font-weight', '500')
+        group.append(label)
+        let measured = 0
+        try {
+          if (typeof label.getComputedTextLength === 'function') measured = label.getComputedTextLength()
+        } catch { measured = 0 }
+        const halfW = Math.max(measured, bucket.noteText.label.length * 6.8) / 2
+        let tx = cx
+        if (hasBounds) {
+          const minCenter = sys.left + halfW + 2
+          const maxCenter = sys.right - halfW - 2
+          tx = minCenter <= maxCenter ? Math.max(minCenter, Math.min(maxCenter, cx)) : (sys.left + sys.right) / 2
+        }
+        let ty = stampY !== undefined ? stampY - 14 : Math.min(bar.y - 12, noteTop - 8)
+        for (let step = 0; step < 3; step++) {
+          const overlaps = placed.some(p =>
+            tx - halfW < p.right + 4 && tx + halfW > p.left - 4 && Math.abs(ty - p.y) < 13,
+          )
+          if (!overlaps) break
+          ty -= 14
+        }
+        ty = Math.max(13, ty)
+        placed.push({ left: tx - halfW, right: tx + halfW, y: ty })
+        label.setAttribute('x', String(tx))
+        label.setAttribute('y', String(ty))
+        minNoteY = Math.min(minNoteY, ty - 12)
+      }
+    }
+
+    // Layer 3: bar-level notes (!noteId) and bookmarks on the top staff.
+    if (staff === 0) {
+      const barItems = marks.filter(m => m.measure === measure && (m.type === 'bookmark' || isBarNote(m)))
+      let used = 0
+      const baseY = Math.min(bar.y - 30, minNoteY - 13)
+      for (const mark of barItems) {
+        const label = document.createElementNS(svg, 'text')
+        const name = (mark.type === 'bookmark' ? '◆ ' : '') + mark.label
+        const max = Math.max(2, Math.floor((bar.width - 12) / 8))
+        label.textContent = name.length > max ? name.slice(0, max - 1) + '…' : name
+        label.setAttribute('class', 'pencil-mark pencil-bar')
+        label.setAttribute('data-mark-type', mark.type)
+        label.setAttribute('x', String(bar.x + 6))
+        label.setAttribute('y', String(Math.max(13, baseY - used++ * 15)))
+        label.setAttribute('fill', ink)
+        label.setAttribute('font-size', '13.5')
+        label.setAttribute('font-style', 'italic')
+        group.append(label)
+      }
     }
   })
 }

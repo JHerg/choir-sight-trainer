@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.16.0`)
+# Architektur & Entwicklung (`v1.17.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -25,7 +25,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 
 | Bereich | Module |
 | :--- | :--- |
-| **MusicXML, Parser & Editor** | `musicXmlParser.ts`, `editor.ts`, `choirEditor.ts`, `lyricEditor.ts`, `expression.ts`, `beaming.ts`, `scoreSignature.ts`, `scoreAccess.ts`, `scan.ts` |
+| **MusicXML, Parser & Editor** | `musicXmlParser.ts`, `editor.ts`, `choirEditor.ts`, `lyricEditor.ts`, `expression.ts`, `beaming.ts`, `scoreSignature.ts`, `scoreAccess.ts`, `annotations.ts`, `scan.ts` |
 | **Strophen, Ausrollen & Mappen** | `verseFilter.ts`, `scoreUnroll.ts`, `setlists.ts`, `setlistTransfer.ts` |
 | **Wiedergabe, Audio-Plan & Theorie** | `performance.ts`, `audioExportPlan.ts`, `counting.ts`, `reading.ts`, `loopController.ts`, `practiceClock.ts`, `drillGenerator.ts`, `theoryHelpers.ts`, `pitchPipe.ts`, `staffPosition.ts` |
 | **Pitch & Bewertung** | `pitchSmoothing.ts`, `calibration.ts`, `scoringEngine.ts`, `legato.ts`, `vocalTake.ts` |
@@ -39,7 +39,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 
 ### UI & Storage (`frontend/src/ui/`, `frontend/src/storage/`)
 
-- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx`, `MusicStand.tsx` & `scorePages.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
+- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
 - **Storage:** `pieces.ts`, `preferences.ts`, `setlists.ts`, `libraryBackup.ts`, `voiceProfile.ts`, `scoringSettings.ts`.
 
 ---
@@ -51,7 +51,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | Speicher | Schlüssel | Zweck |
 | :--- | :--- | :--- |
 | IndexedDB | `sheet:<uuid>` | Eigene Partitur (`Piece`: `id`, `title`, `xml`, `builtIn: false`, optional `readOnly`, `report`, `scanVoice`, `scanScope`) |
-| IndexedDB | `marks:<id>` | Nicht-destruktive Markierungen (`ScoreAnnotation[]`: `bookmark`, `breath_mark`, `pencil_note`) |
+| IndexedDB | `marks:<id>` | Nicht-destruktive Markierungen (`ScoreAnnotation[]`: `bookmark`, `breath_mark`, `pencil_note` auf Takt- (`!noteId`) oder Noten-Ebene (`noteId`), `note_stamp` mit `stamp?: NoteStampId`) |
 | IndexedDB | `choir-piece-v1:<id>` | Stück-Einstellungen (`trackId`, `voice`, `custom`-Mix, `from`, `to`, `loop`, `verses`, `transpose`, `record`) |
 | IndexedDB | `choir-setlists-v1` | Auftrittsmappen (`Setlist[]`, verknüpft über `pieceId` + `verses?: number[] \| null`) |
 | IndexedDB | `choir-reader-v1` | Globale Lese-/Übe-Einstellungen (`mode`, `zoom`, `bpm`, `all`, `showLyrics`, `hint`, `countMode`, `click`, `ribbon`, `live` …) |
@@ -77,7 +77,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
   - **Soft-Lock (Schreibschutz):** `<identification><miscellaneous><miscellaneous-field name="chorraum-access">readonly</miscellaneous-field></miscellaneous></identification>` (`scoreAccess.ts`).
   - **Ausrollen (`scoreUnroll.ts`):** Läuft ausschließlich auf der unveränderten Original-`piece.xml` **vor** `readEnsemble(...)`, maximal `MAX_UNROLLED_MEASURES = 240`, mit `<rehearsal>`-Überschriften (bei `all: true` nur auf `parts[0]`).
 - **Auftrittsmappe (`.chorraum-mappe.json`):** `format: 'chorraum-setlist'`, `formatVersion: 1`. Enthält ausschließlich `setlist` (`id`, `name`, `items` mit `pieceId` & `verses`) und `pieces` (`id`, `title`, `xml`, `readOnly?`, synchroner 64-Bit-FNV-1a-`contentHash` über normalisiertes XML) — **keine privaten Daten**. Import nutzt iOS-sicheres `accept=".json,application/json"`.
-- **Bibliothekssicherung (`chorraum-bibliothek-YYYY-MM-DD.json`):** `schemaVersion: 1`. Enthält `pieces` (`piece`, `annotations`, `settings`) sowie optional `setlists` (100 % abwärtskompatibel zu Sicherungen ohne `setlists`).
+- **Bibliothekssicherung (`chorraum-bibliothek-YYYY-MM-DD.json`):** `schemaVersion: 1`. Enthält `pieces` (`piece`, `annotations` inkl. `note_stamp`, `settings`) sowie optional `setlists` (100 % abwärtskompatibel zu älteren Sicherungen).
 
 ---
 
@@ -144,5 +144,6 @@ Im Ordner `frontend/`:
 - **Workflow:** `.github/workflows/deploy-pages.yml` läuft bei jedem Push auf `main` mit Node 24 (`npm ci`, TypeScript, Vitest, Build) und veröffentlicht ausschließlich `frontend/dist/`.
 - **Release-Checkliste:**
   1. `version` in `frontend/package.json` und obersten Eintrag in `frontend/src/ui/whatsNew.ts` synchron halten (wird per `whatsNew.test.tsx` geprüft).
-  2. Core-Reinheit (`frontend/src/core/`) und `0` `as any` / `@ts-ignore` / `@ts-expect-error` sicherstellen.
-  3. `npm test` und `npm run build` grün, danach sauberer Commit & Push auf `origin/main`.
+  2. Nutzer- und Entwickler-Doku (`README.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md`, `docs/architektur.md`) synchron auf den neuen Stand bringen (fließt direkt in die Offline-In-App-Hilfe ein).
+  3. Core-Reinheit (`frontend/src/core/`) und `0` `as any` / `@ts-ignore` / `@ts-expect-error` sicherstellen.
+  4. `npm test` und `npm run build` grün, danach sauberer Commit & Push auf `origin/main`.

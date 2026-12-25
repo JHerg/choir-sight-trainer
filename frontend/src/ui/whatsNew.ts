@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.17.0',
+    date: '25.12.2026',
+    title: 'Stempel & Notizen direkt an der Note',
+    items: [
+      'Neuer schneller Bleistift-Modus direkt in der Partitur („Mehr → Bleistift & Stempel“ bzw. „Bleistift & Lesezeichen“): einfach auf eine Note tippen und mit einem Tipp klare Chor-Stempel (↑, ↓, V, —, //, !, *, ◎) oder eine kurze Notiz (bis 20 Zeichen) setzen.',
+      'Alle Stempel, Atemzeichen und Kurz-Notizen erscheinen kollisionsfrei direkt über den Noten – in der Partitur, im Notenständer (auch bei ausgerollten Strophen) und beim Drucken.',
+      'Bei aktiviertem „Proben-Notizen drucken“ werden Stempel, Atemzeichen und Kurz-Notizen direkt in klarem Schwarz auf dem Notenblatt mitgedruckt; der Textanhang bleibt übersichtlich für Takt-Notizen, Lesezeichen und Kurz-Notizen.',
+    ],
+  },
+  {
     version: '1.16.0',
     date: '25.12.2026',
     title: 'Schnelleinstieg & Handbuch in der App',

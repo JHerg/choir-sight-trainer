@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer } from 'lucide-react'
+import { isPrintAppendixMark, parseNoteId } from '../core/annotations'
 import { readEnsemble } from '../core/musicXmlParser'
-import { canUnrollScore, unrollReasonLabel, unrollScoreXml } from '../core/scoreUnroll'
+import { canUnrollScore, mapAnnotationsToUnrolled, unrollReasonLabel, unrollScoreXml } from '../core/scoreUnroll'
 import { listScoreVerses, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import type { ScoreAnnotation } from '../core/types'
 import type { Piece } from '../storage/pieces'
@@ -23,9 +24,8 @@ export type PrintSelection=Pick<NonNullable<Parameters<typeof readEnsemble>[1]>,
 
 function annotation(mark:ScoreAnnotation) {
   if (mark.type==='bookmark') return 'Lesezeichen · '+mark.label
-  if (mark.type==='pencil_note') return mark.label
-  const note=mark.noteId?.split(':').at(-1)
-  return 'Atemzeichen'+(note?' nach Note '+(Number(note)+1):'')
+  const parsed=parseNoteId(mark.noteId)
+  return parsed ? 'Note '+(parsed.entryIndex+1)+' · '+mark.label : mark.label
 }
 
 function printedMeasureLabel(measure:number, measureMap?:readonly number[]) {
@@ -77,6 +77,18 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
     })
   },[piece,active,all,layout,transpose,lyrics,verses,unrolled])
   const heading=useMemo(()=>printHeading(score,!!all),[score,all])
+  const printedTracks=useMemo(
+    ()=>all && score.tracks.length>1 ? score.tracks.map(t=>t.id) : [score.active],
+    [all,score],
+  )
+  const printedMarks=useMemo(
+    ()=>!notes ? [] : unrolled?.unrolled ? mapAnnotationsToUnrolled(marks,unrolled.measureMap) : marks,
+    [notes,unrolled,marks],
+  )
+  const appendixMarks=useMemo(
+    ()=>[...marks].filter(isPrintAppendixMark).sort((a,b)=>a.measure-b.measure),
+    [marks],
+  )
 
   useEffect(()=>{
     applyPrintPageRule(orientation)
@@ -90,6 +102,7 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
     void renderPrintPages(host,score.xml,!!all && score.tracks.length>1,controller.signal,{
       zoom:sizeInfo.zoom,
       orientation,
+      annotations:printedMarks.length ? { marks: printedMarks, tracks: printedTracks } : undefined,
     })
       .then(count=>{
         if (controller.signal.aborted) return
@@ -107,7 +120,7 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
       cancel.current?.()
       host.replaceChildren()
     }
-  },[score,all,sizeInfo.zoom,orientation])
+  },[score,all,sizeInfo.zoom,orientation,printedMarks,printedTracks])
 
   function print() {
     try {
@@ -200,10 +213,10 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
         {heading && <p>{heading}</p>}
       </div>
       <div ref={pages} className="print-pages"/>
-      {notes && marks.length>0 && <section className="print-notes">
+      {notes && appendixMarks.length>0 && <section className="print-notes">
         <h2>Proben-Notizen</h2>
         {unrolled?.unrolled && <p className="print-notes-hint">Taktnummern beziehen sich auf die abgedruckte Reihenfolge.</p>}
-        <ol>{[...marks].sort((a,b)=>a.measure-b.measure).map(m=>
+        <ol>{appendixMarks.map(m=>
           <li key={m.id}><strong>{printedMeasureLabel(m.measure,unrolled?.unrolled?unrolled.measureMap:undefined)}</strong> · {annotation(m)}</li>)}</ol>
       </section>}
     </article>,document.body)}

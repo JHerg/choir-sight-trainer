@@ -17,6 +17,7 @@ import { readVoice, saveVoice, type VoiceSettings } from '../storage/voiceProfil
 import { readStrictness, saveStrictness } from '../storage/scoringSettings'
 import { PieceMenu } from './PieceTools'
 import { BarEditor } from './BarEditor'
+import { NoteMarkPopover, type PickedNote } from './NoteMarkPopover'
 import { editablePiece,readMarks,saveMarks,savePiece } from '../storage/pieces'
 import type { ScoreAnnotation } from '../core/types'
 import type { Selection } from '../core/editor'
@@ -83,6 +84,8 @@ const strictnessStore={read:readStrictness,save:saveStrictness}
 
 export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, notice?:string, setlist?:SetlistNavigation, back: () => void, resetFilter?:()=>void}) {
   const [editing,edit]=useState(false)
+  const [pencilMode,setPencilMode]=useState(false)
+  const [pickedNote,setPickedNote]=useState<PickedNote>()
   const [at,setAt]=useState<Selection>()
   const [marks,setMarks]=useState<ScoreAnnotation[]>([])
   const [entryPoint,setEntryPoint]=useState(1)
@@ -157,6 +160,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
     setEntryPoint(1)
     setIndex(0)
     edit(false)
+    setPencilMode(false)
+    setPickedNote(undefined)
     setAt(undefined)
     setSessionVersesState({key:pieceSwitchKey,verses:setlist?.verses??null})
   },[pieceSwitchKey,setlist?.verses])
@@ -167,6 +172,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
     setEntryPoint(1)
     setIndex(0)
     edit(false)
+    setPencilMode(false)
+    setPickedNote(undefined)
     setAt(undefined)
     setlist.onNavigate(nextIndex)
   }
@@ -225,6 +232,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
   function jump(measure:number) {
     reset()
     edit(false)
+    setPencilMode(false)
+    setPickedNote(undefined)
     setEntryPoint(measure)
     if (mode==='phrase_loop' || range.isPartial) {
       local.change({from:measure,to:measure>range.to?undefined:range.to})
@@ -255,7 +264,16 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
   function toggleEdit(enabled:boolean) {
     reset()
     setEntryPoint(1)
+    setPencilMode(false)
+    setPickedNote(undefined)
     edit(enabled)
+  }
+  function togglePencil(enabled:boolean) {
+    reset()
+    setEntryPoint(1)
+    edit(false)
+    setPickedNote(undefined)
+    setPencilMode(enabled)
   }
   function restore() {
     reset()
@@ -293,6 +311,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
       setActive(false)
       return
     }
+    setPencilMode(false)
+    setPickedNote(undefined)
     const kind=retry?'phrase_loop':training
     const startBar=kind==='phrase_loop'?(retry??range.from):friction?1:range.isPartial?range.from:entryPoint
     const endBar=kind==='phrase_loop'?(retry??range.to):friction?score.bars.length:range.isPartial?range.to:score.bars.length
@@ -356,7 +376,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
     void player.start()
   }
   if (!hydrated) return null
-  const tools={piece,marks,editing,edit:toggleEdit,save,legacyScan:original.legacyScan}
+  const tools={piece,marks,editing,edit:toggleEdit,pencilMode,togglePencil,save,legacyScan:original.legacyScan}
   if (at) return <BarEditor {...tools} at={at} loop={{from,to}} bpm={bpm} showLyrics={showLyrics} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
   const shown=(active||done) && playingNote?playingNote:score.notes[index]
   const status = done ? 'Geschafft' : active ? 'Takt ' + shown?.measure :
@@ -396,21 +416,35 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
         standOptions={standOptions}
         selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics,verses:activeVerses}}/>
     </div>
-    <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}
+    <ScoreView editing={editing||pencilMode} selectedNote={pencilMode?pickedNote:undefined} tracks={visibleTracks} annotations={friction?[]:marks}
       hit={active||friction?undefined:(measure,staff,entry)=>{
         const track=visibleTracks[staff]??selected.id
-        const part=score.tracks.find(t=>t.id===track)?.sourcePartId
+        const trackInfo=score.tracks.find(t=>t.id===track)
+        const part=trackInfo?.sourcePartId
         if (original.legacyScan) {
           setError('Dieser ältere Scan hat versetzte Stimmen. Bitte für die Taktprüfung neu scannen.')
+          return
+        }
+        if (pencilMode) {
+          setError('')
+          setPickedNote({measure,staff,entry,trackId:track,trackLabel:choir?trackInfo?.label:undefined})
           return
         }
         if (editing||piece.report?.flaggedMeasures.some(f=>f.measure===measure && (!f.voiceId||f.voiceId===part)))
           setAt({measure,track,index:entry})
       }} parts={displayedParts} scan={friction?undefined:piece.report} dim={ensembleMix&&all} measure={shown?.measure} xml={score.xml} bars={score.bars} report={report} counts={activeCounts(countMode,fade,run)}
       index={shown?.cursor??0} zoom={zoom} ready={setReady} failed={setError}/>
-    {editing ? <div className="editing-bar">
-      <span>{error || (editablePiece(piece) ? 'Bearbeiten · Note antippen' : 'Bleistift · Note antippen')}</span>
-      <button onClick={()=>toggleEdit(false)}>Fertig</button>
+    {pencilMode && pickedNote && !active && !friction && (
+      <NoteMarkPopover
+        target={pickedNote}
+        marks={marks}
+        onChangeMarks={next=>save(piece,next)}
+        onClose={()=>setPickedNote(undefined)}
+      />
+    )}
+    {editing || pencilMode ? <div className="editing-bar">
+      <span>{error || (pencilMode ? 'Bleistift aktiv · Note tippen' : editablePiece(piece) ? 'Bearbeiten · Note antippen' : 'Bleistift · Note antippen')}</span>
+      <button onClick={()=>pencilMode?togglePencil(false):toggleEdit(false)}>Fertig</button>
     </div> : <div className="score-controls">
       {(showStaff || showRibbon) && <div className="live-reference">
         {showStaff && <MiniStaff voice={voice} note={note}/>}

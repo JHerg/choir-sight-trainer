@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Play, Plus, Square, Trash2, Undo2, Volume2, X } from 'lucide-react'
-import { clearBarBreathMarks,completeChoir,copyBar,copyVerse,insertBar,pasteBar,removeBar,resizeReport,shiftLoop,shiftMarks,type BarClipboard,type LoopRange } from '../core/choirEditor'
+import { isBarNote } from '../core/annotations'
+import { clearBarNoteMarks,completeChoir,copyBar,copyVerse,insertBar,pasteBar,removeBar,resizeReport,shiftLoop,shiftMarks,type BarClipboard,type LoopRange } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
 import { BarPreview } from '../audio/barPreview'
 import { barPreviewPlan } from '../core/performance'
@@ -293,7 +294,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     if (change(()=>({
       xml:pasteBar(xml,cursor,clipboard),
       at:{track,measure,index:-1},
-      marks:clearBarBreathMarks(state.marks,track,measure),
+      marks:clearBarNoteMarks(state.marks,track,measure),
     }))) {
       notify('Takt '+clipboard.sourceMeasure+' eingefügt.')
     }
@@ -324,10 +325,10 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     change(()=>({marks:[...state.marks,mark]}))
     write('')
   }
-  const hasBarNote=state.marks.some(m=>m.measure===measure && m.type==='pencil_note')
+  const hasBarNote=state.marks.some(m=>m.measure===measure && isBarNote(m))
   function removeBarNotes() {
     if (!hasBarNote) return
-    change(()=>({marks:state.marks.filter(m=>!(m.measure===measure && m.type==='pencil_note'))}))
+    change(()=>({marks:state.marks.filter(m=>!(m.measure===measure && isBarNote(m)))}))
   }
   async function finish() {
     stopPreview()

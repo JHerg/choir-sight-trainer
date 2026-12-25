@@ -35,7 +35,7 @@ In der **Bibliothek** wechselst du oben zwischen **Alle Stücke** und **Mappen**
 
 - **Chorprobe:** Das vierstimmige Beispielstück *Abend am Fluss · SATB* steht jederzeit zum Ausprobieren bereit.
 - **Importieren:** Über **Importieren** oben rechts lädst du eigene MusicXML-Dateien (`.xml`, `.musicxml` oder komprimierte `.mxl` bis 5 MB).
-- **Neue Fassung erkennen:** Importierst du eine überarbeitete Datei mit demselben Stücktitel, fragt Chorraum, ob du das bestehende Stück **ersetzen** möchtest (deine Bleistift-Notizen, Lesezeichen und Mixer-Einstellungen bleiben dabei erhalten!) oder **als neues Stück anlegen** willst.
+- **Neue Fassung erkennen:** Importierst du eine überarbeitete Datei mit demselben Stücktitel, fragt Chorraum, ob du das bestehende Stück **ersetzen** möchtest (deine Bleistift-Stempel, Kurz-Notizen, Lesezeichen und Mixer-Einstellungen bleiben dabei erhalten – fällt eine markierte Note weg, wird ihre Kurz-Notiz sicher als Taktnotiz bewahrt) oder **als neues Stück anlegen** willst.
 - **Noten im Netz suchen:** Durchsucht den Bach-Choral-Katalog direkt und findet über Wikidata kostenlose Werkseiten (CPDL, IMSLP).
 - **Stück verwalten (`···`):** Rechts neben jedem eigenen Stück öffnet `···` die Aktionen **Umbenennen**, **Duplizieren** (erzeugt eine unabhängige, bearbeitbare Kopie) und **Löschen** (warnt vorab, falls das Stück in einer Mappe liegt).
 - **Schreibschutz (Übe-Fassung für den Chor):** Beim **Teilen** oder **MusicXML exportieren** einer eigenen bearbeitbaren Partitur wählst du zwischen **Bearbeitbar** (Standard) und **Schreibgeschützt**. In einer schreibgeschützten Datei (`🔒`) sind Noten und Text vor versehentlichem Ändern geschützt; eigene Bleistift-Notizen, Lesezeichen, Mixer-Einstellungen, Strophenwahl, Notenständer und Druck bleiben vollständig nutzbar. Über **Duplizieren** entsteht bei Bedarf wieder eine bearbeitbare Kopie.
@@ -112,14 +112,26 @@ Tippe in der Partitur oben rechts auf **Mehr → Drucken / PDF**. Chorraum setzt
 - **Notengröße:** 4 feste Stufen (**Kompakt**, **Normal**, **Groß**, **Sehr groß**).
 - **Format:** **A4 Hochformat** oder **A4 Querformat**. Die geschätzte **Seitenzahl** aktualisiert sich vorab live.
 - **Liedtexte, Strophen & Ausrollen:** Wähle **Liedtexte drucken**, filtere bei Bedarf Strophen und schalte optional **Strophen hintereinander** ein. Die Druck-Einstellung wird **getrennt** vom Notenständer gespeichert, damit du am Tablet hintereinander lesen kannst, ohne beim Drucken versehentlich mehr Papier zu verbrauchen.
-- **Proben-Notizen drucken:** Hängt deine Lesezeichen, Atemzeichen und Bleistift-Notizen sortiert als Anhang an. Ist *Strophen hintereinander* aktiv, listet der Anhang automatisch die abgedruckten Taktnummern (z. B. `Takt 2, 10 · Leise`) samt kurzem Hinweis.
+- **Proben-Notizen drucken:** Druckt alle gesetzten Stempel (`↑`, `↓`, `—`, `//`, `!`, `*`, `◎`), Atemzeichen (`V`) und Kurz-Notizen direkt in klarem Schwarz an den passenden Noten im Notenblatt mit – auch bei ausgerollten Strophen. Zusätzlich hängt Chorraum deine Takt-Notizen, Lesezeichen und Noten-Kurztexte übersichtlich sortiert als Textanhang an (ohne die kurzen Einzel-Stempel doppelt aufzulisten). Ist *Strophen hintereinander* aktiv, zeigt der Anhang automatisch die abgedruckten Taktnummern (z. B. `Takt 2, 10 · Leise`) samt kurzem Hinweis.
 - **Als PDF speichern:** Am Computer im Druckdialog *„Als PDF sichern“* wählen; auf iPhone und iPad im Druckdialog über das Teilen-Symbol *„PDF“* sichern oder teilen.
 
 ---
 
-## 6. Noten-Editor, Liedtext & Bleistift
+## 6. Bleistift, Stempel & Noten-Editor
 
-Über **Bibliothek → Neues Stück schreiben** (einstimmig oder 2–4-stimmiger Chorsatz/SATB) oder in der Partitur über **Mehr → Bearbeiten** öffnest du den **Fokus-Editor**. Bei fremden oder schreibgeschützten Stücken öffnet derselbe Knopf **Bleistift & Lesezeichen** (nur Reiter *Notizen*).
+### Schneller Bleistift-Modus direkt in der Partitur (Stempel & Kurz-Notizen)
+
+Für schnelle Eintragungen während der Probe brauchst du den Noten-Editor nicht zu öffnen:
+
+1. Tippe in der Partitur oben rechts auf **Mehr → Bleistift & Stempel** (bei eigenen Stücken direkt neben *Bearbeiten*) bzw. **Bleistift & Lesezeichen** (bei schreibgeschützten oder eingebauten Stücken).
+2. Tippe direkt im Notenblatt auf eine beliebige Note (auch auf hohe Sopran- oder tiefe Bass-Noten auf Hilfslinien). Die gewählte Note wird ruhig eingerahmt und das Stempel-Menü öffnet sich.
+3. **1-Tipp-Stempel:** Wähle einen der 8 klaren Chor-Stempel (`↑`, `↓`, `V`, `—`, `//`, `!`, `*`, `◎`). Pro Note sind bis zu **1 Stempel + 1 Kurz-Notiz (max. 20 Zeichen) + optional 1 Atemzeichen (`V`)** kombinierbar. Ein anderer Stempel ersetzt den bisherigen direkt mit einem Tipp; erneutes Antippen entfernt ihn.
+4. **Kurz-Notiz & Takt-Bereich:** Gib optional eine kurze Notiz direkt über der Note ein (z. B. *leise*, *hell*, *stummes h*). Über den klappbaren Bereich **Takt-Notiz & Lesezeichen** im selben Menü setzt oder löschst du zusätzlich taktweite Hinweise und Lesezeichen (`◆`).
+5. Tippe unten rechts auf **Fertig**, um den Bleistift-Modus zu beenden. Alle Markierungen erscheinen automatisch kollisionsfrei in der Partitur, im Notenständer (auch bei ausgerollten Strophen) und beim Drucken.
+
+### Fokus-Editor (Noten, Liedtext & Vortrag)
+
+Über **Bibliothek → Neues Stück schreiben** (einstimmig oder 2–4-stimmiger Chorsatz/SATB) oder in der Partitur über **Mehr → Bearbeiten** öffnest du den **Fokus-Editor**:
 
 - **Reiter „Noten“:**
   - Tippe im Fokus-Takt auf eine Note oder Pause, um Tonhöhe (`↑`/`↓` oder direkt aufs Notensystem), Vorzeichen, Grundwert (`Ganze` bis `1/16`), **Punktierung** (3-fach umschaltbar: aus → `• Punktiert` → `·· Doppelt`) oder **Triole** zu ändern.
@@ -129,7 +141,7 @@ Tippe in der Partitur oben rechts auf **Mehr → Drucken / PDF**. Chorraum setzt
   - Tippe Silben unter jede Note; mit `Tab` und `Shift + Tab` (sowie `Enter`/`Leertaste`) springst du flüssig über Pausen und Taktgrenzen hinweg zur nächsten bzw. vorherigen Note.
   - Über die Strophen-Auswahl ergänzt du weitere Strophen (Strophe 2, 3 …). **Praxis-Tipp:** Schreibe Strophennummern bei Bedarf direkt an den Anfang der ersten Silbe (z. B. `1. Still` / `2. Hell`), dann stehen sie im Notenbild exakt vor jeder Zeile.
 - **Reiter „Vortrag“:** Haltebogen, Bindebogen, Wiederholungszeichen (`|: Anfang` / `Ende :|`), Fermate, Dynamik (`pp` bis `ff`) und Gabeln (`<` / `>`).
-- **Reiter „Notizen“:** Setze **Atemzeichen** (`V`), benannte **Lesezeichen** (`◆`) oder **Taktnotizen** und lösche vorhandene Taktnotizen per **Notiz löschen**. Alle Änderungen liegen im **Rückgängig**-Verlauf (bis 80 Schritte) und werden erst mit **Fertig** übernommen (`×` fragt bei ungesicherten Änderungen nach).
+- **Reiter „Notizen“:** Setze **Atemzeichen** (`V`), benannte **Lesezeichen** (`◆`) oder **Taktnotizen** und lösche vorhandene Taktnotizen per **Notiz löschen** (notengenaue Kurz-Notizen und Stempel bleiben dabei unberührt). Alle Änderungen liegen im **Rückgängig**-Verlauf (bis 80 Schritte) und werden erst mit **Fertig** übernommen (`×` fragt bei ungesicherten Änderungen nach).
 
 ---
 
@@ -180,3 +192,16 @@ In der öffentlichen Web-Version (GitHub Pages) ist aus Datenschutzgründen kein
 | `🔒` | **Schreibgeschützte** Übe-Fassung (Noten & Text gesperrt, eigene Notizen möglich) |
 | `◆` | **Lesezeichen** (Sprungmarke im Stück-Menü unter *Mehr*) |
 | `V` | **Atemzeichen** direkt an einer Note |
+
+### Chor-Stempel im Bleistift-Modus
+
+| Stempel | Bedeutung |
+| :--- | :--- |
+| `↑` | **höher** (Intonation nach oben / heller denken) |
+| `↓` | **tiefer** (Intonation setzen / dunkler führen) |
+| `V` | **atmen** (Atemzeichen, kombinierbar mit jedem Stempel) |
+| `—` | **nicht atmen** (Phrase durchbinden) |
+| `//` | **Zäsur** (kurze Unterbrechung / Schnitt) |
+| `!` | **Achtung** (heikle Stelle, Sprung oder Vorzeichen) |
+| `*` | **Betonung** (Akzent / wichtige Silbe) |
+| `◎` | **Dirigat** (Blick zur Chorleitung) |

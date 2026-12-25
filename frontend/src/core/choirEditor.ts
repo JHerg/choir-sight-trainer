@@ -430,7 +430,35 @@ export function pasteBar(xml:string,at:{track:string,measure:number},clip:BarCli
   return completeChoir(build(root))
 }
 
-export function clearBarBreathMarks(marks:ScoreAnnotation[],track:string,measure:number):ScoreAnnotation[] {
+/**
+ * Cleans stale note-level marks after pasting a bar on a track:
+ * - Removes breath_mark and note_stamp anchored to the overwritten track+measure.
+ * - Demotes note-level pencil_note on that track+measure to bar level (merging with any existing bar note).
+ */
+export function clearBarNoteMarks(marks:ScoreAnnotation[],track:string,measure:number):ScoreAnnotation[] {
   const prefix=track+':'
-  return marks.filter(m=>!(m.type==='breath_mark' && m.measure===measure && m.noteId?.startsWith(prefix)))
+  const demoted:ScoreAnnotation[]=[]
+  const kept:ScoreAnnotation[]=[]
+  for (const m of marks) {
+    const onTarget=m.measure===measure && !!m.noteId?.startsWith(prefix)
+    if (!onTarget) { kept.push(m); continue }
+    if (m.type==='pencil_note') demoted.push(m)
+  }
+  if (!demoted.length) return kept
+  const parts=demoted.map(d=>d.label.trim()).filter(Boolean)
+  if (!parts.length) return kept
+  const existingIdx=kept.findIndex(m=>m.measure===measure && m.type==='pencil_note' && !m.noteId)
+  if (existingIdx>=0) {
+    const existing=kept[existingIdx]!
+    const combined=[existing.label.trim(),...parts].filter((v,i,a)=>v && a.indexOf(v)===i).join(' · ')
+    kept[existingIdx]={...existing,label:combined}
+  } else {
+    const first=demoted[0]!
+    const combined=parts.filter((v,i,a)=>a.indexOf(v)===i).join(' · ')
+    const {noteId:_dropped,...rest}=first
+    kept.push({...rest,label:combined})
+  }
+  return kept
 }
+
+export const clearBarBreathMarks=clearBarNoteMarks

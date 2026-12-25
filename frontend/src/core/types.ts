@@ -47,12 +47,15 @@ export interface MixerChannelState {
   instrument: 'piano' | 'cello' | 'soft_pad';
 }
 
+export type NoteStampId = 'up' | 'down' | 'no_breath' | 'caesura' | 'alert' | 'accent' | 'look';
+
 export interface ScoreAnnotation {
   id: string;
   measure: number;
   noteId?: string;
-  type: 'bookmark' | 'breath_mark' | 'pencil_note';
-  label: string;                 // z. B. "Refrain", "V", "Achtung: Gis!"
+  type: 'bookmark' | 'breath_mark' | 'pencil_note' | 'note_stamp';
+  stamp?: NoteStampId;
+  label: string;                 // z. B. "Refrain", "V", "↑", "leise"
 }
 
 export interface OmrQualityReport {
