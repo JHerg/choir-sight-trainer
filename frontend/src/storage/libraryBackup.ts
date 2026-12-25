@@ -4,6 +4,7 @@ import { firstPosition, inspectBar, isDraft } from '../core/editor'
 import { scanResult } from '../core/scan'
 import { pruneSetlists, validateSetlistRecord, type Setlist } from '../core/setlists'
 import type { ScoreAnnotation } from '../core/types'
+import { listScoreVerses } from '../core/verseFilter'
 import { ownPiece, type Piece } from './pieces'
 import { pieceSettings, type PieceSettings } from './preferences'
 import { decodeSetlists, SETLISTS_KEY } from './setlists'
@@ -24,7 +25,7 @@ export function buildBackup(rows:LibraryRows) {
     if(!ownPiece(piece)) continue
     const annotations=(values.get('marks:'+key)??[]) as ScoreAnnotation[]
     const raw=values.get('choir-piece-v1:'+key)
-    const settings=raw===undefined ? undefined : pieceSettings(raw,readEnsemble(piece.xml,{scan:!!piece.report}))
+    const settings=raw===undefined ? undefined : pieceSettings(raw,readEnsemble(piece.xml,{scan:!!piece.report}),listScoreVerses(piece.xml))
     pieces.push({piece,annotations,settings})
   }
   const rawSetlists = values.get(SETLISTS_KEY)
@@ -68,7 +69,7 @@ function validateItem(item:BackupItem):BackupItem {
       Number.isInteger(mark.measure) && mark.measure>=1 && mark.measure<=count &&
       (mark.noteId===undefined || typeof mark.noteId==='string'))
   }
-  const normalized=settings===undefined || !score ? undefined : pieceSettings(settings,score)
+  const normalized=settings===undefined || !score ? undefined : pieceSettings(settings,score,listScoreVerses(xml))
   if(normalized){
     valid(settings && typeof settings.record==='boolean')
     for(const key of ['trackId','voice','from','to','transpose'] as const) valid(settings[key]===normalized[key])

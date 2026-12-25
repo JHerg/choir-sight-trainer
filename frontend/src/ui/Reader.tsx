@@ -116,12 +116,16 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
   const {octave,hint,zoom,all,showLyrics,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
   const {trackId,transpose,from,to,verses,custom,record}=local.value
   const loop=!!local.value.loop
-  const [sessionVerses,setSessionVerses]=useState<number[]|null>(()=>setlist?.verses??null)
+  const pieceSwitchKey=(piece.id??piece.title)+':'+(setlist?.setlistId??'')+':'+(setlist?.index??-1)
+  const [sessionVersesState,setSessionVersesState]=useState<{key:string,verses:number[]|null}>(
+    ()=>({key:pieceSwitchKey,verses:setlist?.verses??null}),
+  )
+  const sessionVerses=sessionVersesState.key===pieceSwitchKey ? sessionVersesState.verses : (setlist?.verses??null)
   const effectiveVerses=setlist?sessionVerses:verses
   const activeVerses=useMemo(()=>normalizeVerses(effectiveVerses,availableVerses),[effectiveVerses,availableVerses])
   function changeVerses(next:number[]|null) {
     const normalized=normalizeVerses(next,availableVerses)
-    if (setlist) setSessionVerses(normalized)
+    if (setlist) setSessionVersesState({key:pieceSwitchKey,verses:normalized})
     else local.change({verses:normalized})
   }
   const voice=(choir||piece.scanVoice?local.value.voice:undefined)??piece.scanVoice??profile?.voice??global.value.voice??'bass'
@@ -144,7 +148,6 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
   const [done, setDone] = useState(false)
   const [message, setMessage] = useState(notice ?? '')
   useEffect(() => { if (notice) setMessage(notice) }, [notice])
-  const pieceSwitchKey=(piece.id??piece.title)+':'+(setlist?.setlistId??'')+':'+(setlist?.index??-1)
   const prevSwitchKey=useRef(pieceSwitchKey)
   useEffect(()=>{
     if (prevSwitchKey.current===pieceSwitchKey) return
@@ -155,7 +158,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
     setIndex(0)
     edit(false)
     setAt(undefined)
-    setSessionVerses(setlist?.verses??null)
+    setSessionVersesState({key:pieceSwitchKey,verses:setlist?.verses??null})
   },[pieceSwitchKey,setlist?.verses])
   function navigateSetlist(nextIndex:number) {
     if (!setlist) return
@@ -191,6 +194,17 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
   const visibleTracks=useMemo(()=>(all && ensembleMix ? score.tracks : [selected]).map(t=>t.id),[all,score,selected,ensembleMix])
   const displayedParts=useMemo(()=>piece.report && !friction ?
     (all?score.tracks:[selected]).map(t=>t.sourcePartId) : undefined,[piece,friction,all,score,selected])
+  const standOptions=useMemo(()=>({
+    active:score.active,
+    all,
+    layout:piece.builtIn?layout:undefined,
+    transpose:editing?0:transpose,
+    showLyrics,
+    voice,
+    octave:(editing?'strict':octave) as typeof octave,
+    hints:(editing?'off':degree) as typeof degree,
+    scan:!!piece.report,
+  }),[score.active,all,piece.builtIn,layout,editing,transpose,showLyrics,voice,octave,degree,piece.report])
   const mix=ensembleMix && custom ? custom : mixPreset(score.tracks,score.active,friction?'karaoke':'focus')
   const range=clampMeasureRange(from,to,score.bars.length)
   const lastMeasure=range.to
@@ -379,10 +393,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
           voiceLabel:ensembleMix?selected.label:undefined,
           mixSummary,loop:exportLoop,preferLoop:mode==='phrase_loop',stopPlayback,
         }}
-        standOptions={{
-          active:score.active,all,layout:piece.builtIn?layout:undefined,transpose:editing?0:transpose,
-          showLyrics,voice,octave:editing?'strict':octave,hints:editing?'off':degree,scan:!!piece.report,
-        }}
+        standOptions={standOptions}
         selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics,verses:activeVerses}}/>
     </div>
     <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}
@@ -454,7 +465,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
           {ensembleMix && playing && <ChoirControls tracks={score.tracks} focus={score.active}
             playing={active} forced={mode==='guided_fadeout'||mode==='exam_run'} mix={mix}
             change={next=>{local.change({custom:next,trackId:score.active});session.current?.updateMix(next)}}/>}
-          <fieldset className="practice-options reader-options" disabled={active} onChange={() => {reset(); setRun(1)}}>
+          <fieldset className="practice-options reader-options" disabled={active || !local.storeReady} onChange={() => {reset(); setRun(1)}}>
             <Choice label="Training" options={choir?{...modes,listen:'Chor anhören'}:modes} value={mode} change={selectMode}/>
             {assessment && <Choice label="Bewertungsstrenge" options={levels} value={strictness} change={rating.save}/>}
             {ensembleMix && <>

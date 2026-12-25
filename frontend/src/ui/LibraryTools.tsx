@@ -243,10 +243,10 @@ function BackupForm({onRestore,onRestoreSetlists}:RestoreProps) {
   </div>
 }
 
-export function BackupSheet({onRestore}:RestoreProps) {
+export function BackupSheet(props:RestoreProps) {
   return <BottomSheet title="Bibliothekssicherung" trigger={
     <button className="backup-trigger"><Archive size={18}/>Sicherung</button>
   }>
-    <BackupForm onRestore={onRestore}/>
+    <BackupForm {...props}/>
   </BottomSheet>
 }

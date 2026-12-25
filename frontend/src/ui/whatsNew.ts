@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.15.1',
+    date: '25.12.2026',
+    title: 'Fehlerbehebungen & Feinschliff',
+    items: [
+      'Wiederhergestellte Auftrittsmappen aus einer Bibliothekssicherung erscheinen jetzt sofort im Bereich „Mappen“, ohne die App neu laden zu müssen.',
+      'Ruhigerer, sauberer Stückwechsel per Pfeilen innerhalb einer Mappe – Einstellungen und Strophenwahl des vorherigen Stücks blitzen nicht mehr kurz auf.',
+      'Im ausgedruckten Proben-Notizen-Anhang passen die Taktnummern jetzt auch bei hintereinander ausgerollten Strophen direkt zur abgedruckten Reihenfolge.',
+    ],
+  },
+  {
     version: '1.15.0',
     date: '25.12.2026',
     title: 'Strophen hintereinander lesen',

@@ -145,6 +145,16 @@
   font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
 }
+.stand-verse-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stand-verse-unroll {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .stand-verse-btn[data-active="true"],
 .stand-verse-btn[aria-expanded="true"] {
   background: var(--glass-pill-bg);
@@ -246,13 +256,12 @@
 @media (max-width: 840px) {
   .stand-bar:has(.stand-setlist) .stand-close-label { display: none; }
   .stand-bar:has(.stand-setlist) { gap: 3px; padding-inline: 8px; }
-  .stand-bar:has(.stand-setlist) .stand-count { min-width: 36px; }
-  .stand-bar:has(.stand-setlist) .stand-zoom .stand-zoom-value { min-width: 48px; }
+  .stand-bar:has(.stand-setlist) .stand-count { min-width: 40px; font-size: 13.5px; white-space: nowrap; }
+  .stand-bar:has(.stand-setlist) .stand-zoom .stand-zoom-value { min-width: 46px; }
   .stand-bar:has(.stand-setlist) .stand-verse-btn {
     padding-inline: 8px;
-    max-width: 118px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    gap: 4px;
+    max-width: 104px;
   }
 }
 @media (max-width: 860px) {

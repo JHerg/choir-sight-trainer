@@ -28,6 +28,15 @@ function annotation(mark:ScoreAnnotation) {
   return 'Atemzeichen'+(note?' nach Note '+(Number(note)+1):'')
 }
 
+function printedMeasureLabel(measure:number, measureMap?:readonly number[]) {
+  if (!measureMap?.length) return 'Takt '+measure
+  const positions:number[]=[]
+  for (let i=0;i<measureMap.length;i++) {
+    if (measureMap[i]===measure) positions.push(i+1)
+  }
+  return 'Takt '+(positions.length?positions.join(', '):String(measure))
+}
+
 export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOverride,onChangeVerses,close}:{
   piece:Piece,marks:ScoreAnnotation[],selection:PrintSelection,availableVerses?:number[],isSetlistOverride?:boolean,onChangeVerses?:(verses:number[]|null)=>void,close:()=>void
 }) {
@@ -56,14 +65,17 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
     setLocalVerses(normalized)
     onChangeVerses?.(normalized)
   }
+  const unrolled=useMemo(
+    ()=>unrollActive ? unrollScoreXml(piece.xml,verses) : undefined,
+    [unrollActive,piece.xml,verses],
+  )
   const score=useMemo(()=>{
-    const unrolled=unrollActive ? unrollScoreXml(piece.xml,verses) : undefined
     const source=unrolled?.unrolled ? unrolled.xml : piece.xml
     const effectiveVerses=unrolled?.unrolled ? null : (lyrics?verses:null)
     return readEnsemble(source,{
       active,all,layout,transpose,scan:!!piece.report,showLyrics:lyrics,verses:effectiveVerses,hints:'off',
     })
-  },[piece,active,all,layout,transpose,lyrics,verses,unrollActive])
+  },[piece,active,all,layout,transpose,lyrics,verses,unrolled])
   const heading=useMemo(()=>printHeading(score,!!all),[score,all])
 
   useEffect(()=>{
@@ -190,8 +202,9 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
       <div ref={pages} className="print-pages"/>
       {notes && marks.length>0 && <section className="print-notes">
         <h2>Proben-Notizen</h2>
+        {unrolled?.unrolled && <p className="print-notes-hint">Taktnummern beziehen sich auf die abgedruckte Reihenfolge.</p>}
         <ol>{[...marks].sort((a,b)=>a.measure-b.measure).map(m=>
-          <li key={m.id}><strong>Takt {m.measure}</strong> · {annotation(m)}</li>)}</ol>
+          <li key={m.id}><strong>{printedMeasureLabel(m.measure,unrolled?.unrolled?unrolled.measureMap:undefined)}</strong> · {annotation(m)}</li>)}</ol>
       </section>}
     </article>,document.body)}
   </div>

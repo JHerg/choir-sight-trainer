@@ -130,6 +130,7 @@
 .print-page + .print-page { break-before: page; page-break-before: always; }
 .print-page svg { display: block; width: 100%; height: auto; overflow: visible; }
 .print-notes h2 { font: 600 14pt Georgia, serif; padding: 6mm 0 2mm; break-after: avoid; }
+.print-notes-hint { margin: 0 0 2mm; font-size: 9.5pt; color: #444; break-after: avoid; }
 .print-notes li { padding-block: 1mm; overflow-wrap: anywhere; break-inside: avoid; }
 
 @page { size: A4; margin: 12mm; }

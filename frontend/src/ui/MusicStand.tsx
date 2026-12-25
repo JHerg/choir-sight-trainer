@@ -74,20 +74,28 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
     [canFilterVerses,sourceXml,activeVerses],
   )
   const unrollActive=!!(unrollPref && canFilterVerses && sourceXml && unrollCap?.supported)
+  const soActive=standOptions?.active
+  const soAll=standOptions?.all
+  const soLayout=standOptions?.layout
+  const soTranspose=standOptions?.transpose
+  const soVoice=standOptions?.voice
+  const soOctave=standOptions?.octave
+  const soHints=standOptions?.hints
+  const soScan=standOptions?.scan
   const rendered=useMemo(()=>{
     if (!unrollActive || !sourceXml) return {xml,marks,measureMap:undefined as number[]|undefined}
     try {
       const res=unrollScoreXml(sourceXml,activeVerses)
       if (!res.unrolled) return {xml,marks,measureMap:undefined as number[]|undefined}
       const ensemble=readEnsemble(res.xml,{
-        active:standOptions?.active,
-        all:standOptions?.all,
-        layout:standOptions?.layout,
-        transpose:standOptions?.transpose,
-        voice:standOptions?.voice,
-        octave:standOptions?.octave,
-        hints:standOptions?.hints,
-        scan:standOptions?.scan,
+        active:soActive,
+        all:soAll,
+        layout:soLayout,
+        transpose:soTranspose,
+        voice:soVoice,
+        octave:soOctave,
+        hints:soHints,
+        scan:soScan,
         showLyrics:true,
         verses:null,
       })
@@ -99,7 +107,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
     } catch {
       return {xml,marks,measureMap:undefined as number[]|undefined}
     }
-  },[unrollActive,sourceXml,activeVerses,standOptions,xml,marks])
+  },[unrollActive,sourceXml,activeVerses,soActive,soAll,soLayout,soTranspose,soVoice,soOctave,soHints,soScan,xml,marks])
   useEffect(()=>{ if (!hud || !canFilterVerses) setVerseOpen(false) },[hud,canFilterVerses])
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
@@ -394,9 +402,8 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
                 data-active={activeVerses!==null || unrollActive || undefined}
                 onClick={()=>{dismissHint();setVerseOpen(v=>!v)}}>
                 <ListMusic size={18}/>
-                <span className="stand-verse-label">
-                  {formatVerseSummary(activeVerses)}{unrollActive ? ' · ↓' : ''}
-                </span>
+                <span className="stand-verse-text">{formatVerseSummary(activeVerses)}</span>
+                {unrollActive && <span className="stand-verse-unroll" aria-hidden="true">· ↓</span>}
               </button>
             )}
             {fullscreenSupported && (
