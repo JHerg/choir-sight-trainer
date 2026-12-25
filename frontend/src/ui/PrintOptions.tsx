@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
@@ -110,7 +110,8 @@ export function PrintOptions({piece,marks,selection,close}:{
 
     <div className="print-group">
       <span className="print-label" id="print-orient-label">Format</span>
-      <div className="print-orientations" role="group" aria-labelledby="print-orient-label">
+      <div className="print-orientations" role="group" aria-labelledby="print-orient-label"
+        style={{ '--pill-index': orientation === 'portrait' ? 0 : 1, '--pill-count': 2 } as CSSProperties}>
         <button type="button" aria-pressed={orientation==='portrait'}
           onClick={()=>printPref.change({orientation:'portrait'})}>
           Hochformat

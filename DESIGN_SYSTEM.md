@@ -25,10 +25,20 @@ Kein steriles Reinweiß (`#FFFFFF`), keine schrillen Standard-Ampelfarben.
 - `--accent-primary`: `#6BA3E0`
 - Feedback-Farben leicht aufgehellt für WCAG-AA-Kontrast (>= 4,5:1).
 
-## 2. Typografie & Abstände
-- **UI-Schrift:** System-Sans (`Inter`, `-apple-system`, `sans-serif`) mit `tabular-nums` für Tempo, Takte und Scores (verhindert Zittern von Zahlen).
+### Liquid-Glass-Tokens (zurückhaltend im *forScore*-Stil)
+Alle schwebenden Steuerelemente nutzen einen 4-Schichten-Aufbau (`backdrop-filter` + `-webkit-backdrop-filter`, warm getönte Transluzenz, spekulare obere Lichtkante `inset 0 1px 0` und weicher Umgebungsschatten):
+- **Light („Notenpapier“):** `--glass-bg: rgb(250 248 244 / 82%)`, `--glass-bg-elevated: rgb(244 241 235 / 90%)`, `--glass-border: rgb(28 30 33 / 9%)`, `--glass-highlight: inset 0 1px 0 rgb(255 255 255 / 80%)`, `--glass-blur: blur(18px) saturate(150%)`.
+- **Dark („Abend-Probenraum“):** `--glass-bg: rgb(24 28 36 / 80%)`, `--glass-bg-elevated: rgb(28 32 41 / 90%)`, `--glass-border: rgb(255 255 255 / 11%)`, `--glass-highlight: inset 0 1px 0 rgb(255 255 255 / 12%)`, `--glass-blur: blur(20px) saturate(140%)`.
+- **Strenge Ebenentrennung (Matt vs. Glas):**
+  - **Strikt matt:** Notenpapier/Canvas, Partituren (OSMD), Fokus-Editor, Druckansicht und normale Inhalts-/Werkzeugkarten (niemals Milchglas über Noten).
+  - **Liquid Glass:** Ausschließlich schwebende Steuerelemente (`nav`, sticky `header`, `BottomSheet`, `.stand-bar`, `.stand-coach`, `.score-controls`) sowie aktive Segment-Pillen. Keine verschachtelten `backdrop-filter` (Safari-Schutz) und kein Blur auf `.backdrop`.
+- **Fallbacks:** Unter `@media (prefers-reduced-transparency: reduce)` und `@supports not (backdrop-filter)` fallen alle Glasflächen auf opakes `--bg-surface` + `--border-subtle` zurück; im `@media print` sind Blur und Schatten deaktiviert.
+
+## 2. Typografie, Bewegung & Abstände
+- **UI-Schrift:** System-Sans (`Inter`, `-apple-system`, `sans-serif`) mit `tabular-nums lining-nums` für Tempo, Timer, Zoom, Takte und Scores (verhindert Zittern oder Springen von Zahlen).
 - **Stücktitel / Editorial-Akzente:** Optionale dezente Serif-Überschrift für Partiturtitel.
 - **Abstands-Raster:** Strikte 8-px-Skala (`8 / 16 / 24 / 32 px`). Mindestens `16–24 px` Weißraum zwischen Funktionsgruppen.
+- **Mikro-Bewegungen (`prefers-reduced-motion: no-preference`):** Ruhige Übergangskurve `--ease-quiet: cubic-bezier(0.22, 1, 0.36, 1)` (`110 ms` Druckfeedback `scale(0.985)` bei erhaltenem `:focus-visible`, `220 ms` für gleitende Segment-Pillen, `280 ms` für Bottom-Sheets). Unter `prefers-reduced-motion: reduce` entfallen alle Animationen.
 
 ## 3. Die 6 verbindlichen Anti-Cockpit-Gesetze
 1. **Sichtbarkeits-Budget auf dem Sing-Screen:** Maximal **4 sichtbare Hauptelemente** gleichzeitig:

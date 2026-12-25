@@ -42,7 +42,14 @@ main.practice {
   stroke-width: 1.5;
 }
 .practice-dial circle + circle { stroke: var(--accent-primary); }
-.practice-dial .dial-value { font-size: 30cqmin; line-height: 1; }
+.practice-dial .dial-value {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 28cqmin;
+  line-height: 1;
+}
 
 .practice-intro {
   padding-top: 20px;
@@ -137,7 +144,7 @@ main.practice {
 .practice-options select { min-width: 112px; min-height: 48px; color: var(--accent-primary); text-align: right; }
 .practice-options option { color: var(--text-primary); background: var(--bg-surface); }
 .tempo-row span { flex: 1; }
-.tempo-row output { width: 80px; text-align: center; }
+.tempo-row output { width: 80px; text-align: center; font-variant-numeric: tabular-nums lining-nums; }
 .practice-options:disabled, .tempo-row button:disabled { opacity: .7; }
 
 @media (max-height: 700px) {

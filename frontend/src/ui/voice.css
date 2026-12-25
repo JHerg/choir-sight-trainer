@@ -163,7 +163,6 @@ main.room-home {
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   color: var(--text-primary);
-  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .tool-icon {
@@ -422,8 +421,14 @@ main.voice-check-active {
 .stand .library-link {
   display: inline-flex;
   position: fixed;
-  bottom: calc(8px + var(--safe-bottom));
-  left: calc(8px + var(--safe-left));
+  z-index: 20;
+  bottom: calc(10px + var(--safe-bottom));
+  left: calc(10px + var(--safe-left));
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
 }
 .stop-in-sheet { color: var(--text-secondary); margin-top: 8px; }
 .voice-options { margin-block: 16px 24px; }

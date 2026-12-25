@@ -20,34 +20,77 @@
   font-weight: 600;
   color: var(--text-secondary);
 }
-.print-sizes, .print-orientations {
+.print-sizes {
   display: grid;
   gap: 6px;
-}
-.print-sizes {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .print-orientations {
+  position: relative;
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  gap: 0;
+  border-radius: 15px;
+  background: var(--glass-track-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+.print-orientations::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--pill-count, 2));
+  transform: translateX(calc(var(--pill-index, 0) * 100%));
+  border-radius: 12px;
+  background: var(--glass-pill-bg);
+  border: 1px solid var(--glass-pill-border);
+  box-shadow: var(--glass-highlight), var(--glass-pill-shadow);
+  pointer-events: none;
+  z-index: 0;
 }
 .print-sizes button, .print-orientations button {
   min-width: 0;
   min-height: 44px;
   padding: 0 8px;
   border-radius: 12px;
-  background: var(--bg-canvas);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
   font-size: 14px;
   touch-action: manipulation;
   white-space: nowrap;
 }
-.print-sizes button[aria-pressed="true"],
-.print-orientations button[aria-pressed="true"] {
-  border-color: var(--accent-primary);
+.print-sizes button {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.print-sizes button[aria-pressed="true"] {
+  border-color: var(--glass-pill-border);
   color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-canvas));
+  background: var(--glass-pill-bg);
+  box-shadow: var(--glass-highlight), var(--glass-pill-shadow);
   font-weight: 600;
+}
+.print-orientations button {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.print-orientations button[aria-pressed="true"] {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .print-orientations::before {
+    transition: transform var(--dur-ui) var(--ease-quiet);
+  }
+  .print-sizes button, .print-orientations button {
+    transition: transform var(--dur-press) var(--ease-quiet), color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+  :is(.print-sizes button, .print-orientations button):active:not(:disabled) {
+    transform: scale(0.985);
+  }
 }
 
 .print-summary {
@@ -58,6 +101,7 @@
   color: var(--accent-primary);
   font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
   text-align: center;
 }
 
@@ -100,7 +144,13 @@
   body:not(:has(> .print-score))::before {
     content: 'Zum Drucken die Leseansicht öffnen und im Stück-Menü „Drucken / PDF“ wählen.';
   }
-  .print-score * { color: black !important; filter: none !important; box-shadow: none !important; }
+  .print-score * {
+    color: black !important;
+    filter: none !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
   .print-score svg, .print-score [fill]:not([fill="none"]) { fill: black !important; }
   .print-score [stroke]:not([stroke="none"]) { stroke: black !important; }
 }

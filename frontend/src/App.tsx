@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { LibraryBig, Moon, Music2, SlidersHorizontal, Sun } from 'lucide-react'
 import { Library } from './ui/Library'
 import { BottomSheet } from './ui/BottomSheet'
@@ -39,8 +39,9 @@ export default function App() {
     }
   }, [theme])
 
+  const navStyle = { '--pill-index': page === 'Probenraum' ? 0 : 1, '--pill-count': pages.length } as CSSProperties
   const navigation = (
-    <nav aria-label="Hauptnavigation">
+    <nav aria-label="Hauptnavigation" style={navStyle}>
       {pages.map(({ title, icon: Icon }) => (
         <button key={title} aria-current={page === title ? 'page' : undefined}
           onClick={() => setPage(title)}>

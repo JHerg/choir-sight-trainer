@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.12.0',
+    date: '25.12.2026',
+    title: 'Feinschliff & Glas-Optik',
+    items: [
+      'Schwebende Glas-Leisten für Navigation, Partitur, Notenständer und Menüs in warmem Notenpapier-Ton und blendfreiem Abend-Dunkel – das Notenblatt selbst bleibt dabei immer matt und maximal kontrastreich.',
+      'Ruhige Übergänge, gleitende Auswahl-Pillen und gleichmäßig stehende Ziffern bei Timer, Tempo und Zoom.',
+      'Greifbarere Klaviaturtasten beim Anstimmen mit feiner Schattierung und spürbarem Druckgefühl.',
+    ],
+  },
+  {
     version: '1.11.0',
     date: '25.12.2026',
     title: 'Notengröße für Pult & Druck',

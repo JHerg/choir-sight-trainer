@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft, Mic, Minus, Play, Plus, SlidersVertical, Square } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
@@ -357,7 +357,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
             : <span>{pulse.number} / {pulse.total}</span>}
         </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') : 'Noten werden gesetzt …'}</p>}
       <div className="score-actions">
-        <div className="mode-choice" role="group" aria-label="Übungsmodus">
+        <div className="mode-choice" role="group" aria-label="Übungsmodus"
+          style={{ '--pill-index': wait ? 0 : 1, '--pill-count': 2 } as CSSProperties}>
           <button aria-pressed={wait} disabled={active} onClick={() => {reset(); selectMode('wait')}}>Warten</button>
           <button aria-pressed={!wait} disabled={active} onClick={() => {reset(); selectMode('listen')}}>Im Takt</button>
         </div>

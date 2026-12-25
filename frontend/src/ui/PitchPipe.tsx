@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, AudioLines, ChevronLeft, ChevronRight, Mic, Minus, Piano, Play, Plus } from 'lucide-react'
 import { AudioEngine } from '../audio/audioEngine'
 import { PitchPipeAudio } from '../audio/pitchPipeAudio'
@@ -312,14 +312,16 @@ export function PitchPipe({ voice, back, alreadyAwake }: PitchPipeProps) {
       </section>
 
       <div className="pipe-toggles">
-        <div className="pipe-segment" role="group" aria-label="Klangmodus">
+        <div className="pipe-segment" role="group" aria-label="Klangmodus"
+          style={{ '--pill-index': MODE_OPTIONS.findIndex(o => o.id === mode), '--pill-count': MODE_OPTIONS.length } as CSSProperties}>
           {MODE_OPTIONS.map(opt => (
             <button key={opt.id} type="button" aria-pressed={mode === opt.id} onClick={() => selectMode(opt.id)}>
               {opt.label}
             </button>
           ))}
         </div>
-        <div className="pipe-segment" role="group" aria-label="Klangfarbe">
+        <div className="pipe-segment" role="group" aria-label="Klangfarbe"
+          style={{ '--pill-index': SOUND_OPTIONS.findIndex(o => o.id === sound), '--pill-count': SOUND_OPTIONS.length } as CSSProperties}>
           {SOUND_OPTIONS.map(opt => (
             <button key={opt.id} type="button" aria-pressed={sound === opt.id} onClick={() => selectSound(opt.id)}>
               {opt.id === 'piano' ? <Piano size={16} aria-hidden="true" /> : <AudioLines size={16} aria-hidden="true" />}
