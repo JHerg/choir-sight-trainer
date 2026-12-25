@@ -8,7 +8,7 @@ import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
 import { PrintOptions, type PrintSelection } from './PrintOptions'
 import { ScoreSignatureForm } from './ScoreSignatureForm'
-import { MusicStand, type StandSetlistNav } from './MusicStand'
+import { MusicStand, type StandEnsembleOptions, type StandSetlistNav } from './MusicStand'
 import { download, musicFile, shareOrDownload } from './libraryFiles'
 import './editor.css'
 
@@ -22,8 +22,8 @@ export interface Tools {
   save:(next:Piece,marks:Mark[],loop?:LoopRange)=>Promise<void>
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride}:Tools & {
-  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean
+export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disabled,selection,standOptions,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride}:Tools & {
+  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean
 }) {
   const [open,setOpen]=useState(false)
   const [stand,setStand]=useState(false)
@@ -50,7 +50,7 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,save,jump,disable
   }
   const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportingAudio?'Audio exportieren':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
   return <>
-    {stand && !editing && <MusicStand xml={xml} marks={marks} tracks={tracks}
+    {stand && !editing && <MusicStand xml={xml} sourceXml={piece.xml} standOptions={standOptions} marks={marks} tracks={tracks}
       availableVerses={availableVerses} verses={selection.verses} showLyrics={selection.showLyrics!==false}
       setlist={setlist} isSetlistOverride={isSetlistOverride}
       onChangeVerses={onChangeVerses} close={()=>setStand(false)}/>}

@@ -1,6 +1,15 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, SkipBack, SkipForward, Sun, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { readEnsemble } from '../core/musicXmlParser'
+import {
+  canUnrollScore,
+  findUnrolledMeasure,
+  mapAnnotationsToUnrolled,
+  originalMeasureFromUnrolled,
+  unrollReasonLabel,
+  unrollScoreXml,
+} from '../core/scoreUnroll'
 import type { ScoreAnnotation } from '../core/types'
 import { formatVerseSummary, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import { standDefaults, standStore } from '../storage/preferences'
@@ -20,8 +29,15 @@ export interface StandSetlistNav {
   onNavigate: (nextIndex: number) => void
 }
 
+export type StandEnsembleOptions = Pick<
+  NonNullable<Parameters<typeof readEnsemble>[1]>,
+  'active' | 'all' | 'layout' | 'transpose' | 'showLyrics' | 'voice' | 'octave' | 'hints' | 'scan'
+>
+
 interface StandProps {
   xml:string
+  sourceXml?:string
+  standOptions?:StandEnsembleOptions
   tracks:string[]
   marks:ScoreAnnotation[]
   availableVerses?:number[]
@@ -33,7 +49,7 @@ interface StandProps {
   close:()=>void
 }
 
-export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
+export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
   const panel=useRef<HTMLDivElement>(null)
   const frame=useRef<HTMLDivElement>(null)
   const work=useRef<HTMLDivElement>(null)
@@ -52,6 +68,38 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
   const [awake,setAwake]=useState(true)
   const canFilterVerses=showLyrics && !!availableVerses && availableVerses.length>=2 && !!onChangeVerses
   const activeVerses=canFilterVerses?normalizeVerses(verses,availableVerses):null
+  const unrollPref=standPref.value.unrollVerses
+  const unrollCap=useMemo(
+    ()=>canFilterVerses && sourceXml ? canUnrollScore(sourceXml,activeVerses) : undefined,
+    [canFilterVerses,sourceXml,activeVerses],
+  )
+  const unrollActive=!!(unrollPref && canFilterVerses && sourceXml && unrollCap?.supported)
+  const rendered=useMemo(()=>{
+    if (!unrollActive || !sourceXml) return {xml,marks,measureMap:undefined as number[]|undefined}
+    try {
+      const res=unrollScoreXml(sourceXml,activeVerses)
+      if (!res.unrolled) return {xml,marks,measureMap:undefined as number[]|undefined}
+      const ensemble=readEnsemble(res.xml,{
+        active:standOptions?.active,
+        all:standOptions?.all,
+        layout:standOptions?.layout,
+        transpose:standOptions?.transpose,
+        voice:standOptions?.voice,
+        octave:standOptions?.octave,
+        hints:standOptions?.hints,
+        scan:standOptions?.scan,
+        showLyrics:true,
+        verses:null,
+      })
+      return {
+        xml:ensemble.xml,
+        marks:mapAnnotationsToUnrolled(marks,res.measureMap),
+        measureMap:res.measureMap,
+      }
+    } catch {
+      return {xml,marks,measureMap:undefined as number[]|undefined}
+    }
+  },[unrollActive,sourceXml,activeVerses,standOptions,xml,marks])
   useEffect(()=>{ if (!hud || !canFilterVerses) setVerseOpen(false) },[hud,canFilterVerses])
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
@@ -62,12 +110,24 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
   const [measure,setMeasure]=useState(1)
   const setlistPos=setlist ? setlist.name + ':' + setlist.index : ''
   const prevSetlistPos=useRef(setlistPos)
+  const prevMeasureMap=useRef<number[]|undefined>(rendered.measureMap)
   useEffect(()=>{
     if (prevSetlistPos.current===setlistPos) return
     prevSetlistPos.current=setlistPos
+    prevMeasureMap.current=rendered.measureMap
     setMeasure(1)
     setVerseOpen(false)
-  },[setlistPos])
+  },[setlistPos,rendered.measureMap])
+  useEffect(()=>{
+    const prev=prevMeasureMap.current
+    const nextMap=rendered.measureMap
+    if (prev===nextMap) return
+    prevMeasureMap.current=nextMap
+    setMeasure(currentMeasure=>{
+      const orig=prev?originalMeasureFromUnrolled(prev,currentMeasure):currentMeasure
+      return nextMap?findUnrolledMeasure(nextMap,orig):orig
+    })
+  },[rendered.measureMap])
   const next=pages.findIndex(p=>p.first>measure)
   const index=Math.max(0,(next<0?pages.length:next)-1)
   const current=pages[index]
@@ -119,10 +179,10 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
     const baseZoom=Math.min(1.35,Math.max(minZoom,width/810),height/(125*tracks.length))
     const zoom=Math.min(1.85,Math.max(.45,Number((baseZoom*nextScale/100).toFixed(3))))
     setFailed(false)
-    void layoutPages(host,xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,annotations:{marks,tracks}},signal)
+    void layoutPages(host,rendered.xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,annotations:{marks:rendered.marks,tracks}},signal)
       .then(nextPages=>{if (!signal.aborted) setPages(nextPages)})
       .catch(()=>{if (!signal.aborted) {setFailed(true);setHud(true)}})
-  },[xml,marks,tracks])
+  },[rendered.xml,rendered.marks,tracks])
 
   useEffect(()=>{
     const observer=new ResizeObserver(([entry])=>{
@@ -261,20 +321,36 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
         {hud && verseOpen && canFilterVerses && (
           <div className="stand-verse-popover" role="group" aria-label="Strophen filtern"
             onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
-            <span className="stand-verse-heading">
-              Strophen{isSetlistOverride ? ' · diese Probe' : ''}
-            </span>
-            <div className="verse-pills">
-              <button type="button" aria-pressed={activeVerses===null}
-                onClick={()=>onChangeVerses(null)}>Alle</button>
-              {availableVerses.map(v=>(
-                <button key={v} type="button" aria-label={'Strophe '+v}
-                  aria-pressed={activeVerses!==null && activeVerses.includes(v)}
-                  onClick={()=>onChangeVerses(toggleVerse(activeVerses,v,availableVerses))}>
-                  {v}
-                </button>
-              ))}
+            <div className="stand-verse-row">
+              <span className="stand-verse-heading">
+                Strophen{isSetlistOverride ? ' · diese Probe' : ''}
+              </span>
+              <div className="verse-pills">
+                <button type="button" aria-pressed={activeVerses===null}
+                  onClick={()=>onChangeVerses(null)}>Alle</button>
+                {availableVerses.map(v=>(
+                  <button key={v} type="button" aria-label={'Strophe '+v}
+                    aria-pressed={activeVerses!==null && activeVerses.includes(v)}
+                    onClick={()=>onChangeVerses(toggleVerse(activeVerses,v,availableVerses))}>
+                    {v}
+                  </button>
+                ))}
+              </div>
             </div>
+            {sourceXml && (
+              <div className="stand-unroll-box">
+                <button type="button" className="stand-unroll-row" role="switch"
+                  aria-checked={unrollActive}
+                  disabled={!unrollCap?.supported}
+                  onClick={()=>{dismissHint();standPref.change({unrollVerses:!unrollPref})}}>
+                  <span>Strophen hintereinander</span>
+                  <span className="switch"/>
+                </button>
+                {!unrollCap?.supported && unrollCap?.reason && (
+                  <span className="stand-unroll-note">{unrollReasonLabel(unrollCap.reason)}</span>
+                )}
+              </div>
+            )}
           </div>
         )}
         <div className="stand-bar" data-open={hud}
@@ -314,11 +390,13 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
             </div>
             {canFilterVerses && (
               <button type="button" className="stand-verse-btn" aria-expanded={verseOpen} aria-haspopup="true"
-                aria-label={'Strophen: '+formatVerseSummary(activeVerses)}
-                data-active={activeVerses!==null || undefined}
+                aria-label={'Strophen: '+formatVerseSummary(activeVerses)+(unrollActive?', hintereinander':'')}
+                data-active={activeVerses!==null || unrollActive || undefined}
                 onClick={()=>{dismissHint();setVerseOpen(v=>!v)}}>
                 <ListMusic size={18}/>
-                <span className="stand-verse-label">{formatVerseSummary(activeVerses)}</span>
+                <span className="stand-verse-label">
+                  {formatVerseSummary(activeVerses)}{unrollActive ? ' · ↓' : ''}
+                </span>
               </button>
             )}
             {fullscreenSupported && (

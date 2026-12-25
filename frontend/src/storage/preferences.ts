@@ -52,6 +52,7 @@ export interface PieceSettings {
 export interface StandSettings {
   scale:number
   hintSeen:boolean
+  unrollVerses:boolean
 }
 
 export type PrintSize = 'compact'|'normal'|'large'|'xlarge'
@@ -59,6 +60,7 @@ export type PrintOrientation = 'portrait'|'landscape'
 export interface PrintSettings {
   size:PrintSize
   orientation:PrintOrientation
+  unrollVerses:boolean
 }
 
 type PracticeSettings = Omit<PracticeOptions,'voice'> & {subdivision:boolean}
@@ -74,8 +76,8 @@ export const practiceDefaults:PracticeSettings={
 export const pitchPipeDefaults:PitchPipeSettings={
   mode:'single', sound:'piano',
 }
-export const standDefaults:StandSettings={scale:100,hintSeen:false}
-export const printDefaults:PrintSettings={size:'normal',orientation:'portrait'}
+export const standDefaults:StandSettings={scale:100,hintSeen:false,unrollVerses:false}
+export const printDefaults:PrintSettings={size:'normal',orientation:'portrait',unrollVerses:false}
 
 function fields(data:unknown):Record<string,unknown> {
   return data && typeof data==='object' && !Array.isArray(data) ? data as Record<string,unknown> : {}
@@ -136,6 +138,7 @@ function standSettings(raw:unknown):StandSettings {
   return {
     scale:number(d.scale,70,150,10)??standDefaults.scale,
     hintSeen:flag(d.hintSeen,false),
+    unrollVerses:flag(d.unrollVerses,false),
   }
 }
 
@@ -144,6 +147,7 @@ function printSettings(raw:unknown):PrintSettings {
   return {
     size:option(d.size,['compact','normal','large','xlarge'])??printDefaults.size,
     orientation:option(d.orientation,['portrait','landscape'])??printDefaults.orientation,
+    unrollVerses:flag(d.unrollVerses,false),
   }
 }
 

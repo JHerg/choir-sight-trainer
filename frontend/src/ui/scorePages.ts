@@ -48,6 +48,10 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
     rules.PageTopMargin=3
     rules.PageBottomMargin=2
     if (xml.includes('<tuplet')) rules.PageTopMargin=4
+    if (xml.includes('<rehearsal')) {
+      rules.PageTopMargin=Math.max(rules.PageTopMargin,5.5)
+      rules.MinimumDistanceBetweenSystems=Math.max(rules.MinimumDistanceBetweenSystems??7,8.5)
+    }
     if (annotations?.marks.length) {
       rules.PageTopMargin=7
       rules.MinimumDistanceBetweenSystems=10

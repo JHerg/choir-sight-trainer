@@ -379,6 +379,10 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
           voiceLabel:ensembleMix?selected.label:undefined,
           mixSummary,loop:exportLoop,preferLoop:mode==='phrase_loop',stopPlayback,
         }}
+        standOptions={{
+          active:score.active,all,layout:piece.builtIn?layout:undefined,transpose:editing?0:transpose,
+          showLyrics,voice,octave:editing?'strict':octave,hints:editing?'off':degree,scan:!!piece.report,
+        }}
         selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics,verses:activeVerses}}/>
     </div>
     <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}

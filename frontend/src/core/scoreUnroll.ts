@@ -1,0 +1,1051 @@
+import { XMLBuilder, XMLParser, XMLValidator } from 'fast-xml-parser'
+import type { ScoreAnnotation } from './types'
+import { filterPartMeasures, listScoreVerses, normalizeVerses, type XmlNode } from './verseFilter'
+
+export const MAX_UNROLLED_MEASURES = 240
+
+export type UnrollUnsupportedReason =
+  | 'invalid_xml'
+  | 'too_few_verses'
+  | 'volta_ending'
+  | 'jump_marker'
+  | 'nested_repeat'
+  | 'unclosed_repeat'
+  | 'repeat_times'
+  | 'part_mismatch'
+  | 'too_long'
+
+export interface UnrollCapability {
+  supported: boolean
+  reason?: UnrollUnsupportedReason
+  verses: number[]
+  estimatedMeasures: number
+  hasRepeats: boolean
+}
+
+export interface UnrollPassStart {
+  measure: number
+  verse: number
+  originalMeasure: number
+}
+
+export interface UnrollResult {
+  xml: string
+  unrolled: boolean
+  measureMap: number[]
+  passStarts: UnrollPassStart[]
+  verses: number[]
+}
+
+const xmlOptions = {
+  preserveOrder: true,
+  ignoreAttributes: false,
+  parseTagValue: false,
+  ignoreDeclaration: true,
+  ignorePiTags: true,
+  removeNSPrefix: true,
+}
+
+const JUMP_WORDS_RE = /\b(D\.?\s*C\.?|D\.?\s*S\.?|Da\s+Capo|Dal\s+Segno|Fine|Coda|al\s+Fine|al\s+Coda)\b/i
+
+function parseXmlSafe(xml: string): XmlNode[] | undefined {
+  if (!xml || /<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) return undefined
+  try {
+    return new XMLParser(xmlOptions).parse(xml) as XmlNode[]
+  } catch {
+    return undefined
+  }
+}
+
+function buildXml(nodes: XmlNode[]): string {
+  return new XMLBuilder(xmlOptions).build(nodes) as string
+}
+
+function childrenOf(items: XmlNode[], name: string): XmlNode[] {
+  const value = items.find(e => name in e)?.[name]
+  return Array.isArray(value) ? value : []
+}
+
+function textOf(items: XmlNode[], name: string): string {
+  return String(childrenOf(items, name)[0]?.['#text'] ?? '')
+}
+
+function attrOf(element: XmlNode | undefined, key: string): string | undefined {
+  return (element?.[':@'] as Record<string, string> | undefined)?.['@_' + key]
+}
+
+function attrsOf(element: XmlNode | undefined): Record<string, string> | undefined {
+  return element?.[':@'] as Record<string, string> | undefined
+}
+
+function cloneNode(node: XmlNode): XmlNode {
+  const copy: XmlNode = {}
+  for (const [key, value] of Object.entries(node)) {
+    if (Array.isArray(value)) copy[key] = value.map(cloneNode)
+    else if (value && typeof value === 'object') copy[key] = { ...value }
+    else copy[key] = value
+  }
+  return copy
+}
+
+function lyricNumber(lyric: XmlNode): number | undefined {
+  const raw = attrOf(lyric, 'number')?.trim()
+  if (!raw) return 1
+  const n = Number(raw)
+  return Number.isSafeInteger(n) && n >= 1 ? n : undefined
+}
+
+interface RepeatFlags {
+  forward: boolean[]
+  backward: boolean[]
+  hasAny: boolean
+}
+
+interface Segment {
+  start: number
+  end: number
+  repeated: boolean
+  syntheticWholePiece?: boolean
+}
+
+interface PlanStep {
+  origIdx: number
+  verse: number | null
+  unrolled: boolean
+  syntheticWholePiece: boolean
+  passIndex: number
+  passCount: number
+  isPassStart: boolean
+  isPassEnd: boolean
+  segmentIndex: number
+}
+
+interface AnalyzedScore {
+  root: XmlNode[]
+  parts: XmlNode[]
+  partMeasures: XmlNode[][]
+  measureCount: number
+  effectiveVerses: number[]
+  availableVerses: number[]
+  hasRepeats: boolean
+  steps: PlanStep[]
+  unrolledCount: number
+}
+
+function inspectComplexJumps(partMeasures: XmlNode[][]): UnrollUnsupportedReason | undefined {
+  for (const measures of partMeasures) {
+    for (const bar of measures) {
+      for (const item of childrenOf([bar], 'measure')) {
+        if (item.barline) {
+          const children = childrenOf([item], 'barline')
+          for (const child of children) {
+            if (child.ending) return 'volta_ending'
+            if (child.repeat) {
+              const rawTimes = attrOf(child, 'times')
+              if (rawTimes !== undefined) {
+                const times = Number(rawTimes)
+                if (!Number.isSafeInteger(times) || times < 1 || times >= 3) return 'repeat_times'
+              }
+            }
+          }
+        }
+        if (item.sound) {
+          const attrs = attrsOf(item)
+          if (
+            attrs &&
+            ('@_dacapo' in attrs ||
+              '@_dalsegno' in attrs ||
+              '@_tocoda' in attrs ||
+              '@_fine' in attrs ||
+              '@_coda' in attrs ||
+              '@_segno' in attrs)
+          ) {
+            return 'jump_marker'
+          }
+        }
+        if (item.direction) {
+          const dirChildren = childrenOf([item], 'direction')
+          for (const dirChild of dirChildren) {
+            if (dirChild.sound) {
+              const attrs = attrsOf(dirChild)
+              if (
+                attrs &&
+                ('@_dacapo' in attrs ||
+                  '@_dalsegno' in attrs ||
+                  '@_tocoda' in attrs ||
+                  '@_fine' in attrs ||
+                  '@_coda' in attrs ||
+                  '@_segno' in attrs)
+              ) {
+                return 'jump_marker'
+              }
+            }
+            if (!dirChild['direction-type']) continue
+            for (const kind of childrenOf([dirChild], 'direction-type')) {
+              if (kind.segno || kind.coda) return 'jump_marker'
+              if (kind.words) {
+                const wordsText = String(childrenOf([kind], 'words')[0]?.['#text'] ?? '')
+                if (JUMP_WORDS_RE.test(wordsText)) return 'jump_marker'
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return undefined
+}
+
+function extractRepeatFlags(measures: XmlNode[]): RepeatFlags {
+  const forward = new Array<boolean>(measures.length).fill(false)
+  const backward = new Array<boolean>(measures.length).fill(false)
+  let hasAny = false
+  for (let m = 0; m < measures.length; m++) {
+    for (const item of childrenOf([measures[m]!], 'measure')) {
+      if (!item.barline) continue
+      for (const child of childrenOf([item], 'barline')) {
+        if (!child.repeat) continue
+        const dir = attrOf(child, 'direction')
+        if (dir === 'forward') {
+          forward[m] = true
+          hasAny = true
+        } else if (dir === 'backward') {
+          backward[m] = true
+          hasAny = true
+        }
+      }
+    }
+  }
+  return { forward, backward, hasAny }
+}
+
+function sameRepeatFlags(a: RepeatFlags, b: RepeatFlags): boolean {
+  if (a.forward.length !== b.forward.length) return false
+  for (let i = 0; i < a.forward.length; i++) {
+    if (a.forward[i] !== b.forward[i] || a.backward[i] !== b.backward[i]) return false
+  }
+  return true
+}
+
+function segmentVerses(partMeasures: XmlNode[][], start: number, end: number, effective: readonly number[]): number[] {
+  const allowed = new Set(effective)
+  const found = new Set<number>()
+  for (const measures of partMeasures) {
+    for (let m = start; m <= end; m++) {
+      for (const item of childrenOf([measures[m]!], 'measure')) {
+        if (!item.note) continue
+        for (const child of childrenOf([item], 'note')) {
+          if (!child.lyric) continue
+          const n = lyricNumber(child)
+          if (n !== undefined && allowed.has(n)) found.add(n)
+        }
+      }
+    }
+  }
+  return effective.filter(v => found.has(v))
+}
+
+function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: true; data: AnalyzedScore } | { ok: false; capability: UnrollCapability } {
+  const root = parseXmlSafe(xml)
+  if (!root) {
+    return { ok: false, capability: { supported: false, reason: 'invalid_xml', verses: [], estimatedMeasures: 0, hasRepeats: false } }
+  }
+  const score = childrenOf(root, 'score-partwise')
+  const parts = score.filter(e => e.part)
+  if (!parts.length) {
+    return { ok: false, capability: { supported: false, reason: 'invalid_xml', verses: [], estimatedMeasures: 0, hasRepeats: false } }
+  }
+  const partMeasures = parts.map(part => childrenOf([part], 'part').filter(e => e.measure))
+  const measureCount = partMeasures[0]?.length ?? 0
+  if (!measureCount) {
+    return { ok: false, capability: { supported: false, reason: 'invalid_xml', verses: [], estimatedMeasures: 0, hasRepeats: false } }
+  }
+  if (partMeasures.some(ms => ms.length !== measureCount)) {
+    return { ok: false, capability: { supported: false, reason: 'part_mismatch', verses: [], estimatedMeasures: measureCount, hasRepeats: false } }
+  }
+
+  const availableVerses = listScoreVerses(xml)
+  const normalized = normalizeVerses(verses, availableVerses)
+  const effectiveVerses = normalized ?? availableVerses
+
+  const allFlags = partMeasures.map(extractRepeatFlags)
+  const repeatingParts = allFlags.filter(f => f.hasAny)
+  const hasRepeats = repeatingParts.length > 0
+
+  if (effectiveVerses.length < 2) {
+    return {
+      ok: false,
+      capability: {
+        supported: false,
+        reason: 'too_few_verses',
+        verses: effectiveVerses,
+        estimatedMeasures: measureCount,
+        hasRepeats,
+      },
+    }
+  }
+
+  const complexReason = inspectComplexJumps(partMeasures)
+  if (complexReason) {
+    return {
+      ok: false,
+      capability: {
+        supported: false,
+        reason: complexReason,
+        verses: effectiveVerses,
+        estimatedMeasures: measureCount,
+        hasRepeats,
+      },
+    }
+  }
+
+  let segments: Segment[] = []
+  if (!hasRepeats) {
+    segments = [{ start: 0, end: measureCount - 1, repeated: true, syntheticWholePiece: true }]
+  } else {
+    const ref = repeatingParts[0]!
+    if (repeatingParts.some(f => !sameRepeatFlags(ref, f))) {
+      return {
+        ok: false,
+        capability: {
+          supported: false,
+          reason: 'part_mismatch',
+          verses: effectiveVerses,
+          estimatedMeasures: measureCount,
+          hasRepeats: true,
+        },
+      }
+    }
+
+    let openStart: number | null = null
+    let cursor = 0
+    let seenBackward = false
+    for (let m = 0; m < measureCount; m++) {
+      if (ref.forward[m]) {
+        if (openStart !== null) {
+          return {
+            ok: false,
+            capability: {
+              supported: false,
+              reason: 'nested_repeat',
+              verses: effectiveVerses,
+              estimatedMeasures: measureCount,
+              hasRepeats: true,
+            },
+          }
+        }
+        if (m > cursor) segments.push({ start: cursor, end: m - 1, repeated: false })
+        openStart = m
+      }
+      if (ref.backward[m]) {
+        if (openStart !== null) {
+          segments.push({ start: openStart, end: m, repeated: true })
+          openStart = null
+          cursor = m + 1
+          seenBackward = true
+        } else if (!seenBackward && cursor === 0) {
+          // Implicit opening repeat at measure 1 (e.g. 1..8 :|)
+          segments.push({ start: 0, end: m, repeated: true })
+          cursor = m + 1
+          seenBackward = true
+        } else {
+          return {
+            ok: false,
+            capability: {
+              supported: false,
+              reason: 'unclosed_repeat',
+              verses: effectiveVerses,
+              estimatedMeasures: measureCount,
+              hasRepeats: true,
+            },
+          }
+        }
+      }
+    }
+    if (openStart !== null) {
+      return {
+        ok: false,
+        capability: {
+          supported: false,
+          reason: 'unclosed_repeat',
+          verses: effectiveVerses,
+          estimatedMeasures: measureCount,
+          hasRepeats: true,
+        },
+      }
+    }
+    if (cursor < measureCount) {
+      segments.push({ start: cursor, end: measureCount - 1, repeated: false })
+    }
+  }
+
+  const steps: PlanStep[] = []
+  let unrolledCount = 0
+
+  segments.forEach((seg, segmentIndex) => {
+    if (!seg.repeated) {
+      for (let m = seg.start; m <= seg.end; m++) {
+        steps.push({
+          origIdx: m,
+          verse: null,
+          unrolled: false,
+          syntheticWholePiece: false,
+          passIndex: 0,
+          passCount: 1,
+          isPassStart: false,
+          isPassEnd: false,
+          segmentIndex,
+        })
+      }
+      return
+    }
+    const segVerses = segmentVerses(partMeasures, seg.start, seg.end, effectiveVerses)
+    if (segVerses.length < 2) {
+      // Preserve single-verse / instrumental repeat blocks unchanged.
+      for (let m = seg.start; m <= seg.end; m++) {
+        steps.push({
+          origIdx: m,
+          verse: null,
+          unrolled: false,
+          syntheticWholePiece: false,
+          passIndex: 0,
+          passCount: 1,
+          isPassStart: false,
+          isPassEnd: false,
+          segmentIndex,
+        })
+      }
+      return
+    }
+    unrolledCount++
+    segVerses.forEach((verse, passIndex) => {
+      for (let m = seg.start; m <= seg.end; m++) {
+        steps.push({
+          origIdx: m,
+          verse,
+          unrolled: true,
+          syntheticWholePiece: !!seg.syntheticWholePiece,
+          passIndex,
+          passCount: segVerses.length,
+          isPassStart: m === seg.start,
+          isPassEnd: m === seg.end,
+          segmentIndex,
+        })
+      }
+    })
+  })
+
+  if (unrolledCount === 0) {
+    return {
+      ok: false,
+      capability: {
+        supported: false,
+        reason: 'too_few_verses',
+        verses: effectiveVerses,
+        estimatedMeasures: measureCount,
+        hasRepeats,
+      },
+    }
+  }
+
+  if (steps.length > MAX_UNROLLED_MEASURES) {
+    return {
+      ok: false,
+      capability: {
+        supported: false,
+        reason: 'too_long',
+        verses: effectiveVerses,
+        estimatedMeasures: steps.length,
+        hasRepeats,
+      },
+    }
+  }
+
+  return {
+    ok: true,
+    data: {
+      root,
+      parts,
+      partMeasures,
+      measureCount,
+      effectiveVerses,
+      availableVerses,
+      hasRepeats,
+      steps,
+      unrolledCount,
+    },
+  }
+}
+
+export function canUnrollScore(xml: string, verses?: readonly number[] | null): UnrollCapability {
+  const analyzed = analyzeScore(xml, verses)
+  if (!analyzed.ok) return analyzed.capability
+  return {
+    supported: true,
+    verses: analyzed.data.effectiveVerses,
+    estimatedMeasures: analyzed.data.steps.length,
+    hasRepeats: analyzed.data.hasRepeats,
+  }
+}
+
+interface AttrSnapshot {
+  divisions?: { key: string; node: XmlNode }
+  key?: { key: string; node: XmlNode }
+  time?: { key: string; node: XmlNode }
+  staves?: { key: string; node: XmlNode }
+  clefs: Map<string, { key: string; node: XmlNode }>
+}
+
+function emptySnapshot(): AttrSnapshot {
+  return { clefs: new Map() }
+}
+
+function cloneSnapshot(src: AttrSnapshot): AttrSnapshot {
+  const clefs = new Map<string, { key: string; node: XmlNode }>()
+  for (const [k, v] of src.clefs) clefs.set(k, { key: v.key, node: cloneNode(v.node) })
+  return {
+    divisions: src.divisions ? { key: src.divisions.key, node: cloneNode(src.divisions.node) } : undefined,
+    key: src.key ? { key: src.key.key, node: cloneNode(src.key.node) } : undefined,
+    time: src.time ? { key: src.time.key, node: cloneNode(src.time.node) } : undefined,
+    staves: src.staves ? { key: src.staves.key, node: cloneNode(src.staves.node) } : undefined,
+    clefs,
+  }
+}
+
+function applyAttributesToSnapshot(snapshot: AttrSnapshot, attrChildren: XmlNode[]): void {
+  for (const child of attrChildren) {
+    if (child.divisions) snapshot.divisions = { key: buildXml([child]), node: cloneNode(child) }
+    else if (child.key) snapshot.key = { key: buildXml([child]), node: cloneNode(child) }
+    else if (child.time) snapshot.time = { key: buildXml([child]), node: cloneNode(child) }
+    else if (child.staves) snapshot.staves = { key: buildXml([child]), node: cloneNode(child) }
+    else if (child.clef) {
+      const num = attrOf(child, 'number') || '1'
+      snapshot.clefs.set(num, { key: buildXml([child]), node: cloneNode(child) })
+    }
+  }
+}
+
+function computeEntrySnapshots(measures: XmlNode[]): AttrSnapshot[] {
+  const entries: AttrSnapshot[] = []
+  const current = emptySnapshot()
+  for (const bar of measures) {
+    entries.push(cloneSnapshot(current))
+    for (const item of childrenOf([bar], 'measure')) {
+      if (item.attributes) applyAttributesToSnapshot(current, childrenOf([item], 'attributes'))
+    }
+  }
+  return entries
+}
+
+function diffSnapshots(target: AttrSnapshot, active: AttrSnapshot): XmlNode[] {
+  const needed: XmlNode[] = []
+  if (target.divisions && target.divisions.key !== active.divisions?.key) needed.push(cloneNode(target.divisions.node))
+  if (target.key && target.key.key !== active.key?.key) needed.push(cloneNode(target.key.node))
+  if (target.time && target.time.key !== active.time?.key) needed.push(cloneNode(target.time.node))
+  if (target.staves && target.staves.key !== active.staves?.key) needed.push(cloneNode(target.staves.node))
+  for (const [num, clef] of target.clefs) {
+    if (active.clefs.get(num)?.key !== clef.key) needed.push(cloneNode(clef.node))
+  }
+  return needed
+}
+
+function reconcileMeasureAttributes(
+  measureItems: XmlNode[],
+  entryState: AttrSnapshot,
+  activeState: AttrSnapshot,
+  isFirstOutputMeasure: boolean,
+): void {
+  if (isFirstOutputMeasure) {
+    for (const item of measureItems) {
+      if (item.attributes) applyAttributesToSnapshot(activeState, childrenOf([item], 'attributes'))
+    }
+    return
+  }
+
+  const firstAttrIndex = measureItems.findIndex(item => !!item.attributes)
+  const firstNoteIndex = measureItems.findIndex(item => !!item.note || !!item.forward || !!item.backup)
+  const hasLeadingAttrs = firstAttrIndex >= 0 && (firstNoteIndex < 0 || firstAttrIndex < firstNoteIndex)
+
+  // Compute desired state after leading attributes (if any) of this measure.
+  const desiredAfterLeading = cloneSnapshot(entryState)
+  const extraLeadingChildren: XmlNode[] = []
+  if (hasLeadingAttrs) {
+    const rawChildren = childrenOf([measureItems[firstAttrIndex]!], 'attributes')
+    applyAttributesToSnapshot(desiredAfterLeading, rawChildren)
+    for (const child of rawChildren) {
+      if (!child.divisions && !child.key && !child.time && !child.staves && !child.clef) {
+        extraLeadingChildren.push(child)
+      }
+    }
+  }
+
+  const required = [...diffSnapshots(desiredAfterLeading, activeState), ...extraLeadingChildren]
+
+  if (hasLeadingAttrs) {
+    if (required.length) {
+      measureItems[firstAttrIndex] = { ...measureItems[firstAttrIndex]!, attributes: required }
+    } else {
+      measureItems.splice(firstAttrIndex, 1)
+    }
+  } else if (required.length) {
+    let insertAt = 0
+    while (insertAt < measureItems.length && (measureItems[insertAt]!.barline || measureItems[insertAt]!.print)) {
+      insertAt++
+    }
+    measureItems.splice(insertAt, 0, { attributes: required })
+  }
+
+  applyAttributesToSnapshot(activeState, required)
+
+  // Apply any mid-measure <attributes> occurring after the leading block.
+  const scanStart = hasLeadingAttrs ? (required.length ? firstAttrIndex + 1 : firstAttrIndex) : 0
+  for (let i = scanStart; i < measureItems.length; i++) {
+    const item = measureItems[i]!
+    if (item.attributes) {
+      applyAttributesToSnapshot(activeState, childrenOf([item], 'attributes'))
+    }
+  }
+}
+
+function cleanBarlines(measureItems: XmlNode[], step: PlanStep, isFinalOutputMeasure: boolean): void {
+  if (!step.unrolled) return
+  for (let i = measureItems.length - 1; i >= 0; i--) {
+    const item = measureItems[i]!
+    if (!item.barline) continue
+    const barChildren = childrenOf([item], 'barline')
+    let removedRepeat = false
+    for (let j = barChildren.length - 1; j >= 0; j--) {
+      if (barChildren[j]!.repeat) {
+        barChildren.splice(j, 1)
+        removedRepeat = true
+      }
+    }
+    const stripFinalStyle =
+      (removedRepeat || (step.syntheticWholePiece && !isFinalOutputMeasure))
+    if (stripFinalStyle) {
+      for (let j = barChildren.length - 1; j >= 0; j--) {
+        if (!barChildren[j]!['bar-style']) continue
+        const style = String(childrenOf([barChildren[j]!], 'bar-style')[0]?.['#text'] ?? '').trim()
+        if (style === 'heavy-light') {
+          barChildren.splice(j, 1)
+        } else if (style === 'light-heavy' && !isFinalOutputMeasure) {
+          barChildren.splice(j, 1)
+        }
+      }
+    }
+    if (!barChildren.length) {
+      measureItems.splice(i, 1)
+    }
+  }
+}
+
+function makeRehearsalDirection(verse: number): XmlNode {
+  return {
+    direction: [
+      {
+        'direction-type': [
+          {
+            rehearsal: [{ '#text': `${verse}. Strophe` }],
+            ':@': { '@_enclosure': 'none' },
+          },
+        ],
+      },
+    ],
+    ':@': { '@_placement': 'above' },
+  }
+}
+
+function insertRehearsal(measureItems: XmlNode[], verse: number): void {
+  let insertAt = 0
+  while (
+    insertAt < measureItems.length &&
+    (measureItems[insertAt]!.barline || measureItems[insertAt]!.attributes || measureItems[insertAt]!.print)
+  ) {
+    insertAt++
+  }
+  measureItems.splice(insertAt, 0, makeRehearsalDirection(verse))
+}
+
+function pitchKey(noteChildren: XmlNode[]): string {
+  const pitch = childrenOf(noteChildren, 'pitch')
+  if (!pitch.length) return ''
+  return `${textOf(pitch, 'step')}:${textOf(pitch, 'alter')}:${textOf(pitch, 'octave')}`
+}
+
+function voiceKey(noteChildren: XmlNode[]): string {
+  return `${textOf(noteChildren, 'staff') || '1'}:${textOf(noteChildren, 'voice') || '1'}`
+}
+
+function sanitizePassBoundaries(measures: XmlNode[], stripIncoming: boolean, stripOutgoing: boolean): void {
+  if (!measures.length) return
+
+  type OpenRef = {
+    remove: () => void
+  }
+
+  const openTies = new Map<string, OpenRef[]>()
+  const openSlurs = new Map<string, OpenRef[]>()
+  const openWedges = new Map<string, OpenRef[]>()
+
+  const pushOpen = (map: Map<string, OpenRef[]>, key: string, ref: OpenRef) => {
+    const list = map.get(key) ?? []
+    list.push(ref)
+    map.set(key, list)
+  }
+
+  for (const bar of measures) {
+    const items = childrenOf([bar], 'measure')
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!
+      if (item.direction) {
+        const dirChildren = childrenOf([item], 'direction')
+        for (const dc of dirChildren) {
+          if (!dc['direction-type']) continue
+          const dt = childrenOf([dc], 'direction-type')
+          for (let j = dt.length - 1; j >= 0; j--) {
+            const w = dt[j]!
+            if (!w.wedge) continue
+            const type = attrOf(w, 'type') ?? ''
+            const num = attrOf(w, 'number') || '1'
+            if (type === 'stop') {
+              const stack = openWedges.get(num)
+              if (stack?.length) {
+                stack.pop()
+              } else if (stripIncoming) {
+                dt.splice(j, 1)
+              }
+            } else if (type === 'crescendo' || type === 'diminuendo') {
+              const targetWedge = w
+              const targetDt = dt
+              const targetDc = dc
+              const targetDir = dirChildren
+              const targetItems = items
+              const targetItem = item
+              pushOpen(openWedges, num, {
+                remove: () => {
+                  const idx = targetDt.indexOf(targetWedge)
+                  if (idx >= 0) targetDt.splice(idx, 1)
+                  if (!targetDt.length) {
+                    const dcIdx = targetDir.indexOf(targetDc)
+                    if (dcIdx >= 0) targetDir.splice(dcIdx, 1)
+                  }
+                  if (!targetDir.some(c => c['direction-type'])) {
+                    const itIdx = targetItems.indexOf(targetItem)
+                    if (itIdx >= 0) targetItems.splice(itIdx, 1)
+                  }
+                },
+              })
+            }
+          }
+          if (!dt.length) {
+            const dcIdx = dirChildren.indexOf(dc)
+            if (dcIdx >= 0) dirChildren.splice(dcIdx, 1)
+          }
+        }
+        if (!dirChildren.some(c => c['direction-type'])) {
+          items.splice(i, 1)
+          i--
+        }
+        continue
+      }
+
+      if (!item.note) continue
+      const noteChildren = childrenOf([item], 'note')
+      const vKey = voiceKey(noteChildren)
+      const pKey = pitchKey(noteChildren)
+      const tieKey = pKey ? `${vKey}:${pKey}` : ''
+
+      // 1. Handle stops first (a note can both stop a previous tie/slur and start a new one)
+      if (tieKey) {
+        const hasTieStop =
+          noteChildren.some(c => c.tie && attrOf(c, 'type') === 'stop') ||
+          noteChildren.some(c => c.notations && childrenOf([c], 'notations').some(n => n.tied && attrOf(n, 'type') === 'stop'))
+        if (hasTieStop) {
+          const stack = openTies.get(tieKey)
+          if (stack?.length) {
+            stack.pop()
+          } else if (stripIncoming) {
+            for (let k = noteChildren.length - 1; k >= 0; k--) {
+              const c = noteChildren[k]!
+              if (c.tie && attrOf(c, 'type') === 'stop') noteChildren.splice(k, 1)
+              else if (c.notations) {
+                const nots = childrenOf([c], 'notations')
+                for (let n = nots.length - 1; n >= 0; n--) {
+                  if (nots[n]!.tied && attrOf(nots[n], 'type') === 'stop') nots.splice(n, 1)
+                }
+                if (!nots.length) noteChildren.splice(k, 1)
+              }
+            }
+          }
+        }
+      }
+
+      // Slur stops
+      for (let k = noteChildren.length - 1; k >= 0; k--) {
+        const c = noteChildren[k]!
+        if (!c.notations) continue
+        const nots = childrenOf([c], 'notations')
+        for (let n = nots.length - 1; n >= 0; n--) {
+          const el = nots[n]!
+          if (!el.slur || attrOf(el, 'type') !== 'stop') continue
+          const sKey = `${vKey}:${attrOf(el, 'number') || '1'}`
+          const stack = openSlurs.get(sKey)
+          if (stack?.length) {
+            stack.pop()
+          } else if (stripIncoming) {
+            nots.splice(n, 1)
+          }
+        }
+        if (!nots.length) noteChildren.splice(k, 1)
+      }
+
+      // 2. Handle starts
+      if (tieKey) {
+        const hasTieStart =
+          noteChildren.some(c => c.tie && attrOf(c, 'type') === 'start') ||
+          noteChildren.some(c => c.notations && childrenOf([c], 'notations').some(n => n.tied && attrOf(n, 'type') === 'start'))
+        if (hasTieStart) {
+          const targetNote = noteChildren
+          pushOpen(openTies, tieKey, {
+            remove: () => {
+              for (let k = targetNote.length - 1; k >= 0; k--) {
+                const c = targetNote[k]!
+                if (c.tie && attrOf(c, 'type') === 'start') targetNote.splice(k, 1)
+                else if (c.notations) {
+                  const nots = childrenOf([c], 'notations')
+                  for (let n = nots.length - 1; n >= 0; n--) {
+                    if (nots[n]!.tied && attrOf(nots[n], 'type') === 'start') nots.splice(n, 1)
+                  }
+                  if (!nots.length) targetNote.splice(k, 1)
+                }
+              }
+            },
+          })
+        }
+      }
+
+      for (const c of noteChildren) {
+        if (!c.notations) continue
+        const nots = childrenOf([c], 'notations')
+        for (const el of nots) {
+          if (!el.slur || attrOf(el, 'type') !== 'start') continue
+          const sKey = `${vKey}:${attrOf(el, 'number') || '1'}`
+          const targetEl = el
+          const targetNots = nots
+          const targetContainer = c
+          const targetNote = noteChildren
+          pushOpen(openSlurs, sKey, {
+            remove: () => {
+              const idx = targetNots.indexOf(targetEl)
+              if (idx >= 0) targetNots.splice(idx, 1)
+              if (!targetNots.length) {
+                const cIdx = targetNote.indexOf(targetContainer)
+                if (cIdx >= 0) targetNote.splice(cIdx, 1)
+              }
+            },
+          })
+        }
+      }
+    }
+  }
+
+  if (stripOutgoing) {
+    for (const stack of openTies.values()) {
+      for (const ref of stack) ref.remove()
+    }
+    for (const stack of openSlurs.values()) {
+      for (const ref of stack) ref.remove()
+    }
+    for (const stack of openWedges.values()) {
+      for (const ref of stack) ref.remove()
+    }
+  }
+}
+
+export function unrollScoreXml(xml: string, verses?: readonly number[] | null): UnrollResult {
+  const analyzed = analyzeScore(xml, verses)
+  if (!analyzed.ok) {
+    const count = analyzed.capability.estimatedMeasures
+    return {
+      xml,
+      unrolled: false,
+      measureMap: Array.from({ length: count }, (_, i) => i + 1),
+      passStarts: [],
+      verses: analyzed.capability.verses,
+    }
+  }
+
+  const { root, parts, partMeasures, effectiveVerses, availableVerses, steps } = analyzed.data
+  const measureMap: number[] = []
+  const passStarts: UnrollPassStart[] = []
+
+  parts.forEach((partNode, partIndex) => {
+    const origMeasures = partMeasures[partIndex]!
+    const entrySnapshots = computeEntrySnapshots(origMeasures)
+    const activeState = emptySnapshot()
+    const outMeasures: XmlNode[] = []
+
+    // Group contiguous steps per pass so boundary cleanup operates on each pass cleanly.
+    let i = 0
+    while (i < steps.length) {
+      const startStep = steps[i]!
+      let endIdx = i
+      if (startStep.unrolled) {
+        while (
+          endIdx + 1 < steps.length &&
+          steps[endIdx + 1]!.unrolled &&
+          steps[endIdx + 1]!.segmentIndex === startStep.segmentIndex &&
+          steps[endIdx + 1]!.passIndex === startStep.passIndex
+        ) {
+          endIdx++
+        }
+      } else {
+        while (endIdx + 1 < steps.length && !steps[endIdx + 1]!.unrolled && steps[endIdx + 1]!.segmentIndex === startStep.segmentIndex) {
+          endIdx++
+        }
+      }
+
+      const passMeasures: XmlNode[] = []
+      for (let s = i; s <= endIdx; s++) {
+        const step = steps[s]!
+        const outIdx = outMeasures.length + passMeasures.length
+        const isFirstOutput = outIdx === 0
+        const isFinalOutput = outIdx === steps.length - 1
+        const cloned = cloneNode(origMeasures[step.origIdx]!)
+        const prevAttrs = { ...(attrsOf(cloned) ?? {}) }
+        prevAttrs['@_number'] = String(outIdx + 1)
+        if (!isFirstOutput) delete prevAttrs['@_implicit']
+        cloned[':@'] = prevAttrs
+
+        const measureItems = childrenOf([cloned], 'measure')
+
+        if (!isFirstOutput) {
+          for (let k = measureItems.length - 1; k >= 0; k--) {
+            if (measureItems[k]!.print) measureItems.splice(k, 1)
+          }
+        }
+
+        cleanBarlines(measureItems, step, isFinalOutput)
+        reconcileMeasureAttributes(measureItems, entrySnapshots[step.origIdx]!, activeState, isFirstOutput)
+
+        if (step.unrolled && step.verse !== null) {
+          filterPartMeasures([cloned], [step.verse])
+        } else if (!step.unrolled && effectiveVerses.length < availableVerses.length) {
+          filterPartMeasures([cloned], effectiveVerses)
+        }
+
+        if (step.unrolled && step.isPassStart && step.verse !== null) {
+          insertRehearsal(measureItems, step.verse)
+          if (partIndex === 0) {
+            passStarts.push({
+              measure: outIdx + 1,
+              verse: step.verse,
+              originalMeasure: step.origIdx + 1,
+            })
+          }
+        }
+
+        if (partIndex === 0) {
+          measureMap.push(step.origIdx + 1)
+        }
+
+        passMeasures.push(cloned)
+      }
+
+      if (startStep.unrolled) {
+        const prevStep = i > 0 ? steps[i - 1] : undefined
+        const nextStep = endIdx + 1 < steps.length ? steps[endIdx + 1] : undefined
+        const stripIncoming = !!prevStep && prevStep.origIdx + 1 !== startStep.origIdx
+        const lastInPass = steps[endIdx]!
+        const stripOutgoing = !nextStep || nextStep.origIdx !== lastInPass.origIdx + 1
+        sanitizePassBoundaries(passMeasures, stripIncoming, stripOutgoing)
+      }
+
+      outMeasures.push(...passMeasures)
+      i = endIdx + 1
+    }
+
+    // Replace only <measure> nodes in this <part>, preserving any non-measure children if present.
+    const partChildren = childrenOf([partNode], 'part')
+    const nonMeasures = partChildren.filter(c => !c.measure)
+    partNode.part = [...nonMeasures, ...outMeasures]
+  })
+
+  return {
+    xml: buildXml(root),
+    unrolled: true,
+    measureMap,
+    passStarts,
+    verses: effectiveVerses,
+  }
+}
+
+/**
+ * Projects original score annotations onto every unrolled occurrence of their original measure.
+ * Never mutates the source annotations. Generates unique temporary display IDs per pass.
+ */
+export function mapAnnotationsToUnrolled(
+  marks: readonly ScoreAnnotation[],
+  measureMap: readonly number[],
+): ScoreAnnotation[] {
+  if (!marks.length || !measureMap.length) return []
+  const byOriginal = new Map<number, ScoreAnnotation[]>()
+  for (const mark of marks) {
+    const list = byOriginal.get(mark.measure) ?? []
+    list.push(mark)
+    byOriginal.set(mark.measure, list)
+  }
+  const result: ScoreAnnotation[] = []
+  for (let i = 0; i < measureMap.length; i++) {
+    const orig = measureMap[i]!
+    const unrolledMeasure = i + 1
+    const items = byOriginal.get(orig)
+    if (!items) continue
+    for (const mark of items) {
+      result.push({
+        ...mark,
+        id: `${mark.id}:u${unrolledMeasure}`,
+        measure: unrolledMeasure,
+      })
+    }
+  }
+  return result
+}
+
+/**
+ * Maps an original 1-based measure number to its first 1-based position in the unrolled score.
+ */
+export function findUnrolledMeasure(measureMap: readonly number[], originalMeasure: number): number {
+  if (!measureMap.length) return Math.max(1, originalMeasure)
+  const exact = measureMap.indexOf(originalMeasure)
+  if (exact >= 0) return exact + 1
+  const next = measureMap.findIndex(m => m >= originalMeasure)
+  return next >= 0 ? next + 1 : 1
+}
+
+/**
+ * Maps an unrolled 1-based measure number back to its 1-based original measure number.
+ */
+export function originalMeasureFromUnrolled(measureMap: readonly number[], unrolledMeasure: number): number {
+  if (!measureMap.length) return Math.max(1, unrolledMeasure)
+  const clamped = Math.min(measureMap.length, Math.max(1, Math.floor(unrolledMeasure)))
+  return measureMap[clamped - 1] ?? 1
+}
+
+export function unrollReasonLabel(reason: UnrollUnsupportedReason | undefined): string {
+  switch (reason) {
+    case 'too_few_verses':
+      return 'Erst ab 2 gewählten Strophen verfügbar.'
+    case 'too_long':
+      return 'Dieses Stück ist zum Ausrollen zu lang.'
+    case 'volta_ending':
+    case 'jump_marker':
+    case 'nested_repeat':
+    case 'unclosed_repeat':
+    case 'repeat_times':
+    case 'part_mismatch':
+      return 'Bei Sprungzeichen oder Sonder-Wiederholungen nicht verfügbar.'
+    default:
+      return ''
+  }
+}

@@ -215,10 +215,10 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
       }
       if (item.direction) {
         const kinds=children(children([item],'direction'),'direction-type')
-        if (kinds.some(n=>n.dynamics||n.wedge)) {
-          directions.push(...kinds)
-          visible.push(item)
-        }
+        const expr=kinds.filter(n=>n.dynamics||n.wedge)
+        const hasRehearsal=kinds.some(n=>n.rehearsal)
+        if (expr.length) directions.push(...expr)
+        if (expr.length || hasRehearsal) visible.push(item)
         continue
       }
       if (item.backup) { visible.push(item); continue }
@@ -342,6 +342,7 @@ type Lane = {
   events:Map<number,LaneEvent[]>,
   attributes:Element[][]
   barlines?:Element[][]
+  rehearsals?:Element[][]
 }
 const ticks = 10080
 const satb = ['soprano','alto','tenor','bass'] as const
@@ -360,6 +361,7 @@ function separate(score:Element[], scan=false, includeRests=false, editableTrack
     let divisions = 1, meter = 0
     const attributes:Element[][] = []
     const barlines:Element[][]=[]
+    const rehearsals:Element[][]=[]
     const measures=children([part],'part').filter(e=>e.measure)
     const rate=includeRests?scoreTicks(measures):1
     for (const [m,bar] of measures.entries()) {
@@ -368,6 +370,7 @@ function separate(score:Element[], scan=false, includeRests=false, editableTrack
       let previous:{voice:string,staff:string}|undefined
       const contents=children([bar],'measure')
       barlines[m]=contents.filter(n=>n.barline)
+      rehearsals[m]=contents.filter(n=>n.direction && children(children([n],'direction'),'direction-type').some(k=>k.rehearsal))
       let pending:Element[]=[]
       for (const [position,item] of contents.entries()) {
         if (item.direction) {
@@ -413,7 +416,7 @@ function separate(score:Element[], scan=false, includeRests=false, editableTrack
         // Unnumbered overlapping voices after a backup also need distinct lanes.
         for (;;) {
           const key=base+(index?'-'+(index+1):'')
-          if (!lanes.has(key)) lanes.set(key,{id:key,part:id,name,staff,voice,partIndex:p,attributes,barlines,events:new Map(),sum:0,count:0})
+          if (!lanes.has(key)) lanes.set(key,{id:key,part:id,name,staff,voice,partIndex:p,attributes,barlines,rehearsals,events:new Map(),sum:0,count:0})
           const lane=lanes.get(key)!
           const events=lane.events.get(m)??[]
           const last=events.at(-1)
@@ -492,6 +495,9 @@ function lineXml(lane:Lane,lengths:number[]) {
     const measure:Element[]=attrs.length?[{attributes:attrs}]:[]
     const barlines=lane.barlines?.[m]??[]
     measure.unshift(...barlines.filter(n=>attr(n,'location')==='left'))
+    for (const r of lane.rehearsals?.[m]??[]) {
+      measure.push({...r,direction:children([r],'direction').filter(n=>!n.staff&&!n.voice)})
+    }
     let cursor=0
     function fill(to:number) {
       const gap=Math.round(to*ticks)-cursor
@@ -641,9 +647,19 @@ export function readEnsemble(source:string, settings:Settings & {active?:string,
     else t.label+=' '+(i+1)
   }
   if (!settings.all || tracks.length===1) return {...focus,title,tracks,active:selected.id,legacyScan:!!projected}
-  const parts=lines.map(({line},i)=>({
-    part:children(children(parse(line.xml),'score-partwise'),'part'),':@':{'@_id':'P'+(i+1)}
-  }))
+  const parts=lines.map(({line},i)=>{
+    const rawPart=children(children(parse(line.xml),'score-partwise'),'part')
+    const partNodes=i===0 ? rawPart : rawPart.map(bar=>{
+      if (!bar.measure) return bar
+      const filtered=children([bar],'measure').filter(item=>!(
+        item.direction &&
+        children(children([item],'direction'),'direction-type').every(k=>!!k.rehearsal) &&
+        children(children([item],'direction'),'direction-type').length>0
+      ))
+      return {...bar,measure:filtered}
+    })
+    return {part:partNodes,':@':{'@_id':'P'+(i+1)}}
+  })
   const names=tracks.map((t,i)=>({'score-part':[field('part-name',t.label),field('part-abbreviation',shortLabels[t.role])],':@':{'@_id':'P'+(i+1)}}))
   const xml=new XMLBuilder(options).build([{'score-partwise':[{'part-list':names},...parts]}]) as string
   const times=[...new Set(lines.flatMap(({line})=>line.bars.flatMap(b=>b.entries.map(e=>Math.round((b.start+e.beat)*ticks)))))].sort((a,b)=>a-b)

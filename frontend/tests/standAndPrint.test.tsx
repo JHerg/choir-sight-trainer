@@ -53,8 +53,8 @@ describe('Persistenz: choir-stand-v1 und choir-print-v1', () => {
   it('validiert und speichert Notenständer- und Druck-Einstellungen getrennt', async () => {
     db.set('choir-stand-v1', { scale: 120, hintSeen: true })
     db.set('choir-print-v1', { size: 'large', orientation: 'landscape' })
-    expect(await standStore.read()).toEqual({ scale: 120, hintSeen: true })
-    expect(await printStore.read()).toEqual({ size: 'large', orientation: 'landscape' })
+    expect(await standStore.read()).toEqual({ scale: 120, hintSeen: true, unrollVerses: false })
+    expect(await printStore.read()).toEqual({ size: 'large', orientation: 'landscape', unrollVerses: false })
 
     // Ungültige Werte fallen sauber auf Standardwerte zurück
     db.set('choir-stand-v1', { scale: 125, hintSeen: 'yes' })
@@ -91,12 +91,12 @@ describe('Notenständer: 10-%-Zoom, Reset, Einmal-Hinweis & Vollbild', () => {
       const latestZoom = vi.mocked(layoutPages).mock.calls.at(-1)![2].zoom
       expect(latestZoom).toBeGreaterThan(initialZoom)
     })
-    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 120, hintSeen: true }))
+    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 120, hintSeen: true, unrollVerses: false }))
 
     // Reset auf 100 % per Klick auf den Prozentwert
     await user.click(screen.getByText('120 %'))
     expect(screen.getByText('100 %')).toBeTruthy()
-    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 100, hintSeen: true }))
+    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 100, hintSeen: true, unrollVerses: false }))
 
     // Beim erneuten Öffnen erscheint der Einmal-Hinweis nicht mehr
     unmount()
@@ -165,7 +165,7 @@ describe('Drucken: 4 Größenstufen, Hoch-/Querformat, Seitenzahl & @page-Cleanu
     })
     expect(document.getElementById('chorraum-print-page')?.textContent).toContain('A4 landscape')
     expect(document.querySelector('.print-score')?.getAttribute('data-orientation')).toBe('landscape')
-    await waitFor(() => expect(db.get('choir-print-v1')).toEqual({ size: 'xlarge', orientation: 'landscape' }))
+    await waitFor(() => expect(db.get('choir-print-v1')).toEqual({ size: 'xlarge', orientation: 'landscape', unrollVerses: false }))
 
     // Proben-Notizen aktivieren ergänzt den Hinweis
     await user.click(screen.getByRole('switch', { name: 'Proben-Notizen drucken' }))

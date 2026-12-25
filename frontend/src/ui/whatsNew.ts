@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.15.0',
+    date: '25.12.2026',
+    title: 'Strophen hintereinander lesen',
+    items: [
+      'Im Notenständer und beim Drucken lassen sich gewählte Strophen jetzt auf Wunsch hintereinander ausschreiben – erst die erste, dann direkt dahinter die nächste Strophe mit klarer Überschrift, damit man einfach weiterblättert und nicht mehr zwischen Textzeilen verrutscht.',
+      'Funktioniert für Lieder mit Wiederholungszeichen ebenso wie für mehrstrophige Blätter ohne Wiederholungszeichen; gemeinsame Refrains, Vorspiele, Nachspiele, Stufenhilfen und eigene Proben-Notizen bleiben sauber erhalten.',
+      'Notenständer und Drucken merken sich die Einstellung unabhängig voneinander, sodass man am Tablet entspannt hintereinander lesen kann, ohne beim Drucken unerwartet mehr Seiten zu verbrauchen.',
+    ],
+  },
+  {
     version: '1.14.0',
     date: '25.12.2026',
     title: 'Auftrittsmappen & Teilen im Chor',

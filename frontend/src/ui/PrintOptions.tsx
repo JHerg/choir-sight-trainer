@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
+import { canUnrollScore, unrollReasonLabel, unrollScoreXml } from '../core/scoreUnroll'
 import { listScoreVerses, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import type { ScoreAnnotation } from '../core/types'
 import type { Piece } from '../storage/pieces'
@@ -34,11 +35,17 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
   const printPref=usePreference(printStore,printDefaults)
   const size:PrintSize=printPref.value.size
   const orientation:PrintOrientation=printPref.value.orientation
+  const unrollVerses=printPref.value.unrollVerses
   const sizeInfo=printSizeInfo(size)
   const available=useMemo(()=>availableVerses??listScoreVerses(piece.xml),[availableVerses,piece.xml])
   const [localVerses,setLocalVerses]=useState<number[]|null>(()=>normalizeVerses(selection.verses,available))
   const verses=onChangeVerses?normalizeVerses(selection.verses,available):localVerses
   const [lyrics,setLyrics]=useState(selection.showLyrics!==false)
+  const unrollCap=useMemo(
+    ()=>lyrics && available.length>=2 ? canUnrollScore(piece.xml,verses) : undefined,
+    [lyrics,available.length,piece.xml,verses],
+  )
+  const unrollActive=!!(lyrics && unrollVerses && unrollCap?.supported)
   const [notes,setNotes]=useState(false)
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
   const [pageCount,setPageCount]=useState<number>()
@@ -49,9 +56,14 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
     setLocalVerses(normalized)
     onChangeVerses?.(normalized)
   }
-  const score=useMemo(()=>readEnsemble(piece.xml,{
-    active,all,layout,transpose,scan:!!piece.report,showLyrics:lyrics,verses:lyrics?verses:null,hints:'off',
-  }),[piece,active,all,layout,transpose,lyrics,verses])
+  const score=useMemo(()=>{
+    const unrolled=unrollActive ? unrollScoreXml(piece.xml,verses) : undefined
+    const source=unrolled?.unrolled ? unrolled.xml : piece.xml
+    const effectiveVerses=unrolled?.unrolled ? null : (lyrics?verses:null)
+    return readEnsemble(source,{
+      active,all,layout,transpose,scan:!!piece.report,showLyrics:lyrics,verses:effectiveVerses,hints:'off',
+    })
+  },[piece,active,all,layout,transpose,lyrics,verses,unrollActive])
   const heading=useMemo(()=>printHeading(score,!!all),[score,all])
 
   useEffect(()=>{
@@ -151,6 +163,15 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
           </button>
         ))}
       </div>
+      <button type="button" className="wake-row" role="switch"
+        aria-checked={unrollActive}
+        disabled={!unrollCap?.supported}
+        onClick={()=>printPref.change({unrollVerses:!unrollVerses})}>
+        Strophen hintereinander<span className="switch"/>
+      </button>
+      {!unrollCap?.supported && unrollCap?.reason && (
+        <p className="print-tip">{unrollReasonLabel(unrollCap.reason)}</p>
+      )}
     </div>}
     <button type="button" className="wake-row" role="switch" aria-checked={notes} onClick={()=>setNotes(!notes)}>
       Proben-Notizen drucken<span className="switch"/>
