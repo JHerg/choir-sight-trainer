@@ -1,10 +1,16 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChevronLeft, ChevronRight, Sun, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Minus, Plus, Sun, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import type { ScoreAnnotation } from '../core/types'
+import { standDefaults, standStore } from '../storage/preferences'
 import { layoutPages, type ScorePage } from './scorePages'
+import { usePreference } from './usePreference'
 import { useScreenWakeLock } from './useScreenWakeLock'
 import './musicStand.css'
+
+const MIN_SCALE = 70
+const MAX_SCALE = 150
+const SCALE_STEP = 10
 
 interface StandProps {
   xml:string
@@ -18,18 +24,50 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
   const frame=useRef<HTMLDivElement>(null)
   const work=useRef<HTMLDivElement>(null)
   const paper=useRef<HTMLDivElement>(null)
+  const viewportRef=useRef<{width:number,height:number}>(undefined)
+  const renderRef=useRef<AbortController>(undefined)
+  const debounceRef=useRef<number>(undefined)
+  const standPref=usePreference(standStore,standDefaults)
+  const scale=standPref.value.scale
+  const scaleRef=useRef(scale)
+  scaleRef.current=scale
   const [pages,setPages]=useState<ScorePage[]>([])
   const [failed,setFailed]=useState(false)
   const [hud,setHud]=useState(false)
   const [awake,setAwake]=useState(true)
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
+  const fullscreenSupported=typeof document!=='undefined' && !!document.fullscreenEnabled
+  const [fullscreen,setFullscreen]=useState(()=>typeof document!=='undefined' && !!document.fullscreenElement)
   // Keep the measure as the anchor across reflows, including successive
   // viewport changes while Safari is settling after a rotation.
   const [measure,setMeasure]=useState(1)
   const next=pages.findIndex(p=>p.first>measure)
   const index=Math.max(0,(next<0?pages.length:next)-1)
   const current=pages[index]
+
+  const dismissHint=useCallback(()=>{
+    if (standPref.ready && !standPref.value.hintSeen) {
+      standPref.change({hintSeen:true})
+    }
+  },[standPref])
+
+  const handleClose=useCallback(()=>{
+    if (typeof document!=='undefined' && document.fullscreenElement) {
+      void document.exitFullscreen().catch(()=>{})
+    }
+    close()
+  },[close])
+
+  useEffect(()=>{
+    if (!fullscreenSupported) return
+    const sync=()=>setFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange',sync)
+    return ()=>{
+      document.removeEventListener('fullscreenchange',sync)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(()=>{})
+    }
+  },[fullscreenSupported])
 
   useLayoutEffect(()=>{
     const reader=document.querySelector<HTMLElement>('.score-scroll')
@@ -41,37 +79,81 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
     }
   },[])
 
+  const runLayout=useCallback((width:number,height:number,nextScale:number)=>{
+    const host=work.current
+    if (!host || !width || !height) return
+    renderRef.current?.abort()
+    const controller=new AbortController()
+    renderRef.current=controller
+    const {signal}=controller
+    const ink=getComputedStyle(host).getPropertyValue('--text-primary').trim()
+    // Fit multiple measures per system on narrow phone portrait screens and keep whole choir systems in landscape.
+    const compact=width<600
+    const minZoom=compact?(tracks.length>1?.5:.58):.7
+    const baseZoom=Math.min(1.35,Math.max(minZoom,width/810),height/(125*tracks.length))
+    const zoom=Math.min(1.85,Math.max(.45,Number((baseZoom*nextScale/100).toFixed(3))))
+    setFailed(false)
+    void layoutPages(host,xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,annotations:{marks,tracks}},signal)
+      .then(nextPages=>{if (!signal.aborted) setPages(nextPages)})
+      .catch(()=>{if (!signal.aborted) {setFailed(true);setHud(true)}})
+  },[xml,marks,tracks])
+
   useEffect(()=>{
-    const host=work.current!
-    let render:AbortController|undefined
     const observer=new ResizeObserver(([entry])=>{
       if (!entry) return
       const {width,height}=entry.contentRect
       if (!width || !height) return
-      render?.abort()
-      render=new AbortController()
-      const {signal}=render
-      const ink=getComputedStyle(host).getPropertyValue('--text-primary').trim()
-      // Fit multiple measures per system on narrow phone portrait screens and keep whole choir systems in landscape.
-      const compact=width<600
-      const minZoom=compact?(tracks.length>1?.5:.58):.7
-      const zoom=Math.min(1.35,Math.max(minZoom,width/810),height/(125*tracks.length))
-      setFailed(false)
-      void layoutPages(host,xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,annotations:{marks,tracks}},signal)
-        .then(next=>{if (!signal.aborted) setPages(next)})
-        .catch(()=>{if (!signal.aborted) {setFailed(true);setHud(true)}})
+      viewportRef.current={width,height}
+      if (debounceRef.current!==undefined) {
+        window.clearTimeout(debounceRef.current)
+        debounceRef.current=undefined
+      }
+      runLayout(width,height,scaleRef.current)
     })
     observer.observe(frame.current!)
-    return ()=>{observer.disconnect();render?.abort()}
-  },[xml,marks,tracks])
+    return ()=>{
+      observer.disconnect()
+      if (debounceRef.current!==undefined) window.clearTimeout(debounceRef.current)
+      renderRef.current?.abort()
+    }
+  },[runLayout])
+
+  const appliedScaleRef=useRef(scale)
+  useEffect(()=>{
+    if (appliedScaleRef.current===scale) return
+    appliedScaleRef.current=scale
+    const vp=viewportRef.current
+    if (!vp) return
+    if (debounceRef.current!==undefined) window.clearTimeout(debounceRef.current)
+    renderRef.current?.abort()
+    debounceRef.current=window.setTimeout(()=>{
+      debounceRef.current=undefined
+      runLayout(vp.width,vp.height,scale)
+    },50)
+  },[scale,runLayout])
 
   useLayoutEffect(()=>{
     if (current) paper.current!.replaceChildren(current.svg)
   },[current])
 
+  function changeScale(nextScale:number) {
+    const clamped=Math.max(MIN_SCALE,Math.min(MAX_SCALE,Math.round(nextScale/SCALE_STEP)*SCALE_STEP))
+    dismissHint()
+    standPref.change({scale:clamped})
+  }
+
+  async function toggleFullscreen() {
+    dismissHint()
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await panel.current?.requestFullscreen?.()
+    } catch { /* Ignore rejected fullscreen requests. */ }
+  }
+
   function go(to:number) {
     if (pages[to]) setMeasure(pages[to].first)
   }
+
   useEffect(()=>{
     function key(event:KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -87,17 +169,20 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
         case 'End': to=pages.length-1;break
         case 'Escape':
           event.preventDefault()
-          if (!event.repeat) close()
+          if (!event.repeat) handleClose()
           return
-        case 'Tab': setHud(true);return
+        case 'Tab': dismissHint(); setHud(true); return
         default:return
       }
       event.preventDefault()
-      if (!event.repeat) go(to)
+      if (!event.repeat) {
+        dismissHint()
+        go(to)
+      }
     }
     document.addEventListener('keydown',key,true)
     return ()=>document.removeEventListener('keydown',key,true)
-  },[index,pages,close])
+  },[index,pages,handleClose,dismissHint])
 
   const start=useRef<{x:number,y:number,id:number}>(undefined)
   function down(e:PointerEvent<HTMLDivElement>) {
@@ -111,8 +196,10 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
     if (!from || e.pointerId!==from.id) return
     const dx=e.clientX-from.x,dy=e.clientY-from.y
     if (Math.abs(dx)>=48 && Math.abs(dx)>Math.abs(dy)*1.5) {
+      dismissHint()
       go(index+(dx<0?1:-1))
     } else if (Math.hypot(dx,dy)<=12) {
+      dismissHint()
       const area=e.currentTarget.getBoundingClientRect()
       const x=(from.x-area.left)/area.width
       if (x<.28) go(index-1)
@@ -120,6 +207,8 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
       else setHud(value=>!value)
     }
   }
+
+  const showCoach=standPref.ready && !standPref.value.hintSeen && !failed && !!current && !hud
 
   return <Dialog.Root open>
     <Dialog.Portal>
@@ -135,16 +224,38 @@ export function MusicStand({xml,tracks,marks,close}:StandProps) {
             {(failed||!current) && <span role="status">{failed?'Blatt konnte nicht angezeigt werden.':'Blatt wird vorbereitet …'}</span>}
           </div>
         </div>
+        {showCoach && <div className="stand-coach" role="status">Rand tippen: blättern · Mitte: Leiste</div>}
         <div className="stand-bar" data-open={hud}>
           {hud && <>
-            <button onClick={close} aria-label="Beenden"><X size={20}/>Beenden</button>
-            <button disabled={index===0} aria-label="Zurück" onClick={()=>go(index-1)}><ChevronLeft/></button>
+            <button type="button" onClick={handleClose} aria-label="Beenden"><X size={20}/>Beenden</button>
+            <button type="button" disabled={index===0} aria-label="Zurück" onClick={()=>{dismissHint();go(index-1)}}><ChevronLeft/></button>
           </>}
           <span className="stand-count" aria-live="polite" aria-atomic="true">{current?index+1+' / '+pages.length:'–'}</span>
           {hud && <>
-            <button disabled={index>=pages.length-1} aria-label="Weiter" onClick={()=>go(index+1)}><ChevronRight/></button>
-            <button role="switch" aria-label="Display wach halten" aria-checked={supported && awake}
-              disabled={!supported} onClick={()=>setAwake(!awake)}>
+            <button type="button" disabled={index>=pages.length-1} aria-label="Weiter" onClick={()=>{dismissHint();go(index+1)}}><ChevronRight/></button>
+            <div className="stand-zoom" role="group" aria-label="Notengröße">
+              <button type="button" disabled={scale<=MIN_SCALE} aria-label="Noten verkleinern" onClick={()=>changeScale(scale-SCALE_STEP)}>
+                <Minus size={18}/>
+              </button>
+              <button type="button" className="stand-zoom-value" disabled={scale===100}
+                aria-label={'Notengröße '+scale+' %, tippen für 100 %'}
+                onClick={()=>changeScale(100)}>
+                {scale} %
+              </button>
+              <button type="button" disabled={scale>=MAX_SCALE} aria-label="Noten vergrößern" onClick={()=>changeScale(scale+SCALE_STEP)}>
+                <Plus size={18}/>
+              </button>
+            </div>
+            {fullscreenSupported && (
+              <button type="button" aria-pressed={fullscreen}
+                aria-label={fullscreen?'Vollbild beenden':'Vollbild'}
+                onClick={()=>void toggleFullscreen()}>
+                {fullscreen?<Minimize2 size={18}/>:<Maximize2 size={18}/>}
+                <span className="stand-btn-label">{fullscreen?'Normal':'Vollbild'}</span>
+              </button>
+            )}
+            <button type="button" role="switch" aria-label="Display wach halten" aria-checked={supported && awake}
+              disabled={!supported} onClick={()=>{dismissHint();setAwake(!awake)}}>
               <Sun size={18}/><span className="stand-wake">Wachhalten</span><span className="switch"/>
             </button>
             {(!supported||unavailable) && <span className="stand-hint" role="status">

@@ -4,7 +4,17 @@ import { Printer } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import type { Piece } from '../storage/pieces'
-import { printAndRestore, printHeading, renderPrintPages } from './printScore'
+import { printDefaults, printStore, type PrintOrientation, type PrintSize } from '../storage/preferences'
+import {
+  applyPrintPageRule,
+  clearPrintPageRule,
+  PRINT_SIZES,
+  printAndRestore,
+  printHeading,
+  printSizeInfo,
+  renderPrintPages,
+} from './printScore'
+import { usePreference } from './usePreference'
 import './print.css'
 
 export type PrintSelection=Pick<NonNullable<Parameters<typeof readEnsemble>[1]>,'active'|'all'|'layout'|'transpose'|'showLyrics'>
@@ -20,9 +30,14 @@ export function PrintOptions({piece,marks,selection,close}:{
   piece:Piece,marks:ScoreAnnotation[],selection:PrintSelection,close:()=>void
 }) {
   const {active,all,layout,transpose}=selection
+  const printPref=usePreference(printStore,printDefaults)
+  const size:PrintSize=printPref.value.size
+  const orientation:PrintOrientation=printPref.value.orientation
+  const sizeInfo=printSizeInfo(size)
   const [lyrics,setLyrics]=useState(selection.showLyrics!==false)
   const [notes,setNotes]=useState(false)
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
+  const [pageCount,setPageCount]=useState<number>()
   const pages=useRef<HTMLDivElement>(null)
   const cancel=useRef<()=>void>(undefined)
   const score=useMemo(()=>readEnsemble(piece.xml,{
@@ -31,37 +46,97 @@ export function PrintOptions({piece,marks,selection,close}:{
   const heading=useMemo(()=>printHeading(score,!!all),[score,all])
 
   useEffect(()=>{
+    applyPrintPageRule(orientation)
+    return ()=>clearPrintPageRule()
+  },[orientation])
+
+  useEffect(()=>{
     const host=pages.current!
     const controller=new AbortController()
     setStatus('loading')
-    void renderPrintPages(host,score.xml,!!all && score.tracks.length>1,controller.signal)
-      .then(()=>{if (!controller.signal.aborted) setStatus('ready')})
-      .catch(()=>{if (!controller.signal.aborted) setStatus('error')})
+    void renderPrintPages(host,score.xml,!!all && score.tracks.length>1,controller.signal,{
+      zoom:sizeInfo.zoom,
+      orientation,
+    })
+      .then(count=>{
+        if (controller.signal.aborted) return
+        setPageCount(typeof count==='number' && count>0 ? count : undefined)
+        setStatus('ready')
+      })
+      .catch(()=>{
+        if (!controller.signal.aborted) {
+          setPageCount(undefined)
+          setStatus('error')
+        }
+      })
     return ()=>{
       controller.abort()
       cancel.current?.()
       host.replaceChildren()
     }
-  },[score,all])
+  },[score,all,sizeInfo.zoom,orientation])
 
   function print() {
-    try {cancel.current=printAndRestore(close)}
-    catch {setStatus('error')}
+    try {
+      applyPrintPageRule(orientation)
+      cancel.current=printAndRestore(close)
+    } catch {
+      clearPrintPageRule()
+      setStatus('error')
+    }
   }
+
+  const formatLabel=orientation==='landscape'?'A4 Querformat':'A4 Hochformat'
+  const pagesLabel=pageCount===1?'1 Seite':pageCount?pageCount+' Seiten':''
+  const summaryText=status==='loading'
+    ?'Seiten werden berechnet …'
+    :status==='error'
+      ?''
+      :[pagesLabel,formatLabel,sizeInfo.percent+' %',notes && marks.length>0?'+ Proben-Notizen':''].filter(Boolean).join(' · ')
+
   return <div className="print-options">
-    <button className="wake-row" role="switch" aria-checked={lyrics} onClick={()=>setLyrics(!lyrics)}>
+    <div className="print-group">
+      <span className="print-label" id="print-size-label">Notengröße</span>
+      <div className="print-sizes" role="group" aria-labelledby="print-size-label">
+        {PRINT_SIZES.map(item=>(
+          <button key={item.id} type="button" aria-pressed={size===item.id}
+            title={item.label+' ('+item.percent+' %)'}
+            onClick={()=>printPref.change({size:item.id})}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div className="print-group">
+      <span className="print-label" id="print-orient-label">Format</span>
+      <div className="print-orientations" role="group" aria-labelledby="print-orient-label">
+        <button type="button" aria-pressed={orientation==='portrait'}
+          onClick={()=>printPref.change({orientation:'portrait'})}>
+          Hochformat
+        </button>
+        <button type="button" aria-pressed={orientation==='landscape'}
+          onClick={()=>printPref.change({orientation:'landscape'})}>
+          Querformat
+        </button>
+      </div>
+    </div>
+
+    {summaryText && <p className="print-summary" role="status">{summaryText}</p>}
+
+    <button type="button" className="wake-row" role="switch" aria-checked={lyrics} onClick={()=>setLyrics(!lyrics)}>
       Liedtexte drucken<span className="switch"/>
     </button>
-    <button className="wake-row" role="switch" aria-checked={notes} onClick={()=>setNotes(!notes)}>
+    <button type="button" className="wake-row" role="switch" aria-checked={notes} onClick={()=>setNotes(!notes)}>
       Proben-Notizen drucken<span className="switch"/>
     </button>
     {notes && !marks.length && <p>Für dieses Stück gibt es noch keine Proben-Notizen.</p>}
-    <p>Am Computer im Druckdialog „Als PDF sichern“ wählen. Auf iPhone und iPad im Druckdialog „Teilen → PDF“ wählen.</p>
+    <p className="print-tip">Am Computer im Druckdialog „Als PDF sichern“ wählen. Auf iPhone und iPad im Druckdialog „Teilen → PDF“ wählen.</p>
     {status==='error' && <p role="alert">Druckansicht konnte nicht geöffnet werden. Bitte erneut versuchen.</p>}
-    <button className="primary" disabled={status!=='ready'} onClick={print}>
-      <Printer size={20}/>{status==='loading'?'Blatt wird vorbereitet …':'Druckdialog öffnen'}
+    <button type="button" className="primary" disabled={status!=='ready'} onClick={print}>
+      <Printer size={20}/>{status==='loading'?'Seiten werden berechnet …':'Druckdialog öffnen'}
     </button>
-    {createPortal(<article className="print-score" aria-hidden="true">
+    {createPortal(<article className="print-score" data-orientation={orientation} aria-hidden="true">
       <div className="print-heading">
         <h1>{piece.title}</h1>
         {heading && <p>{heading}</p>}

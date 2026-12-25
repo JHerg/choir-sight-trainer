@@ -46,6 +46,18 @@ export interface PieceSettings {
   record:boolean
 }
 
+export interface StandSettings {
+  scale:number
+  hintSeen:boolean
+}
+
+export type PrintSize = 'compact'|'normal'|'large'|'xlarge'
+export type PrintOrientation = 'portrait'|'landscape'
+export interface PrintSettings {
+  size:PrintSize
+  orientation:PrintOrientation
+}
+
 type PracticeSettings = Omit<PracticeOptions,'voice'> & {subdivision:boolean}
 export const readerDefaults:ReaderSettings={
   showLyrics:true,
@@ -59,6 +71,8 @@ export const practiceDefaults:PracticeSettings={
 export const pitchPipeDefaults:PitchPipeSettings={
   mode:'single', sound:'piano',
 }
+export const standDefaults:StandSettings={scale:100,hintSeen:false}
+export const printDefaults:PrintSettings={size:'normal',orientation:'portrait'}
 
 function fields(data:unknown):Record<string,unknown> {
   return data && typeof data==='object' && !Array.isArray(data) ? data as Record<string,unknown> : {}
@@ -114,6 +128,22 @@ function pitchPipeSettings(raw:unknown):PitchPipeSettings {
   }
 }
 
+function standSettings(raw:unknown):StandSettings {
+  const d=fields(raw)
+  return {
+    scale:number(d.scale,70,150,10)??standDefaults.scale,
+    hintSeen:flag(d.hintSeen,false),
+  }
+}
+
+function printSettings(raw:unknown):PrintSettings {
+  const d=fields(raw)
+  return {
+    size:option(d.size,['compact','normal','large','xlarge'])??printDefaults.size,
+    orientation:option(d.orientation,['portrait','landscape'])??printDefaults.orientation,
+  }
+}
+
 function mixer(raw:unknown,score:Ensemble) {
   if (!Array.isArray(raw) || raw.length!==score.tracks.length) return
   const channels:MixerChannelState[]=[]
@@ -148,6 +178,8 @@ export const libraryStore=store('choir-library-v1',value=>option(value,['C','G',
 export const sheetClefStore=store('choir-sheet-clef-v1',value=>option(value,['bass','treble'])??'treble')
 export const practiceStore=store('choir-practice-v1',practiceSettings)
 export const pitchPipeStore=store('choir-pitch-pipe-v1',pitchPipeSettings)
+export const standStore=store('choir-stand-v1',standSettings)
+export const printStore=store('choir-print-v1',printSettings)
 export const readerStore=store('choir-reader-v1',readerSettings)
 export const pieceStore=(id:string,score:Ensemble)=>store('choir-piece-v1:'+id,data=>pieceSettings(data,score))
 

@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.11.0',
+    date: '25.12.2026',
+    title: 'Notengröße für Pult & Druck',
+    items: [
+      'Im Notenständer lässt sich die Notengröße jetzt in glatten 10-%-Schritten (70 % bis 150 %) anpassen – mit echtem Zeilenumbruch, festem Takt-Anker und optionalem Vollbild.',
+      'Beim Drucken / PDF stehen vier Größenstufen (Kompakt bis Sehr groß) sowie Hoch- und Querformat (A4) zur Wahl – inklusive direkter Seitenzahl-Anzeige vor dem Druckdialog.',
+      'Die gewählten Größen für Notenständer und Drucken werden jeweils getrennt gespeichert.',
+    ],
+  },
+  {
     version: '1.10.0',
     date: '25.12.2026',
     title: 'Aufgeräumter Probenraum',

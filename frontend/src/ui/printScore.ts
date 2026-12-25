@@ -1,8 +1,37 @@
 import type { Ensemble } from '../core/musicXmlParser'
+import type { PrintOrientation, PrintSize } from '../storage/preferences'
 import { layoutPages } from './scorePages'
 
 const major=['Ces','Ges','Des','As','Es','B','F','C','G','D','A','E','H','Fis','Cis']
 const minor=['as','es','b','f','c','g','d','a','e','h','fis','cis','gis','dis','ais']
+
+export const PRINT_SIZES: ReadonlyArray<{ id: PrintSize, label: string, percent: number, zoom: number }> = [
+  { id: 'compact', label: 'Kompakt', percent: 85, zoom: 0.75 * 0.85 },
+  { id: 'normal', label: 'Normal', percent: 100, zoom: 0.75 },
+  { id: 'large', label: 'Groß', percent: 115, zoom: 0.75 * 1.15 },
+  { id: 'xlarge', label: 'Sehr groß', percent: 130, zoom: 0.75 * 1.3 },
+]
+
+export function printSizeInfo(size: PrintSize) {
+  return PRINT_SIZES.find(item => item.id === size) ?? PRINT_SIZES[1]!
+}
+
+const PRINT_PAGE_STYLE_ID = 'chorraum-print-page'
+
+export function clearPrintPageRule() {
+  if (typeof document === 'undefined') return
+  document.getElementById(PRINT_PAGE_STYLE_ID)?.remove()
+}
+
+export function applyPrintPageRule(orientation: PrintOrientation) {
+  if (typeof document === 'undefined') return
+  clearPrintPageRule()
+  if (orientation !== 'landscape') return
+  const style = document.createElement('style')
+  style.id = PRINT_PAGE_STYLE_ID
+  style.textContent = '@page { size: A4 landscape; margin: 12mm; }'
+  document.head.append(style)
+}
 
 export function printHeading(score:Ensemble,all:boolean) {
   const parts=all?score.tracks:score.tracks.filter(t=>t.id===score.active)
@@ -21,14 +50,27 @@ export function printHeading(score:Ensemble,all:boolean) {
   return [voices,keyName,beats && unit?beats+'/'+unit:''].filter(Boolean).join(' · ')
 }
 
-export async function renderPrintPages(host:HTMLElement,xml:string,ensemble:boolean,signal:AbortSignal) {
-  // 210 × 297 mm with 12 mm margins. Reserve room for the first page heading.
-  const width=186
-  const heading=host.previousElementSibling!.getBoundingClientRect().height*width/host.clientWidth
-  const height=Math.min(250,270-Math.ceil(heading))
+export async function renderPrintPages(
+  host:HTMLElement,
+  xml:string,
+  ensemble:boolean,
+  signal:AbortSignal,
+  options?:{ zoom?: number, orientation?: PrintOrientation },
+): Promise<number> {
+  // A4 portrait: 210 × 297 mm -> 186 × 273 mm printable (12 mm margins).
+  // A4 landscape: 297 × 210 mm -> 273 × 186 mm printable (12 mm margins).
+  const landscape=options?.orientation==='landscape'
+  const width=landscape?273:186
+  const maxHeight=landscape?175:250
+  const totalHeight=landscape?186:270
+  const clientW=host.clientWidth||width
+  const heading=host.previousElementSibling!.getBoundingClientRect().height*width/clientW
+  const height=Math.min(maxHeight,totalHeight-Math.ceil(heading))
   if (height<60) throw Error('Überschrift zu lang')
-  const pages=await layoutPages(host,xml,{width,height,zoom:.75,ink:'#000000',ensemble},signal)
-  if (signal.aborted) return
+  const zoom=options?.zoom??.75
+  const pages=await layoutPages(host,xml,{width,height,zoom,ink:'#000000',ensemble},signal)
+  if (signal.aborted) return 0
+  host.replaceChildren()
   for (const {svg} of pages) {
     const box=svg.viewBox.baseVal
     const page=document.createElement('div')
@@ -37,6 +79,7 @@ export async function renderPrintPages(host:HTMLElement,xml:string,ensemble:bool
     page.append(svg)
     host.append(page)
   }
+  return pages.length
 }
 
 // Safari may return from print() immediately. Only clean up on a return
@@ -56,6 +99,7 @@ export function printAndRestore(done:()=>void) {
   function finish() {
     if (session.signal.aborted) return
     session.abort()
+    clearPrintPageRule()
     restore()
     done()
     requestAnimationFrame(restore)
@@ -70,6 +114,6 @@ export function printAndRestore(done:()=>void) {
   window.addEventListener('pointerdown',returned,options)
   window.addEventListener('keydown',returned,options)
   try {window.print()}
-  catch (error) {session.abort();restore();throw error}
-  return ()=>session.abort()
+  catch (error) {session.abort();clearPrintPageRule();restore();throw error}
+  return ()=>{session.abort();clearPrintPageRule()}
 }

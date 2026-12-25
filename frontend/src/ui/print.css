@@ -1,14 +1,80 @@
-.print-options { margin-block: 8px 16px; }
-.print-options p { font-size: 16px; text-wrap: pretty; }
-.print-options .primary { width: 100%; margin-top: 24px; }
+.print-options {
+  margin-block: 8px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.print-options p { margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.print-options .print-tip { font-size: 14px; color: var(--text-secondary); }
+.print-options .primary { width: 100%; margin-top: 8px; }
 .print-options .primary:disabled { opacity: .6; }
 .print-options [role=alert] { color: var(--feedback-bad); }
+
+.print-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.print-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.print-sizes, .print-orientations {
+  display: grid;
+  gap: 6px;
+}
+.print-sizes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.print-orientations {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.print-sizes button, .print-orientations button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 14px;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.print-sizes button[aria-pressed="true"],
+.print-orientations button[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-canvas));
+  font-weight: 600;
+}
+
+.print-summary {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 440px) {
+  .print-sizes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 /* Measure at the same width as the printable area, outside the reader. */
 .print-score {
   position: fixed; right: 100%; top: 0; width: 186mm;
   visibility: hidden; pointer-events: none;
   color-scheme: light; background: white; color: black; font: 11pt/1.35 sans-serif;
+}
+.print-score[data-orientation="landscape"] {
+  width: 273mm;
 }
 .print-heading {
   text-align: center; padding-bottom: 5mm; overflow-wrap: anywhere;
