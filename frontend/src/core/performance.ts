@@ -1,7 +1,8 @@
-import type { Ensemble, ReadingNote } from './musicXmlParser'
+import { readEnsemble, type Ensemble, type ReadingNote } from './musicXmlParser'
 import type { Bar } from './counting'
-import type { VoiceTrack } from './types'
+import type { MixerChannelState, VoiceTrack } from './types'
 import { excerpt } from './loopController'
+import { completeChoir } from './choirEditor'
 
 export function visualNotes(notes:ReadingNote[]) {
   return notes.flatMap(n=>n.segments??[n])
@@ -115,4 +116,44 @@ export function planPerformance(score:Ensemble,expressive:boolean,from=1,to=scor
     return {...track,notes,...(envelope.length?{envelope}:{})}
   })
   return {...score,bars,tracks,notes:tracks.find(t=>t.id===score.active)!.notes}
+}
+
+export interface BarPreviewPlan {
+  tracks:VoiceTrack[]
+  focus:string
+  mix:MixerChannelState[]
+  beats:number
+}
+
+export function editorPreviewMix(tracks:VoiceTrack[],active:string):MixerChannelState[] {
+  return tracks.map(({id,role},i)=>({
+    trackId:id,
+    volume:id===active?1:.45,
+    muted:false,
+    solo:false,
+    pan:tracks.length===1?0:(i/(tracks.length-1)-.5)*.8,
+    instrument:id===active?'piano':role==='bass'?'cello':'soft_pad',
+  }))
+}
+
+export function barPreviewPlan(xml:string,track:string,measure:number,options:{choir?:boolean,scan?:boolean}={}):BarPreviewPlan|undefined {
+  if (!/<pitch[\s>]/.test(xml)) return undefined
+  try {
+    const normalized=completeChoir(xml)
+    const score=readEnsemble(normalized,{active:track,all:false,scan:options.scan,editing:true,octave:'strict'})
+    if (measure<1 || measure>score.bars.length) return undefined
+    const straight={...score,bars:score.bars.map(b=>({...b,forward:false,backward:false}))}
+    const phrase=planPerformance(straight,true,measure,measure)
+    const tracks=options.choir && phrase.tracks.length>1
+      ? phrase.tracks
+      : [phrase.tracks.find(t=>t.id===phrase.active)??phrase.tracks[0]!]
+    if (!tracks.some(t=>t.notes.some(n=>n.midi!==null))) return undefined
+    const barBeats=phrase.bars[0]?.beats??0
+    const noteEnd=tracks.reduce((max,t)=>Math.max(max,...t.notes.map(n=>n.beatStart+n.durationBeats)),0)
+    const beats=Math.max(barBeats,noteEnd)
+    if (beats<=0) return undefined
+    return {tracks,focus:phrase.active,mix:editorPreviewMix(tracks,phrase.active),beats}
+  } catch {
+    return undefined
+  }
 }

@@ -7,7 +7,7 @@ import { Library, type Piece } from '../src/ui/Library'
 import { readEnsemble } from '../src/core/musicXmlParser'
 import { scoreHit } from '../src/ui/scoreMarks'
 
-vi.mock('idb-keyval',()=>({entries:vi.fn(),delMany:vi.fn(),get:vi.fn(async()=>undefined),set:vi.fn()}))
+vi.mock('idb-keyval',()=>({entries:vi.fn(),delMany:vi.fn(),get:vi.fn(async()=>undefined),set:vi.fn(),setMany:vi.fn()}))
 const xml='<score-partwise><part-list/><part id="B"><measure number="1"><attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'+
   '<note><pitch><step>G</step><octave>2</octave></pitch><duration>8</duration></note><note><rest/><duration>1</duration></note></measure></part></score-partwise>'
 const piece:Piece={id:'sheet:one',xml,title:'Kanon',builtIn:false,report:{sourceFilename:'Kanon',manuallyVerified:false,
@@ -28,19 +28,21 @@ it('zeigt den genauen alten Prüfgrund, schützt vor Bearbeitung und löscht die
     report:expect.objectContaining({flaggedMeasures:[],manuallyVerified:true})}),[])
   await waitFor(()=>expect(props.close).toHaveBeenCalledTimes(1))
 })
-it('verlangt eine Bestätigung und zeigt nur bei eigenen Stücken eine Löschaktion',async()=>{
+it('verlangt eine Bestätigung und zeigt nur bei eigenen Stücken eine Verwaltungsaktion',async()=>{
   vi.mocked(entries).mockResolvedValue([[piece.id!,piece]])
   const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
   const user=userEvent.setup()
   render(<Library back={vi.fn()}/>)
-  const remove=await screen.findByLabelText('Kanon löschen')
+  const manage=await screen.findByLabelText('Kanon verwalten')
+  await user.click(manage)
+  const remove=await screen.findByRole('button',{name:'Löschen'})
   await user.click(remove)
   expect(delMany).not.toHaveBeenCalled()
   await user.click(remove)
   await waitFor(()=>expect(screen.queryByText('Kanon')).toBeNull())
   expect(confirm).toHaveBeenCalledTimes(2)
   expect(delMany).toHaveBeenCalledWith(['sheet:one','marks:sheet:one','choir-piece-v1:sheet:one'])
-  expect(screen.queryByLabelText(/löschen/)).toBeNull()
+  expect(screen.queryByLabelText(/verwalten/)).toBeNull()
 })
 it('trifft eine Note im richtigen System ausschließlich bei aktivierter Fläche',()=>{
   const div=document.createElement('div')

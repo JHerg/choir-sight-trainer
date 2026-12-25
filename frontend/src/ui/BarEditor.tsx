@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Plus, Trash2, Undo2, Volume2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Play, Plus, Square, Trash2, Undo2, Volume2, X } from 'lucide-react'
 import { completeChoir,copyVerse,insertBar,removeBar,resizeReport,shiftLoop,shiftMarks,type LoopRange } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
+import { BarPreview } from '../audio/barPreview'
+import { barPreviewPlan } from '../core/performance'
 import { annotationAfterDelete, appendBar, checkReport, correct, dottedBeats, durations, fitBaseDots, inspectBar, insertNote,
   isDraft, nextDots, noteValue, pitchMidi, pitchName, signatureAlter, splitTriplet, staffPitch, staffStep, type Change, type Pitch, type Selection } from '../core/editor'
 import { editLyric, joinsRight, lyricLine, removeVerse, type Delimiter } from '../core/lyricEditor'
@@ -17,6 +19,7 @@ import './editor.css'
 
 interface EditorProps extends Tools {
   showLyrics?:boolean
+  bpm?:number
   at:Selection
   loop?:LoopRange
   tracks:{id:string,label:string,role?:string}[]
@@ -34,7 +37,7 @@ function afterInsert(marks:ScoreAnnotation[],at:Selection,count=1) {
   })
 }
 
-export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,showLyrics=true}:EditorProps) {
+export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,showLyrics=true,bpm=80}:EditorProps) {
   const own=ownPiece(piece)
   const choir=own && tracks.length>1
   const [guide,showGuide]=useState('')
@@ -73,9 +76,21 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     }
   },[])
   const audio=useRef(new NotePreview())
-  useEffect(()=>()=>audio.current.close(),[])
+  const barAudio=useRef(new BarPreview())
+  const [previewing,setPreviewing]=useState(false)
+  useEffect(()=>()=>{
+    audio.current.close()
+    barAudio.current.close()
+  },[])
   const {xml,report,at:cursor}=state
   const {measure,index,track}=cursor
+  const hasReport=!!report
+  const previewPlan=useMemo(()=>barPreviewPlan(xml,track,measure,{choir:tracks.length>1,scan:hasReport}),
+    [xml,track,measure,tracks.length,hasReport])
+  useEffect(()=>{
+    barAudio.current.stop()
+    setPreviewing(false)
+  },[measure,track,xml])
   const bar=useMemo(()=>inspectBar(xml,cursor),[xml,cursor])
   const reference=useMemo(()=>guide && guide!==track?inspectBar(xml,{measure,track:guide,index:-1}):undefined,
     [xml,measure,track,guide])
@@ -117,8 +132,28 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   const dotDisabled=!!group || (dots===0 && nextDot===0)
   const dotLabel=dots===2?'Doppelt punktiert':dots===1?'Einfach punktiert':'Punktierung aus'
 
+  function stopPreview() {
+    barAudio.current.stop()
+    setPreviewing(false)
+  }
   function play(p:Pitch|null|undefined) {
-    if (p) void audio.current.play(pitchMidi(p)).catch(()=>warn('Ton konnte nicht abgespielt werden.'))
+    if (!p) return
+    stopPreview()
+    void audio.current.play(pitchMidi(p)).catch(()=>warn('Ton konnte nicht abgespielt werden.'))
+  }
+  function togglePreview() {
+    if (previewing) {
+      stopPreview()
+      return
+    }
+    if (!previewPlan) return
+    audio.current.stop()
+    warn('')
+    setPreviewing(true)
+    void barAudio.current.start(previewPlan,bpm,{
+      onEnd:()=>setPreviewing(false),
+      onError:message=>{setPreviewing(false);warn(message)},
+    })
   }
   function remember(before:typeof state,pending?:string) {
     history.current.push({snapshot:before,pending})
@@ -263,6 +298,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     change(()=>({marks:state.marks.filter(m=>!(m.measure===measure && m.type==='pencil_note'))}))
   }
   async function finish() {
+    stopPreview()
     wait(true)
     try {
       const source=flush()
@@ -285,7 +321,10 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   return <main className="reader composer" ref={editor} aria-label="Noten bearbeiten">
     <div className="bar-head">
       <button aria-label="Schließen" disabled={busy} onClick={()=>{
-        if ((!history.current.length && !dirty) || window.confirm('Änderungen an diesem Blatt verwerfen?')) close()
+        if ((!history.current.length && !dirty) || window.confirm('Änderungen an diesem Blatt verwerfen?')) {
+          stopPreview()
+          close()
+        }
       }}><X size={21}/></button>
       <button aria-label="Vorheriger Takt" disabled={measure===1||busy} onClick={()=>navigate(-1)}><ArrowLeft size={20}/></button>
       <div><h1 className="font-editorial">Takt {measure}</h1>
@@ -336,19 +375,29 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     </div>
     <div className="focus-stage">
       <FocusBar bar={bar} reference={reference} signs={signs} selected={textMode?current?.at.index??-1:index} captions={captions} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
-      <div className="focus-caption" aria-live="polite">
-        {error?<span role="alert">{error}</span>:textMode?
-          notice || (!current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
-          !showLyrics?'Liedtexte sind in der Leseansicht ausgeblendet. „Text anzeigen“ bleibt aus.':
-          current.shared?'Gemeinsamer Liedtext für mehrere Stimmen.':
-          'Leertaste für ein Wortende · Bindestrich für die nächste Silbe'):
-          tab==='Vortrag'?(!item?'Note oder Pause im Takt auswählen':pitch?
-            pitchName(pitch)+' · Bögen bis zur Folgenote · Erneut tippen zum Entfernen':'Pause · Fermate oder Wiederholung wählen'):
-          reasons.length?reasons.join(' · '):
-          notes && group?(group.base===.5?'Achteltriole':'Vierteltriole')+' · Wert gilt für alle drei':
-          notes && canSplit?(item.beats===1?'Triole teilt in drei Achtel':'Triole teilt in drei Viertel'):
-          notes?(last&&canAppend&&!room?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
-          pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.title}
+      <div className="focus-footer">
+        <div className="focus-caption" aria-live="polite">
+          {error?<span role="alert">{error}</span>:textMode?
+            notice || (!current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
+            !showLyrics?'Liedtexte sind in der Leseansicht ausgeblendet. „Text anzeigen“ bleibt aus.':
+            current.shared?'Gemeinsamer Liedtext für mehrere Stimmen.':
+            'Leertaste für ein Wortende · Bindestrich für die nächste Silbe'):
+            tab==='Vortrag'?(!item?'Note oder Pause im Takt auswählen':pitch?
+              pitchName(pitch)+' · Bögen bis zur Folgenote · Erneut tippen zum Entfernen':'Pause · Fermate oder Wiederholung wählen'):
+            reasons.length?reasons.join(' · '):
+            notes && group?(group.base===.5?'Achteltriole':'Vierteltriole')+' · Wert gilt für alle drei':
+            notes && canSplit?(item.beats===1?'Triole teilt in drei Achtel':'Triole teilt in drei Viertel'):
+            notes?(last&&canAppend&&!room?'Takt voll · Mit + einen Takt anfügen':!item&&room?'Im gestrichelten Feld auf eine Linie oder dazwischen tippen':
+            pitch?'Zum Verschieben dieselbe Spalte antippen':piece.title):piece.title}
+        </div>
+        <button type="button" className="bar-preview"
+          aria-label={previewing?'Takt-Vorhören stoppen':'Takt vorhören'}
+          aria-pressed={previewing}
+          disabled={busy||!previewPlan}
+          onClick={togglePreview}>
+          {previewing?<Square size={15} fill="currentColor"/>:<Play size={15} fill="currentColor"/>}
+          <span>{previewing?'Stopp':'Takt'}</span>
+        </button>
       </div>
     </div>
     <fieldset className="bar-dock" disabled={busy}>

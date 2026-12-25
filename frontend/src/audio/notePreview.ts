@@ -6,7 +6,7 @@ export class NotePreview {
     const context=this.context??=new AudioContext()
     await context.resume()
     if (context.state!=='running') return
-    this.previous?.stop()
+    this.stop()
     const voice=context.createOscillator()
     const gain=context.createGain()
     const now=context.currentTime
@@ -20,9 +20,13 @@ export class NotePreview {
     voice.stop(now+.9)
     this.previous=voice
   }
+  stop() {
+    try { this.previous?.stop() } catch { /* Already stopped. */ }
+    this.previous=undefined
+  }
   close() {
+    this.stop()
     void this.context?.close()
     this.context=undefined
-    this.previous=undefined
   }
 }

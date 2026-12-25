@@ -45,6 +45,17 @@
 .own-row { display: flex; align-items: center; border-bottom: 1px solid var(--border-subtle); }
 .own-row .piece-row { min-width: 0; border: 0; }
 .own-row .icon-button { color: var(--text-secondary); flex-shrink: 0; }
+.rename-form { display: grid; gap: 16px; padding-block: 16px; }
+.rename-form input {
+  width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px;
+  background: var(--bg-canvas); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: 12px; font-size: 16px;
+}
+.rename-form [role=alert] { color: var(--feedback-bad); margin: 0; }
+.rename-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rename-actions button { min-width: 0; min-height: 48px; padding: 0 16px; border-radius: 24px; width: auto; margin: 0; }
+.rename-actions .primary { min-width: 0; margin: 0 0 0 auto; width: auto; padding: 12px 24px; background: var(--accent-primary); color: var(--bg-canvas); font-weight: 600; }
+.rename-actions .primary:disabled { background: var(--border-subtle); color: var(--text-secondary); cursor: default; }
 .owned-heading {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; margin-top: 24px; flex-wrap: wrap;

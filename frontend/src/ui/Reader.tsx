@@ -291,7 +291,7 @@ export function Reader({piece, back, resetFilter,preview,updated}: {piece: Piece
   }
   if (!hydrated) return null
   const tools={piece,marks,editing,edit:toggleEdit,save,legacyScan:original.legacyScan}
-  if (at) return <BarEditor {...tools} at={at} loop={{from,to}} showLyrics={showLyrics} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
+  if (at) return <BarEditor {...tools} at={at} loop={{from,to}} bpm={bpm} showLyrics={showLyrics} tracks={original.tracks} close={()=>{setAt(undefined);edit(false)}}/>
   const shown=(active||done) && playingNote?playingNote:score.notes[index]
   const status = done ? 'Geschafft' : active ? 'Takt ' + shown?.measure :
     entryPoint>1 && !friction ? 'Ab Takt '+entryPoint : assessment ? modes[mode] : piece.builtIn ? layouts[layout] : ensembleMix ? 'Chorprobe' : selected.label

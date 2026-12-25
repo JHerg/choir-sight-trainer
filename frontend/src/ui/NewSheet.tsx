@@ -96,7 +96,7 @@ export function Draft({piece,updated,back}:{piece:Piece & {id:string},updated:(p
   if (!marks) return null
   const tracks=draftVoices(piece.xml)
   const track=tracks.find(t=>t.label==='Bass')??tracks[0]!
-  return <BarEditor piece={piece} showLyrics={reader.value.showLyrics} at={{...firstPosition,track:track.id}} tracks={tracks} marks={marks}
+  return <BarEditor piece={piece} bpm={reader.value.bpm} showLyrics={reader.value.showLyrics} at={{...firstPosition,track:track.id}} tracks={tracks} marks={marks}
     editing edit={()=>{}} close={saved=>{if(!saved)back()}} save={async(next,items)=>{
       await savePiece(next,items)
       updated(next)

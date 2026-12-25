@@ -86,6 +86,38 @@ export function createSheet(title:string,clef:'bass'|'treble',fifths:number,mete
   ],':@':{'@_version':'4.0'}}])
 }
 
+export function renameScoreXml(xml:string,rawTitle:string) {
+  const title=rawTitle.trim()
+  if (!title) throw Error('Bitte gib einen Titel ein.')
+  const root=parse(xml)
+  const score=children(root,'score-partwise')
+  if (!score.length) throw Error('Partitur konnte nicht umbenannt werden.')
+  const workNode=score.find(n=>n.work)
+  if (workNode) {
+    const work=children([workNode],'work')
+    const idx=work.findIndex(n=>'work-title' in n)
+    if (idx>=0) work.splice(idx,1,field('work-title',title))
+    else work.unshift(field('work-title',title))
+  } else {
+    score.unshift({work:[field('work-title',title)]})
+  }
+  const movementIdx=score.findIndex(n=>'movement-title' in n)
+  if (movementIdx>=0) score.splice(movementIdx,1,field('movement-title',title))
+  return build(root)
+}
+
+export function copyTitle(title:string,existingTitles:readonly string[]=[]) {
+  const clean=title.trim()||'Ohne Titel'
+  const base=clean.replace(/\s+\(Kopie(?:\s+\d+)?\)$/,'')||clean
+  const taken=new Set(existingTitles.map(t=>t.trim().toLocaleLowerCase('de')))
+  const first=base+' (Kopie)'
+  if (!taken.has(first.toLocaleLowerCase('de'))) return first
+  for (let n=2;;n++) {
+    const candidate=base+' (Kopie '+n+')'
+    if (!taken.has(candidate.toLocaleLowerCase('de'))) return candidate
+  }
+}
+
 export const firstPosition={track:'P1-V1',measure:1,index:0}
 export const isDraft=(xml:string)=>xml.includes('<software>Chorraum</software>') && !/<pitch[\s>]/.test(xml)
 
