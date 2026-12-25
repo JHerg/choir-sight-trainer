@@ -17,6 +17,11 @@ const modes = {
   ensemble: 'Mehrspurtest',
   metronome: 'Metronom',
 }
+const modeDescriptions: Record<PracticeOptions['mode'], string> = {
+  warmup: 'Zwei Minuten Dreiklänge auf und ab in deiner Stimmlage.',
+  ensemble: 'Zwei Minuten mehrstimmige Begleitung mit Klavier, Cello und Klangfläche.',
+  metronome: 'Zwei Minuten im Viervierteltakt mit betontem erstem Schlag.',
+}
 const keys: Record<MajorKey, string> = {
   C: 'C', G: 'G', D: 'D', A: 'A', E: 'E', B: 'H', 'F#': 'Fis',
   Db: 'Des', Ab: 'As', Eb: 'Es', Bb: 'B', F: 'F',
@@ -42,8 +47,8 @@ function countdown(seconds: number) {
 }
 
 export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
-  const settings=usePreference(practiceStore,practiceDefaults)
-  const choices=settings.value
+  const settings = usePreference(practiceStore, practiceDefaults)
+  const choices = settings.value
   const { mode, bpm, key, prelude, click, subdivision } = choices
   const plan = useMemo(() => createPractice({ ...choices, voice }), [choices, voice])
   const player = useRef<PracticePlayer | null>(null)
@@ -56,6 +61,13 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
   function change(update: Partial<typeof choices>) {
     settings.change(update)
     setState('idle')
+  }
+
+  function handleBack() {
+    player.current?.stop()
+    player.current = null
+    setState('idle')
+    back()
   }
 
   function toggle() {
@@ -75,7 +87,7 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
       onEnd() { setState('done') },
       onError() { setState('error') },
     })
-    void player.current.start(plan,subdivision)
+    void player.current.start(plan, subdivision)
   }
 
   const beat = plan.beats[index]
@@ -89,18 +101,18 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
   const currentKey = root === undefined ? key : majorKeys.find(k => Note.chroma(k) === root % 12) ?? key
   const summary = [warmup && voices[voice], !solo && keys[currentKey] + '-Dur', bpm + ' BPM'].filter(Boolean).join(' · ')
   let display: React.ReactNode = remaining
-  let title = modes[mode]
-  if (state === 'loading') title = 'Klänge laden …'
-  if (state === 'done') title = 'Geschafft'
+  let phaseLabel = ''
+  if (state === 'loading') phaseLabel = 'Klänge laden …'
+  if (state === 'done') phaseLabel = 'Geschafft'
   if (playing && warmup) {
     if (intro && prelude && index < 4) {
-      title = 'Kadenz'
+      phaseLabel = 'Kadenz'
       display = ['I', 'IV', 'V', 'I'][index]!
     } else if (beat && beat.pitch !== null) {
-      title = beat.reference ? 'Einsatzton' : 'Mitsingen'
+      phaseLabel = beat.reference ? 'Einsatzton' : 'Mitsingen'
       display = <NoteName note={practiceNote(beat.pitch, currentKey)} />
     } else {
-      title = 'Einatmen'
+      phaseLabel = 'Einatmen'
       display = '–'
     }
   }
@@ -108,36 +120,21 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
   if (!settings.ready) return null
   return (
     <main className="practice">
-      <div className="practice-dial">
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="48" />
-          <circle cx="50" cy="50" r="48" pathLength="120" strokeDasharray="120"
-            strokeDashoffset={120 - elapsed} transform="rotate(-90 50 50)" />
-        </svg>
-        {typeof display === 'string' ? <span className="dial-value">{display}</span> : display}
-      </div>
-      <div className="intro">
-        <h1 className="font-editorial">{title}</h1>
-        {state === 'error'
-          ? <p role="alert">Die Wiedergabe konnte nicht starten. Bitte versuche es erneut.</p>
-          : <p>{playing && warmup ? remaining + ' · ' : ''}{summary}</p>}
-        <div className="beat-dots" aria-hidden="true">
-          {[0,1,2,3].map(n => <span key={n} className={playing && index % 4 === n ? 'current' : ''} />)}
-        </div>
-      </div>
-      <div className="practice-transport">
-        <button className="icon-button" aria-label="Zurück zum Stimm-Check" onClick={back}><ArrowLeft /></button>
-        <button className="primary" onClick={toggle}>
-          {active ? <Square size={16} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-          {active ? 'Stoppen' : 'Starten'}
+      <div className="tool-head">
+        <button type="button" className="icon-button" aria-label="Zurück zum Probenraum" onClick={handleBack}>
+          <ArrowLeft />
         </button>
+        <h1 className="font-editorial">{modes[mode]}</h1>
         <BottomSheet title="Übung einstellen" trigger={
-          <button className="icon-button" aria-label="Übung einstellen"><SlidersVertical /></button>
+          <button type="button" className="practice-options-trigger" aria-label="Übung einstellen">
+            <SlidersVertical size={17} aria-hidden="true" />
+            <span>Übung</span>
+          </button>
         }>
           {active && <p>Stoppe die Wiedergabe, um die Übung zu ändern.</p>}
           <fieldset className="practice-options" disabled={active}>
             {(Object.keys(modes) as PracticeOptions['mode'][]).map(value => (
-              <button key={value} aria-pressed={mode === value} onClick={() => change({ mode: value })}>
+              <button key={value} type="button" aria-pressed={mode === value} onClick={() => change({ mode: value })}>
                 {modes[value]}{mode === value && <Check size={18} />}
               </button>
             ))}
@@ -146,10 +143,10 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
               : 'Zwei Minuten mit Klavier, Cello und weicher Klangfläche.'}</p>
             <div className="tempo-row">
               <span>Tempo</span>
-              <button className="icon-button" aria-label="Langsamer" disabled={bpm <= 60}
+              <button type="button" className="icon-button" aria-label="Langsamer" disabled={bpm <= 60}
                 onClick={() => change({ bpm: bpm - 4 })}><Minus size={18} /></button>
               <output>{bpm} BPM</output>
-              <button className="icon-button" aria-label="Schneller" disabled={bpm >= 120}
+              <button type="button" className="icon-button" aria-label="Schneller" disabled={bpm >= 120}
                 onClick={() => change({ bpm: bpm + 4 })}><Plus size={18} /></button>
             </div>
             {warmup && <label>Stimmlage
@@ -162,19 +159,51 @@ export function Practice({ voice, select, back, alreadyAwake }: PracticeProps) {
                 {majorKeys.map(k => <option key={k} value={k}>{keys[k]}-Dur</option>)}
               </select>
             </label>}
-            {warmup && <button role="switch" aria-checked={prelude} onClick={() => change({ prelude: !prelude })}>
+            {warmup && <button type="button" role="switch" aria-checked={prelude} onClick={() => change({ prelude: !prelude })}>
               Kadenz vor dem ersten Einsatz<span className="switch" />
             </button>}
-            {!solo && <button role="switch" aria-checked={click} onClick={() => change({ click: !click })}>
+            {!solo && <button type="button" role="switch" aria-checked={click} onClick={() => change({ click: !click })}>
               Metronom<span className="switch" />
             </button>}
-            {(solo || click) && <button role="switch" aria-checked={subdivision} onClick={() => change({subdivision:!subdivision})}>
+            {(solo || click) && <button type="button" role="switch" aria-checked={subdivision} onClick={() => change({ subdivision: !subdivision })}>
               Leiser Achtelklick<span className="switch" />
             </button>}
             {settings.failed && <p>Die Auswahl gilt nur für diese Sitzung.</p>}
-            <button className="restore-options" onClick={()=>change(practiceDefaults)}>Standard wiederherstellen</button>
+            <button type="button" className="restore-options" onClick={() => change(practiceDefaults)}>Standard wiederherstellen</button>
           </fieldset>
         </BottomSheet>
+      </div>
+
+      <div className="practice-dial">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="48" />
+          <circle cx="50" cy="50" r="48" pathLength="120" strokeDasharray="120"
+            strokeDashoffset={120 - elapsed} transform="rotate(-90 50 50)" />
+        </svg>
+        {typeof display === 'string' ? <span className="dial-value">{display}</span> : display}
+      </div>
+
+      <div className="intro practice-intro">
+        {phaseLabel && <p className="practice-phase font-editorial" aria-live="polite">{phaseLabel}</p>}
+        {state === 'error'
+          ? <p role="alert">Die Wiedergabe konnte nicht starten. Bitte versuche es erneut.</p>
+          : <p className="practice-summary">{playing && warmup ? remaining + ' · ' : ''}{summary}</p>}
+        {!active && state !== 'error' && (
+          <p className="practice-hint">{modeDescriptions[mode]}</p>
+        )}
+        <div className="beat-row" data-active={playing} aria-hidden="true">
+          <span className="beat-label">Takt</span>
+          <div className="beat-dots">
+            {[0, 1, 2, 3].map(n => <span key={n} className={playing && index % 4 === n ? 'current' : ''} />)}
+          </div>
+        </div>
+      </div>
+
+      <div className="practice-transport">
+        <button type="button" className="primary" onClick={toggle}>
+          {active ? <Square size={16} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+          {active ? 'Stoppen' : 'Starten'}
+        </button>
       </div>
     </main>
   )

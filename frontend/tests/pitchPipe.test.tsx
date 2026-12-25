@@ -260,4 +260,26 @@ describe('PitchPipe UI: Kopplung, Persistenz, 0 Mikrofon im Standard & Nachsinge
       fake.restore()
     }
   })
+
+  it('zeigt die drei Werkzeuge in der Reihenfolge Anstimmen → Einsingen → Ton prüfen und stoppt das Mikrofon beim Tippen auf ← Ton prüfen', async () => {
+    const startSpy = vi.spyOn(AudioEngine.prototype, 'start').mockResolvedValue()
+    const stopSpy = vi.spyOn(AudioEngine.prototype, 'stop').mockImplementation(() => {})
+    const openLibrary = vi.fn()
+    const user = userEvent.setup()
+    render(<VoiceCheck openLibrary={openLibrary} alreadyAwake={false} />)
+
+    const cards = [...document.querySelectorAll('.tool-grid .tool-card')]
+    expect(cards.map(c => c.getAttribute('aria-label'))).toEqual(['Anstimmen', 'Einsingen', 'Ton prüfen'])
+
+    await user.click(screen.getByRole('button', { name: 'Alle Stücke in der Bibliothek' }))
+    expect(openLibrary).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Ton prüfen' }))
+    await waitFor(() => expect(startSpy).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('heading', { name: 'Ton prüfen' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Zurück zum Probenraum' }))
+    expect(stopSpy).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('heading', { name: 'Dein Probenraum' })).toBeTruthy()
+  })
 })

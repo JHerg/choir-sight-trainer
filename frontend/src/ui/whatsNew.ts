@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.10.0',
+    date: '25.12.2026',
+    title: 'Aufgeräumter Probenraum',
+    items: [
+      'Startseite klar in Stimmlage, Weiterüben (inkl. schnellem Weg zu allen Stücken) und drei gleichberechtigte Werkzeug-Karten gegliedert: Anstimmen, Einsingen und Ton prüfen.',
+      'Einheitliche Kopfzeilen mit Zurück-Pfeil in allen Werkzeugen, klare Icons und kurze Erklärung direkt in „Einsingen“.',
+      'Ruhigere Kopfzeile und 3-spaltige Werkzeug-Ansicht auf größeren Bildschirmen.',
+    ],
+  },
+  {
     version: '1.9.0',
     date: '25.12.2026',
     title: 'Töne anstimmen im Probenraum',

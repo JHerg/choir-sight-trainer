@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Mic, Minus, Play, Plus, Volume2 } from 'lucide-react'
+import { ArrowLeft, AudioLines, ChevronLeft, ChevronRight, Mic, Minus, Piano, Play, Plus } from 'lucide-react'
 import { AudioEngine } from '../audio/audioEngine'
 import { PitchPipeAudio } from '../audio/pitchPipeAudio'
 import {
@@ -322,7 +322,7 @@ export function PitchPipe({ voice, back, alreadyAwake }: PitchPipeProps) {
         <div className="pipe-segment" role="group" aria-label="Klangfarbe">
           {SOUND_OPTIONS.map(opt => (
             <button key={opt.id} type="button" aria-pressed={sound === opt.id} onClick={() => selectSound(opt.id)}>
-              <Volume2 size={15} aria-hidden="true" />
+              {opt.id === 'piano' ? <Piano size={16} aria-hidden="true" /> : <AudioLines size={16} aria-hidden="true" />}
               {opt.label}
             </button>
           ))}
