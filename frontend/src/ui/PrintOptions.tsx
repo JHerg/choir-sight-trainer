@@ -27,8 +27,8 @@ function annotation(mark:ScoreAnnotation) {
   return 'Atemzeichen'+(note?' nach Note '+(Number(note)+1):'')
 }
 
-export function PrintOptions({piece,marks,selection,availableVerses,onChangeVerses,close}:{
-  piece:Piece,marks:ScoreAnnotation[],selection:PrintSelection,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,close:()=>void
+export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOverride,onChangeVerses,close}:{
+  piece:Piece,marks:ScoreAnnotation[],selection:PrintSelection,availableVerses?:number[],isSetlistOverride?:boolean,onChangeVerses?:(verses:number[]|null)=>void,close:()=>void
 }) {
   const {active,all,layout,transpose}=selection
   const printPref=usePreference(printStore,printDefaults)
@@ -138,7 +138,9 @@ export function PrintOptions({piece,marks,selection,availableVerses,onChangeVers
       Liedtexte drucken<span className="switch"/>
     </button>
     {lyrics && available.length>=2 && <div className="print-group">
-      <span className="print-label" id="print-verses-label">Strophen</span>
+      <span className="print-label" id="print-verses-label">
+        Strophen{isSetlistOverride ? ' · Mappe' : ''}
+      </span>
       <div className="verse-pills" role="group" aria-labelledby="print-verses-label">
         <button type="button" aria-pressed={verses===null} onClick={()=>updateVerses(null)}>Alle</button>
         {available.map(v=>(

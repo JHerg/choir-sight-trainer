@@ -2,9 +2,11 @@ import { createStore, entries, promisifyRequest, type UseStore } from 'idb-keyva
 import { readEnsemble } from '../core/musicXmlParser'
 import { firstPosition, inspectBar, isDraft } from '../core/editor'
 import { scanResult } from '../core/scan'
+import { pruneSetlists, validateSetlistRecord, type Setlist } from '../core/setlists'
 import type { ScoreAnnotation } from '../core/types'
 import { ownPiece, type Piece } from './pieces'
 import { pieceSettings, type PieceSettings } from './preferences'
+import { decodeSetlists, SETLISTS_KEY } from './setlists'
 
 export type LibraryRows = [IDBValidKey,unknown][]
 interface BackupItem {
@@ -25,7 +27,14 @@ export function buildBackup(rows:LibraryRows) {
     const settings=raw===undefined ? undefined : pieceSettings(raw,readEnsemble(piece.xml,{scan:!!piece.report}))
     pieces.push({piece,annotations,settings})
   }
-  return {schemaVersion:1,exportedAt:new Date().toISOString(),pieces}
+  const rawSetlists = values.get(SETLISTS_KEY)
+  const setlists = decodeSetlists(rawSetlists)
+  return {
+    schemaVersion:1,
+    exportedAt:new Date().toISOString(),
+    pieces,
+    ...(setlists.length ? { setlists } : {}),
+  }
 }
 
 function valid(condition:unknown):asserts condition {
@@ -70,7 +79,7 @@ function validateItem(item:BackupItem):BackupItem {
   return {piece:{id,title,xml,builtIn,...(readOnly===undefined?{}:{readOnly}),report,scanVoice,scanScope},annotations,settings:normalized}
 }
 
-export function parseBackup(text:string):BackupItem[] {
+export function parseBackupWithSetlists(text:string):{pieces:BackupItem[],setlists:Setlist[]} {
   const invalid='Diese Datei ist keine gültige Chorraum-Sicherung oder ist beschädigt.'
   let data
   try { data=JSON.parse(text.replace(/^\uFEFF/,'')) }
@@ -80,8 +89,24 @@ export function parseBackup(text:string):BackupItem[] {
   try {
     valid(typeof data.exportedAt==='string' && Number.isFinite(Date.parse(data.exportedAt)))
     valid(Array.isArray(data.pieces))
-    return data.pieces.map(validateItem)
+    const pieces=data.pieces.map(validateItem)
+    const setlists:Setlist[]=[]
+    if(data.setlists!==undefined){
+      valid(Array.isArray(data.setlists))
+      const seen=new Set<string>()
+      for(const entry of data.setlists){
+        const parsed=validateSetlistRecord(entry)
+        valid(parsed && !seen.has(parsed.id))
+        seen.add(parsed.id)
+        setlists.push(parsed)
+      }
+    }
+    return {pieces,setlists}
   } catch { throw Error(invalid) }
+}
+
+export function parseBackup(text:string):BackupItem[] {
+  return parseBackupWithSetlists(text).pieces
 }
 
 export function planMerge(items:BackupItem[],rows:LibraryRows) {
@@ -96,14 +121,32 @@ export function planMerge(items:BackupItem[],rows:LibraryRows) {
   return {add,skipped:items.length-add.length}
 }
 
+export function planSetlistsMerge(incoming:readonly Setlist[], rows:LibraryRows, addedPieces:readonly BackupItem[]=[]) {
+  const values=new Map(rows)
+  const existing=decodeSetlists(values.get(SETLISTS_KEY))
+  const existingIds=new Set(existing.map(s=>s.id))
+  const validPieceIds=new Set<string>(['demo:abend'])
+  for(const [key] of rows) if(typeof key==='string' && key.startsWith('sheet:')) validPieceIds.add(key)
+  for(const item of addedPieces) validPieceIds.add(item.piece.id)
+  const addSetlists=pruneSetlists(
+    incoming.filter(s=>!existingIds.has(s.id)),
+    validPieceIds,
+  )
+  return {addSetlists,skippedSetlists:incoming.length-addSetlists.length}
+}
+
 export async function previewBackup(text:string) {
-  return planMerge(parseBackup(text),await entries())
+  const parsed=parseBackupWithSetlists(text)
+  const rows=await entries()
+  const merged=planMerge(parsed.pieces,rows)
+  const lists=planSetlistsMerge(parsed.setlists,rows,merged.add)
+  return {...merged,...lists}
 }
 
 // Same database as idb-keyval's default store. Check again under the write lock
 // so an import or edit in another tab cannot be overwritten after preview.
 let library:UseStore | undefined
-export function restoreMissing(items:BackupItem[]) {
+export function restoreMissing(items:BackupItem[], incomingSetlists:readonly Setlist[]=[]) {
   library??=createStore('keyval-store','keyval')
   return library('readwrite',store=>{
     const transaction=store.transaction
@@ -112,11 +155,19 @@ export function restoreMissing(items:BackupItem[]) {
     const added:Piece[]=[]
     values.onsuccess=()=>{
       const rows:LibraryRows=keys.result.map((key,i)=>[key,values.result[i]])
-      for(const {piece,annotations,settings} of planMerge(items,rows).add){
+      const planned=planMerge(items,rows).add
+      for(const {piece,annotations,settings} of planned){
         store.add(piece,piece.id)
         store.add(annotations,'marks:'+piece.id)
         if(settings) store.add(settings,'choir-piece-v1:'+piece.id)
         added.push(piece)
+      }
+      if(incomingSetlists.length){
+        const existingLists=decodeSetlists(new Map(rows).get(SETLISTS_KEY))
+        const {addSetlists}=planSetlistsMerge(incomingSetlists,rows,planned)
+        if(addSetlists.length){
+          store.put([...existingLists,...addSetlists],SETLISTS_KEY)
+        }
       }
     }
     return promisifyRequest(transaction).then(()=>added)

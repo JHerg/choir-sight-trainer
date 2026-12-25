@@ -3,8 +3,10 @@ import {delMany,get,set,setMany} from 'idb-keyval'
 import { copyTitle, renameScoreXml } from '../core/editor'
 import type { Ensemble } from '../core/musicXmlParser'
 import { reconcileLoop, reconcileMarks, setScoreReadOnly } from '../core/scoreAccess'
+import { removePieceFromSetlists } from '../core/setlists'
 import type { OmrQualityReport, ScoreAnnotation } from '../core/types'
 import { pieceSettings } from './preferences'
+import { decodeSetlists, SETLISTS_KEY } from './setlists'
 
 export interface Piece {
   id?:string
@@ -26,6 +28,11 @@ export function editablePiece(piece:Piece):piece is Piece & {id:string} {
 export async function deletePiece(piece:Piece) {
   if (!ownPiece(piece)) throw Error('Eingebaute Stücke sind geschützt.')
   await delMany([piece.id,'marks:'+piece.id,'choir-piece-v1:'+piece.id])
+  const current = decodeSetlists(await get<unknown>(SETLISTS_KEY))
+  const next = removePieceFromSetlists(current, piece.id)
+  if (next.length !== current.length || next.some((item, i) => item !== current[i])) {
+    await set(SETLISTS_KEY, next)
+  }
 }
 
 export async function savePiece(piece:Piece, marks:ScoreAnnotation[]) {

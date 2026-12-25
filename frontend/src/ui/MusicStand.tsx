@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, Sun, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, SkipBack, SkipForward, Sun, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import type { ScoreAnnotation } from '../core/types'
 import { formatVerseSummary, normalizeVerses, toggleVerse } from '../core/verseFilter'
@@ -13,6 +13,13 @@ const MIN_SCALE = 70
 const MAX_SCALE = 150
 const SCALE_STEP = 10
 
+export interface StandSetlistNav {
+  name: string
+  index: number
+  total: number
+  onNavigate: (nextIndex: number) => void
+}
+
 interface StandProps {
   xml:string
   tracks:string[]
@@ -20,11 +27,13 @@ interface StandProps {
   availableVerses?:number[]
   verses?:number[] | null
   showLyrics?:boolean
+  setlist?:StandSetlistNav
+  isSetlistOverride?:boolean
   onChangeVerses?:(verses:number[] | null)=>void
   close:()=>void
 }
 
-export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=true,onChangeVerses,close}:StandProps) {
+export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
   const panel=useRef<HTMLDivElement>(null)
   const frame=useRef<HTMLDivElement>(null)
   const work=useRef<HTMLDivElement>(null)
@@ -51,6 +60,14 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
   // Keep the measure as the anchor across reflows, including successive
   // viewport changes while Safari is settling after a rotation.
   const [measure,setMeasure]=useState(1)
+  const setlistPos=setlist ? setlist.name + ':' + setlist.index : ''
+  const prevSetlistPos=useRef(setlistPos)
+  useEffect(()=>{
+    if (prevSetlistPos.current===setlistPos) return
+    prevSetlistPos.current=setlistPos
+    setMeasure(1)
+    setVerseOpen(false)
+  },[setlistPos])
   const next=pages.findIndex(p=>p.first>measure)
   const index=Math.max(0,(next<0?pages.length:next)-1)
   const current=pages[index]
@@ -244,7 +261,9 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
         {hud && verseOpen && canFilterVerses && (
           <div className="stand-verse-popover" role="group" aria-label="Strophen filtern"
             onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
-            <span className="stand-verse-heading">Strophen</span>
+            <span className="stand-verse-heading">
+              Strophen{isSetlistOverride ? ' · diese Probe' : ''}
+            </span>
             <div className="verse-pills">
               <button type="button" aria-pressed={activeVerses===null}
                 onClick={()=>onChangeVerses(null)}>Alle</button>
@@ -261,12 +280,25 @@ export function MusicStand({xml,tracks,marks,availableVerses,verses,showLyrics=t
         <div className="stand-bar" data-open={hud}
           onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
           {hud && <>
-            <button type="button" onClick={handleClose} aria-label="Beenden"><X size={20}/>Beenden</button>
+            <button type="button" onClick={handleClose} aria-label="Beenden"><X size={20}/><span className="stand-close-label">Beenden</span></button>
             <button type="button" disabled={index===0} aria-label="Zurück" onClick={()=>{dismissHint();go(index-1)}}><ChevronLeft/></button>
           </>}
           <span className="stand-count" aria-live="polite" aria-atomic="true">{current?index+1+' / '+pages.length:'–'}</span>
           {hud && <>
             <button type="button" disabled={index>=pages.length-1} aria-label="Weiter" onClick={()=>{dismissHint();go(index+1)}}><ChevronRight/></button>
+            {setlist && setlist.total > 1 && (
+              <div className="stand-setlist" role="group" aria-label={'Mappe ' + setlist.name}>
+                <button type="button" disabled={setlist.index <= 0} aria-label="Vorheriges Stück"
+                  onClick={() => { dismissHint(); setVerseOpen(false); setlist.onNavigate(setlist.index - 1) }}>
+                  <SkipBack size={16}/>
+                </button>
+                <span className="stand-setlist-pos" title={setlist.name}>{setlist.index + 1}/{setlist.total}</span>
+                <button type="button" disabled={setlist.index >= setlist.total - 1} aria-label="Nächstes Stück"
+                  onClick={() => { dismissHint(); setVerseOpen(false); setlist.onNavigate(setlist.index + 1) }}>
+                  <SkipForward size={16}/>
+                </button>
+              </div>
+            )}
             <div className="stand-zoom" role="group" aria-label="Notengröße">
               <button type="button" disabled={scale<=MIN_SCALE} aria-label="Noten verkleinern" onClick={()=>changeScale(scale-SCALE_STEP)}>
                 <Minus size={18}/>

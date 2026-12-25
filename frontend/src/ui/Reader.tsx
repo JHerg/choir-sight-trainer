@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, Mic, Minus, Play, Plus, SlidersVertical, Square, X } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Mic, Minus, Play, Plus, SlidersVertical, Square, X } from 'lucide-react'
 import { readEnsemble } from '../core/musicXmlParser'
 import { audibleGain, holdDrill, mixPreset, type ChoirMode } from '../core/loopController'
 import { clampMeasureRange, planPerformance, visualNotes } from '../core/performance'
 import { formatVerseSummary, listScoreVerses, normalizeVerses, toggleVerse } from '../core/verseFilter'
+import type { SetlistNavigation } from './SetlistsView'
 import { pieceDefaults, pieceStore, readerDefaults, readerStore } from '../storage/preferences'
 import { usePreference } from './usePreference'
 import type { Recording } from '../audio/takeRecorder'
@@ -80,7 +81,7 @@ function Choice<T extends string>({ label, value, options, change }: {
 
 const strictnessStore={read:readStrictness,save:saveStrictness}
 
-export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, notice?:string, back: () => void, resetFilter?:()=>void}) {
+export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, notice?:string, setlist?:SetlistNavigation, back: () => void, resetFilter?:()=>void}) {
   const [editing,edit]=useState(false)
   const [at,setAt]=useState<Selection>()
   const [marks,setMarks]=useState<ScoreAnnotation[]>([])
@@ -115,7 +116,14 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   const {octave,hint,zoom,all,showLyrics,ramp,target,countMode,fade,beatVisible,click,subdivision,accompany,ribbon,bpm,live}=global.value
   const {trackId,transpose,from,to,verses,custom,record}=local.value
   const loop=!!local.value.loop
-  const activeVerses=useMemo(()=>normalizeVerses(verses,availableVerses),[verses,availableVerses])
+  const [sessionVerses,setSessionVerses]=useState<number[]|null>(()=>setlist?.verses??null)
+  const effectiveVerses=setlist?sessionVerses:verses
+  const activeVerses=useMemo(()=>normalizeVerses(effectiveVerses,availableVerses),[effectiveVerses,availableVerses])
+  function changeVerses(next:number[]|null) {
+    const normalized=normalizeVerses(next,availableVerses)
+    if (setlist) setSessionVerses(normalized)
+    else local.change({verses:normalized})
+  }
   const voice=(choir||piece.scanVoice?local.value.voice:undefined)??piece.scanVoice??profile?.voice??global.value.voice??'bass'
   const layout=global.value.layout??(voice==='bass'||voice==='tenor'?'bass':'treble')
   const strictness=rating.value
@@ -136,6 +144,29 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   const [done, setDone] = useState(false)
   const [message, setMessage] = useState(notice ?? '')
   useEffect(() => { if (notice) setMessage(notice) }, [notice])
+  const pieceSwitchKey=(piece.id??piece.title)+':'+(setlist?.setlistId??'')+':'+(setlist?.index??-1)
+  const prevSwitchKey=useRef(pieceSwitchKey)
+  useEffect(()=>{
+    if (prevSwitchKey.current===pieceSwitchKey) return
+    prevSwitchKey.current=pieceSwitchKey
+    stopPlayback()
+    reset()
+    setEntryPoint(1)
+    setIndex(0)
+    edit(false)
+    setAt(undefined)
+    setSessionVerses(setlist?.verses??null)
+  },[pieceSwitchKey,setlist?.verses])
+  function navigateSetlist(nextIndex:number) {
+    if (!setlist) return
+    stopPlayback()
+    reset()
+    setEntryPoint(1)
+    setIndex(0)
+    edit(false)
+    setAt(undefined)
+    setlist.onNavigate(nextIndex)
+  }
   const [error, setError] = useState('')
   const [index, setIndex] = useState(0)
   const [playingNote,setPlayingNote]=useState<{cursor:number,measure:number}>()
@@ -333,14 +364,16 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
   const showBeat = active && pulse && (pulse.lead || beatVisible)
   return <main className="reader" data-playing={active}>
     <div className="score-head">
-      <button className="icon-button" aria-label="Zur Bibliothek" onClick={back}><ArrowLeft /></button>
+      <button className="icon-button" aria-label={setlist?'Zurück zur Mappe':'Zur Bibliothek'} onClick={()=>{stopPlayback();back()}}><ArrowLeft /></button>
       <h1 className="font-editorial">{piece.title}</h1>
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
       <PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
         activeTrackLabel={choir?selected.label:undefined}
         availableVerses={availableVerses}
-        onChangeVerses={next=>local.change({verses:normalizeVerses(next,availableVerses)})}
+        isSetlistOverride={!!setlist}
+        setlist={setlist?{name:setlist.setlistName,index:setlist.index,total:setlist.total,onNavigate:navigateSetlist}:undefined}
+        onChangeVerses={changeVerses}
         audioExport={friction?undefined:{
           title:piece.title,score,mix,bpm,transpose,
           voiceLabel:ensembleMix?selected.label:undefined,
@@ -377,7 +410,20 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
             {pulse.total <= 8 ? Array.from({length:pulse.total},(_,i) =>
               <span className="beat-number" data-current={pulse.number===i+1} key={i}>{i+1}</span>)
               : <span>{pulse.number} / {pulse.total}</span>}
-          </div> : <p role="status">{ready ? status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') + (showLyrics && activeVerses ? ' · '+formatVerseSummary(activeVerses) : '') : 'Noten werden gesetzt …'}</p>}
+          </div> : <p role="status">{ready ? (setlist ? setlist.setlistName + ' · ' : '') + status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') + (showLyrics && activeVerses ? ' · '+formatVerseSummary(activeVerses) : '') : 'Noten werden gesetzt …'}</p>}
+          {setlist && setlist.total > 1 && (
+            <div className="setlist-nav-pill" role="group" aria-label={'Mappe ' + setlist.setlistName}>
+              <button type="button" disabled={setlist.index <= 0} aria-label="Vorheriges Stück"
+                onClick={() => navigateSetlist(setlist.index - 1)}>
+                <ChevronLeft size={16} />
+              </button>
+              <span className="setlist-nav-pos">{setlist.index + 1}/{setlist.total}</span>
+              <button type="button" disabled={setlist.index >= setlist.total - 1} aria-label="Nächstes Stück"
+                onClick={() => navigateSetlist(setlist.index + 1)}>
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
           {showRangePill && (
             <button type="button" className="range-pill"
               aria-label="Takt-Bereich und Wiederholung zurücksetzen"
@@ -446,13 +492,15 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
             </select></label>
             <Switch label="Text anzeigen" value={showLyrics} change={showLyrics=>global.change({showLyrics})}/>
             {showLyrics && availableVerses.length>=2 && <div className="reader-verses">
-              <span className="reader-verses-label" id="reader-verses-label">Strophen</span>
+              <span className="reader-verses-label" id="reader-verses-label">
+                Strophen{setlist ? ' · nur für diese Probe' : ''}
+              </span>
               <div className="verse-pills" role="group" aria-labelledby="reader-verses-label">
-                <button type="button" aria-pressed={activeVerses===null} onClick={()=>local.change({verses:null})}>Alle</button>
+                <button type="button" aria-pressed={activeVerses===null} onClick={()=>changeVerses(null)}>Alle</button>
                 {availableVerses.map(v=>(
                   <button key={v} type="button" aria-label={'Strophe '+v}
                     aria-pressed={activeVerses!==null && activeVerses.includes(v)}
-                    onClick={()=>local.change({verses:toggleVerse(activeVerses,v,availableVerses)})}>
+                    onClick={()=>changeVerses(toggleVerse(activeVerses,v,availableVerses))}>
                     {v}
                   </button>
                 ))}

@@ -94,6 +94,31 @@
   touch-action: manipulation;
   white-space: nowrap;
 }
+.setlist-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--glass-track-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  padding: 0 2px;
+}
+.setlist-nav-pill button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--accent-primary);
+  border-radius: 999px;
+  touch-action: manipulation;
+}
+.setlist-nav-pos {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--text-primary);
+  padding-inline: 2px;
+  white-space: nowrap;
+}
 @media (prefers-reduced-motion: no-preference) {
   .range-pill {
     transition: transform var(--dur-press) var(--ease-quiet), background-color 140ms ease;

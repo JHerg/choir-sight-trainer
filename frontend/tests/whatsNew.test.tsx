@@ -39,6 +39,7 @@ it('zeigt die App-Version auf der Startseite und öffnet sowie schließt „Was 
 
   await user.click(trigger)
   expect(await screen.findByRole('heading',{name:'Was ist neu?'})).toBeTruthy()
+  expect(screen.getByText('Auftrittsmappen & Teilen im Chor')).toBeTruthy()
   expect(screen.getByText('Strophen filtern & Takte wiederholen')).toBeTruthy()
   expect(screen.getByText('Feinschliff & Glas-Optik')).toBeTruthy()
   expect(screen.getByText('Notengröße für Pult & Druck')).toBeTruthy()

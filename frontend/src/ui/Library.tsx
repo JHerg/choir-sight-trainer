@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ChevronRight, Copy, Ellipsis, FileMusic, Import, Lock, Pencil, Trash2 } from 'lucide-react'
 import { entries, get, set } from 'idb-keyval'
 import catalog from '../exercises.json'
@@ -8,17 +8,21 @@ import { Reader } from './Reader'
 import { NewSheet, Draft } from './NewSheet'
 import { isDraft } from '../core/editor'
 import { findMatchingVersion, isScoreReadOnly } from '../core/scoreAccess'
+import { removePieceFromSetlists, resolveSetlistVerses, setlistsContainingPiece, type Setlist } from '../core/setlists'
 import { libraryStore, readLastPieceId, saveLastPieceId } from '../storage/preferences'
+import { readSetlists } from '../storage/setlists'
 import { usePreference } from './usePreference'
 import { BottomSheet } from './BottomSheet'
 import { ScanSheet } from './ScanSheet'
 import { BackupSheet, SearchSheet } from './LibraryTools'
+import { SetlistsView, type SetlistNavigation } from './SetlistsView'
 import { musicAccept } from './libraryFiles'
 import { deletePiece, duplicatePiece, editablePiece, ownPiece, readMarks, renamePiece, replacePieceVersion, type Piece } from '../storage/pieces'
 import './library.css'
 
 export type {Piece} from '../storage/pieces'
 const keys = ['C','G','F'] as const
+const demoPiece: Piece & { id: string } = { id: 'demo:abend', title: 'Abend am Fluss', xml: evening, builtIn: false }
 
 interface PendingImport {
   existing:Piece & {id:string}
@@ -37,6 +41,10 @@ export function Library({ back }: { back: () => void }) {
   const [preview,setPreview] = useState(false)
   const [readerNotice, setReaderNotice] = useState('')
   const [saved, setSaved] = useState<Piece[]>([])
+  const [setlists, setSetlists] = useState<Setlist[]>([])
+  const [tab, setTab] = useState<'pieces' | 'setlists'>('pieces')
+  const [activeSetlistId, setActiveSetlistId] = useState<string>()
+  const [setlistPlay, setSetlistPlay] = useState<{ setlistId: string; index: number }>()
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [menuPiece, setMenuPiece] = useState<Piece>()
@@ -57,14 +65,31 @@ export function Library({ back }: { back: () => void }) {
     void Promise.resolve().then(() => entries<string, Piece>()).then(items => {
       if (!closed) setSaved(items.filter(([id]) => String(id).startsWith('sheet:')).map(([id,piece]) => ({...piece,id})))
     }).catch(() => {})
+    void readSetlists().then(lists => {
+      if (!closed) setSetlists(lists)
+    }).catch(() => {})
     return () => { closed = true }
   }, [])
 
-  function openPiece(piece:Piece, isPreview=false, notice='') {
+  const allSetlistPieces = useMemo(() => [...saved, demoPiece], [saved])
+  const pieceById = useMemo(
+    () => new Map(allSetlistPieces.filter(p => p.id).map(p => [p.id!, p])),
+    [allSetlistPieces],
+  )
+
+  function openPiece(piece:Piece, isPreview=false, notice='', fromSetlist?:{setlistId:string,index:number}) {
     if (!piece.builtIn && piece.id) saveLastPieceId(piece.id)
     setPreview(isPreview)
     setReaderNotice(notice)
+    setSetlistPlay(fromSetlist)
     select(piece)
+  }
+
+  function openFromSetlist(list:Setlist, index:number) {
+    const entry=list.items[index]
+    const piece=entry ? pieceById.get(entry.pieceId) : undefined
+    if (!piece) return
+    openPiece(piece, false, '', { setlistId: list.id, index })
   }
 
   async function saveNewPiece(title:string, xml:string, readOnly?:boolean) {
@@ -187,22 +212,55 @@ export function Library({ back }: { back: () => void }) {
     } finally { setLoading(false) }
   }
   async function remove(piece:Piece) {
-    if (!window.confirm('„'+piece.title+'“ mit allen Markierungen dauerhaft löschen?')) return
+    const affected = piece.id ? setlistsContainingPiece(setlists, piece.id) : []
+    const setlistNote = affected.length === 1
+      ? ' Es wird auch aus der Mappe „' + affected[0]!.name + '“ entfernt.'
+      : affected.length > 1
+        ? ' Es wird auch aus ' + affected.length + ' Mappen (' + affected.map(s => s.name).join(', ') + ') entfernt.'
+        : ''
+    if (!window.confirm('„'+piece.title+'“ mit allen Markierungen dauerhaft löschen?'+setlistNote)) return
     setLoading(true)
     try {
       await deletePiece(piece)
       if (piece.id && readLastPieceId() === piece.id) saveLastPieceId(undefined)
       setSaved(list=>list.filter(p=>p.id!==piece.id))
+      if (piece.id) setSetlists(lists => removePieceFromSetlists(lists, piece.id!))
       setMessage('')
       closeMenu()
     } catch { setMessage('Das Stück konnte nicht gelöscht werden.') }
     finally { setLoading(false) }
   }
 
+  const activeSetlistContext: SetlistNavigation | undefined = useMemo(() => {
+    if (!setlistPlay) return undefined
+    const list = setlists.find(s => s.id === setlistPlay.setlistId)
+    if (!list) return undefined
+    const resolved = list.items
+      .map((item, rawIdx) => ({ item, rawIdx, piece: pieceById.get(item.pieceId) }))
+      .filter((e): e is { item: Setlist['items'][number]; rawIdx: number; piece: Piece } => !!e.piece)
+    const currentPos = resolved.findIndex(e => e.rawIdx === setlistPlay.index)
+    if (currentPos < 0) return undefined
+    const current = resolved[currentPos]!
+    const { verses } = resolveSetlistVerses(current.item, current.piece.xml)
+    return {
+      setlistId: list.id,
+      setlistName: list.name,
+      index: currentPos,
+      total: resolved.length,
+      verses,
+      onNavigate: (nextPos: number) => {
+        const target = resolved[nextPos]
+        if (!target) return
+        openPiece(target.piece, false, '', { setlistId: list.id, index: target.rawIdx })
+      },
+    }
+  }, [setlistPlay, setlists, pieceById])
+
   if (selected && editablePiece(selected) && isDraft(selected.xml))
-    return <Draft piece={selected} updated={updated} back={()=>select(undefined)}/>
+    return <Draft piece={selected} updated={updated} back={()=>{setSetlistPlay(undefined);select(undefined)}}/>
   if (selected) return <Reader piece={selected} updated={updated} preview={preview} notice={readerNotice}
-    back={() => {setPreview(false); setReaderNotice(''); select(undefined)}} resetFilter={()=>filter.save('C')} />
+    setlist={activeSetlistContext}
+    back={() => {setPreview(false); setReaderNotice(''); setSetlistPlay(undefined); select(undefined)}} resetFilter={()=>filter.save('C')} />
   return (
     <main className="library">
       <div className="library-head">
@@ -218,13 +276,40 @@ export function Library({ back }: { back: () => void }) {
         }} />
       </div>
       {(loading || message) && <p role="status">{loading ? 'Partitur wird geöffnet …' : message}</p>}
+      <div className="library-segment" role="group" aria-label="Bibliotheksansicht"
+        style={{ '--pill-index': tab === 'pieces' ? 0 : 1 } as CSSProperties}>
+        <button type="button" aria-pressed={tab === 'pieces'} onClick={() => setTab('pieces')}>
+          Alle Stücke
+        </button>
+        <button type="button" aria-pressed={tab === 'setlists'} onClick={() => setTab('setlists')}>
+          Mappen
+        </button>
+      </div>
+      {tab === 'setlists' ? (
+        <SetlistsView
+          setlists={setlists}
+          allPieces={allSetlistPieces}
+          activeSetlistId={activeSetlistId}
+          onSelectSetlist={setActiveSetlistId}
+          onChangeSetlists={setSetlists}
+          onPiecesImported={(added, replaced) => {
+            setSaved(prev => {
+              const updatedById = new Map(replaced.map(p => [p.id, p]))
+              const merged = prev.map(p => updatedById.get(p.id) ?? p)
+              return [...added, ...merged]
+            })
+          }}
+          onOpenFromSetlist={openFromSetlist}
+        />
+      ) : <>
       <h2 className="font-editorial">Chorprobe</h2>
-      <button className="piece-row" disabled={loading} onClick={()=>openPiece({id:'demo:abend',title:'Abend am Fluss',xml:evening,builtIn:false})}>
+      <button className="piece-row" disabled={loading} onClick={()=>openPiece(demoPiece)}>
         <FileMusic size={20}/><span>Abend am Fluss · SATB</span><ChevronRight size={18}/>
       </button>
       <div className="owned-heading">
         <h2 className="font-editorial">Eigene Partituren</h2>
-        <BackupSheet onRestore={pieces=>setSaved(items=>[...pieces,...items])}/>
+        <BackupSheet onRestore={pieces=>setSaved(items=>[...pieces,...items])}
+          onRestoreSetlists={()=>void readSetlists().then(setSetlists).catch(()=>{})}/>
       </div>
       <NewSheet disabled={loading} open={piece=>openScan(piece,false)}/>
       <ScanSheet open={openScan} disabled={loading} onImport={pickScore}/>
@@ -306,6 +391,7 @@ export function Library({ back }: { back: () => void }) {
           <ChevronRight size={18} />
         </button>
       )}
+      </>}
     </main>
   )
 }

@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.14.0',
+    date: '25.12.2026',
+    title: 'Auftrittsmappen & Teilen im Chor',
+    items: [
+      'Neuer Bereich „Mappen“ in der Bibliothek: Stücke in beliebiger Reihenfolge für Konzerte oder Gottesdienste zusammenstellen – inklusive Strophenwahl je Stück.',
+      'Ganze Auftrittsmappen lassen sich als einzelne Datei über Messenger, Mail oder AirDrop mit dem Chor teilen und mit klarer Vorschau ohne Duplikate importieren (persönliche Notizen und Einstellungen bleiben privat).',
+      'Beim Üben und im Notenständer direkt per Pfeilen zum vorherigen oder nächsten Stück der Mappe wechseln.',
+    ],
+  },
+  {
     version: '1.13.0',
     date: '25.12.2026',
     title: 'Strophen filtern & Takte wiederholen',

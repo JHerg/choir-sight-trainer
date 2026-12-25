@@ -180,10 +180,10 @@ export function SearchSheet(props:SearchProps) {
   </BottomSheet>
 }
 
-type RestoreProps={onRestore:(pieces:Piece[])=>void}
+type RestoreProps={onRestore:(pieces:Piece[])=>void,onRestoreSetlists?:()=>void}
 const count=(n:number)=>n===1?'1 Stück':n+' Stücke'
 
-function BackupForm({onRestore}:RestoreProps) {
+function BackupForm({onRestore,onRestoreSetlists}:RestoreProps) {
   const file=useRef<HTMLInputElement>(null)
   const [preview,setPreview]=useState<Awaited<ReturnType<typeof previewBackup>>>()
   const [busy,setBusy]=useState(false)
@@ -198,7 +198,7 @@ function BackupForm({onRestore}:RestoreProps) {
   }
   async function backup(){
     const data=buildBackup(await entries())
-    if(!data.pieces.length){ setMessage('Noch keine eigenen Stücke zum Sichern vorhanden.'); return }
+    if(!data.pieces.length && !data.setlists?.length){ setMessage('Noch keine eigenen Stücke zum Sichern vorhanden.'); return }
     const name='chorraum-bibliothek-'+data.exportedAt.slice(0,10)+'.json'
     const result=await shareOrDownload(new File([JSON.stringify(data)],name,{type:'application/json'}))
     if(result!=='cancelled') setMessage('Sicherung für '+count(data.pieces.length)+(result==='shared'?' geteilt.':' zum Download bereitgestellt.'))
@@ -206,7 +206,7 @@ function BackupForm({onRestore}:RestoreProps) {
   async function inspect(input:File){
     try {
       const plan=await previewBackup(await input.text())
-      if(!plan.add.length && !plan.skipped) setMessage('Diese Sicherung enthält keine Stücke.')
+      if(!plan.add.length && !plan.skipped && !plan.addSetlists.length && !plan.skippedSetlists) setMessage('Diese Sicherung enthält keine Stücke.')
       else setPreview(plan)
     } catch (error) {
       setMessage(error instanceof Error && error.name==='Error'?error.message:'Die Sicherung konnte nicht gelesen werden.')
@@ -214,9 +214,13 @@ function BackupForm({onRestore}:RestoreProps) {
   }
   async function restore(){
     if(!preview) return
-    const added=await restoreMissing(preview.add)
+    const added=await restoreMissing(preview.add,preview.addSetlists)
     onRestore(added)
-    setMessage(count(added.length)+' hinzugefügt. Bestehende Stücke bleiben unverändert.')
+    if(preview.addSetlists.length) onRestoreSetlists?.()
+    const listNote=preview.addSetlists.length
+      ? ' · '+(preview.addSetlists.length===1?'1 Mappe':preview.addSetlists.length+' Mappen')+' ergänzt.'
+      : '.'
+    setMessage(count(added.length)+' hinzugefügt'+listNote+' Bestehende Stücke bleiben unverändert.')
   }
   return <div className="library-backup">
     <p>Die Sicherung enthält eigene Noten, Korrekturen, Markierungen und Einstellungen pro Stück.</p>
@@ -229,10 +233,10 @@ function BackupForm({onRestore}:RestoreProps) {
     }}/>
     <p role="status">{busy?'Einen Moment …':message}</p>
     {preview && <div>
-      <strong>{preview.add.length} neu · {preview.skipped} bereits vorhanden</strong>
+      <strong>{preview.add.length} neu · {preview.skipped} bereits vorhanden{preview.addSetlists.length>0 ? ' · '+(preview.addSetlists.length===1?'1 Mappe neu':preview.addSetlists.length+' Mappen neu') : ''}</strong>
       <p>Gleiche Stücke und bereits vorhandene Fassungen werden übersprungen.</p>
-      {preview.add.length>0 && <button className="primary" onClick={()=>run(restore)}>
-        {count(preview.add.length)} hinzufügen
+      {(preview.add.length>0 || preview.addSetlists.length>0) && <button className="primary" onClick={()=>run(restore)}>
+        {preview.add.length>0?count(preview.add.length)+' hinzufügen':'Mappen hinzufügen'}
       </button>}
       <button className="file-action" onClick={()=>setPreview(undefined)}>Abbrechen</button>
     </div>}
