@@ -7,6 +7,15 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.6.0',
+    date: '25.12.2026',
+    title: 'Tonart, Taktart & Schlüssel anpassen',
+    items: [
+      'Tonart, Taktart und Schlüssel (Violin-, Tenor-8↓- und Bassschlüssel) nachträglich über „Mehr“ oder im Noten-Editor anpassen – inklusive Live-Vorschau.',
+      'Klingende Töne bleiben erhalten und Vorzeichen werden automatisch abgeglichen; bei kürzerer Taktart schützt eine Prüfung davor, dass Noten abgeschnitten werden.',
+    ],
+  },
+  {
     version: '1.5.0',
     date: '25.12.2026',
     title: 'Takte kopieren & einfügen',

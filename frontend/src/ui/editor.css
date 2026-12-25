@@ -29,6 +29,35 @@
 .export-option strong { font-size: 17px; font-weight: 600; color: var(--text-primary); }
 .export-option small { font-size: 14px; color: var(--text-secondary); line-height: 1.35; text-wrap: pretty; }
 .export-back { width: 100%; min-height: 48px; color: var(--text-secondary); border-radius: 24px; margin-top: 4px; }
+.signature-form { display: grid; gap: 16px; padding-block: 12px 8px; }
+.signature-preview { height: min(92px, 16dvh); justify-self: center; }
+.signature-group { display: grid; gap: 8px; }
+.signature-group label, .signature-label { font-size: 15px; font-weight: 600; color: var(--text-secondary); text-align: left; }
+.signature-form select {
+  width: 100%; min-width: 0; min-height: 48px; padding-inline: 12px;
+  background: var(--bg-canvas); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: 12px; font-size: 16px;
+}
+.signature-hint { margin: 0; font-size: 14px; color: var(--text-secondary); text-align: left; text-wrap: pretty; }
+.signature-error { margin: 0; font-size: 15px; color: var(--feedback-bad); text-align: left; text-wrap: pretty; }
+.signature-clefs { display: grid; gap: 8px; }
+.signature-clefs button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px;
+  padding: 10px 14px; background: var(--bg-canvas); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: 12px; font-size: 16px; text-align: left;
+}
+.signature-clefs button small { color: var(--text-secondary); font-size: 14px; font-weight: 400; }
+.signature-clefs button[aria-pressed=true] {
+  border-color: var(--accent-primary); color: var(--accent-primary); font-weight: 600;
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-canvas));
+}
+.signature-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.signature-actions button { min-width: 0; min-height: 48px; padding: 0 16px; border-radius: 24px; width: auto; margin: 0; }
+.signature-actions .primary {
+  min-width: 0; margin: 0 0 0 auto; width: auto; padding: 12px 24px;
+  background: var(--accent-primary); color: var(--bg-canvas); font-weight: 600;
+}
+.signature-actions .primary:disabled { background: var(--border-subtle); color: var(--text-secondary); cursor: default; opacity: 1; }
 .mark-row, .editing-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }

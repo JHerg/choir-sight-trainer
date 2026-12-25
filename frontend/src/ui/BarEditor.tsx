@@ -13,6 +13,8 @@ import { ExpressionPanel } from './ExpressionPanel'
 import { readEnsemble } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import { editablePiece } from '../storage/pieces'
+import { BottomSheet } from './BottomSheet'
+import { ScoreSignatureForm } from './ScoreSignatureForm'
 import type { Tools } from './PieceTools'
 import { FocusBar, Glyph } from './FocusBar'
 import './editor.css'
@@ -37,12 +39,13 @@ function afterInsert(marks:ScoreAnnotation[],at:Selection,count=1) {
   })
 }
 
-export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,showLyrics=true,bpm=80}:EditorProps) {
+export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,showLyrics=true,bpm=80,legacyScan}:EditorProps) {
   const editable=editablePiece(piece)
   const choir=editable && tracks.length>1
   const [guide,showGuide]=useState('')
   const [notice,notify]=useState('')
   const [clipboard,setClipboard]=useState<BarClipboard & {voiceShort?:string}>()
+  const [configuring,setConfiguring]=useState(false)
   const [tab,setTab]=useState<typeof tabs[number]>(editable?'Noten':'Notizen')
   const [state,set]=useState(()=>{
     const initial=inspectBar(piece.xml,at)
@@ -369,6 +372,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
           else if (action==='insert:before') insertMeasure(measure)
           else if (action==='insert:after') insertMeasure(measure+1)
           else if (action==='remove') removeMeasure()
+          else if (action==='signature') { stopPreview(); audio.current.stop(); setConfiguring(true) }
         }}>
           <option value="" disabled>Takt</option>
           <option value="copy">Takt kopieren</option>
@@ -378,6 +382,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
           <option value="insert:before">Takt davor einfügen</option>
           <option value="insert:after">Takt danach einfügen</option>
           <option value="remove" disabled={bar.count<=1}>Takt löschen …</option>
+          {!legacyScan && <option value="signature">Tonart, Taktart & Schlüssel …</option>}
         </select>
       </label>}
       {editing && <button className="bar-save" disabled={busy} onClick={()=>void finish()}>Fertig</button>}
@@ -395,6 +400,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             else if (action==='insert:before') insertMeasure(measure)
             else if (action==='insert:after') insertMeasure(measure+1)
             else if (action==='remove') removeMeasure()
+            else if (action==='signature') { stopPreview(); audio.current.stop(); setConfiguring(true) }
             else if (action.startsWith('swap:')) update({swap:action.slice(5)})
             else showGuide(action.slice(6))
           }}>
@@ -413,6 +419,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
               <option value="insert:before">Takt davor einfügen (alle Stimmen)</option>
               <option value="insert:after">Takt danach einfügen (alle Stimmen)</option>
               <option value="remove" disabled={bar.count<=1}>Takt in allen Stimmen löschen …</option>
+              {!legacyScan && <option value="signature">Tonart, Taktart & Schlüssel …</option>}
             </optgroup>}
           </select>
         </label>
@@ -538,5 +545,19 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
         </div>}
       </>}
     </fieldset>
+    {editable && !legacyScan && <BottomSheet title="Tonart, Taktart & Schlüssel" open={configuring}
+      onOpenChange={open=>{if(!open) setConfiguring(false)}}>
+      {configuring && <ScoreSignatureForm xml={xml} track={track}
+        trackLabel={choir?tracks.find(t=>t.id===track)?.label:undefined} choir={choir}
+        onCancel={()=>setConfiguring(false)}
+        onApply={nextXml=>{
+          stopPreview()
+          audio.current.stop()
+          if (change(()=>({xml:nextXml,at:{...cursor,index:-1}}))) {
+            notify('Notenbild angepasst.')
+            setConfiguring(false)
+          }
+        }}/>}
+    </BottomSheet>}
   </main>
 }

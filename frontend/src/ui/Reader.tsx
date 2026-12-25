@@ -307,6 +307,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice}: {piece
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
       <PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
+        activeTrackLabel={choir?selected.label:undefined}
         selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics}}/>
     </div>
     <ScoreView editing={editing} tracks={visibleTracks} annotations={friction?[]:marks}
