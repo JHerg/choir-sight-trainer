@@ -6,6 +6,7 @@ import { isDraft } from '../core/editor'
 import { editablePiece, type Piece } from '../storage/pieces'
 import { readLastPieceId, saveLastPieceId } from '../storage/preferences'
 import { BottomSheet } from './BottomSheet'
+import { HelpDialog } from './HelpDialog'
 import { MiniStaff } from './MiniStaff'
 import { Draft } from './NewSheet'
 import { NoteName } from './NoteName'
@@ -23,10 +24,11 @@ const defaultPiece: Piece = { id: 'demo:abend', title: 'Abend am Fluss', xml: ev
 
 interface Props {
   openLibrary: () => void
+  openHelp?: () => void
   alreadyAwake: boolean
 }
 
-export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
+export function VoiceCheck({ openLibrary, openHelp, alreadyAwake }: Props) {
   const { mic, note, error, profile, raw, beat, failed, settings, sessionOnly, start, stop, select } = useVoiceCheck()
   const active = mic !== 'off'
   const busy = mic === 'starting' || mic === 'calibrating'
@@ -36,6 +38,7 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
   const [featured, setFeatured] = useState<Piece>(defaultPiece)
   const [hasLastPiece, setHasLastPiece] = useState(false)
   const [opened, setOpened] = useState<Piece>()
+  const [localHelpOpen, setLocalHelpOpen] = useState(false)
   useScreenWakeLock(active && !alreadyAwake)
 
   useEffect(() => {
@@ -238,6 +241,11 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
       <div className="version-footer">
         <span>Version {APP_VERSION}</span>
         <span aria-hidden="true">·</span>
+        <button type="button" className="whats-new-trigger" aria-label="Hilfe und Handbuch öffnen"
+          onClick={() => (openHelp ? openHelp() : setLocalHelpOpen(true))}>
+          Hilfe
+        </button>
+        <span aria-hidden="true">·</span>
         <BottomSheet title="Was ist neu?" trigger={
           <button type="button" className="whats-new-trigger" aria-label={'Was ist neu in Version ' + APP_VERSION}>
             Was ist neu?
@@ -258,6 +266,7 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
             ))}
           </div>
         </BottomSheet>
+        {!openHelp && <HelpDialog open={localHelpOpen} onOpenChange={setLocalHelpOpen} />}
       </div>
 
       <button type="button" className="icon-button library-link" onClick={openLibrary} aria-label="Bibliothek öffnen">

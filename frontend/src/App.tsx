@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { LibraryBig, Moon, Music2, SlidersHorizontal, Sun } from 'lucide-react'
+import { ChevronRight, LibraryBig, Moon, Music2, SlidersHorizontal, Sun } from 'lucide-react'
 import { Library } from './ui/Library'
 import { BottomSheet } from './ui/BottomSheet'
+import { HelpDialog } from './ui/HelpDialog'
 import { VoiceCheck } from './ui/VoiceCheck'
 import { useScreenWakeLock } from './ui/useScreenWakeLock'
 import { useStandLayout } from './ui/useStandLayout'
@@ -19,6 +20,8 @@ type Page = (typeof pages)[number]['title']
 
 export default function App() {
   const [page, setPage] = useState<Page>('Probenraum')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [initialTheme]=useState(cachedTheme)
   const {value:theme,save:setTheme}=usePreference(themeStore,initialTheme)
   const {value:keepAwake,save:setKeepAwake}=usePreference(awakeStore,false)
@@ -52,7 +55,7 @@ export default function App() {
   )
 
   const settings = (
-    <BottomSheet title="Einstellungen" trigger={
+    <BottomSheet title="Einstellungen" open={settingsOpen} onOpenChange={setSettingsOpen} trigger={
       <button className="icon-button" aria-label="Einstellungen"><SlidersHorizontal /></button>
     }>
       <fieldset className="my-6">
@@ -73,6 +76,10 @@ export default function App() {
         <span className="switch" />
       </button>
       {unavailable && <p role="status">Das Gerät kann das Display gerade nicht wach halten.</p>}
+      <button type="button" className="wake-row" onClick={() => { setSettingsOpen(false); setHelpOpen(true) }}>
+        <span>Hilfe &amp; Handbuch</span>
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
     </BottomSheet>
   )
 
@@ -97,10 +104,11 @@ export default function App() {
       <UpdateBanner visible={pwaUpdate.visible} updating={pwaUpdate.updating}
         onUpdate={pwaUpdate.update} onDismiss={pwaUpdate.dismiss} />
       {inRoom ? (
-        <VoiceCheck openLibrary={() => setPage('Bibliothek')} alreadyAwake={keepAwake} />
+        <VoiceCheck openLibrary={() => setPage('Bibliothek')} openHelp={() => setHelpOpen(true)} alreadyAwake={keepAwake} />
       ) : (
         <Library back={() => setPage('Probenraum')} />
       )}
+      <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   )
 }

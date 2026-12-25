@@ -30,6 +30,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
   // The worklet is loaded on demand. Prebundle its dependency before the first mic gesture.
   optimizeDeps: { include: ['pitchy', 'opensheetmusicdisplay'] },
   server: {
+    fs: { allow: ['.', '../docs'] },
     proxy: { '/api/omr/scan': { target:'http://127.0.0.1:8000', rewrite:()=>'/scan' } },
   },
   preview: { proxy: {} },

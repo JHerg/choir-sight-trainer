@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.16.0',
+    date: '25.12.2026',
+    title: 'Schnelleinstieg & Handbuch in der App',
+    items: [
+      'Neuer Bereich „Hilfe“ direkt auf der Startseite und im Einstellungen-Menü – mit kurzem Schnelleinstieg für die erste Probe und ausführlichem Handbuch zum Nachschlagen.',
+      'Funktioniert zu 100 % offline, mit ruhiger Papier-Lesefläche (Hell & Dunkel), aufklappbarem Kapitelverzeichnis und kompaktem Spickzettel für Gesten, Blätterpedale und Symbole.',
+      'Alle Anleitungen sind auf dem aktuellen Stand inklusive Auftrittsmappen, Strophen-Filter, hintereinander gelesenen Strophen, Drucken und Gesamtsicherung.',
+    ],
+  },
+  {
     version: '1.15.1',
     date: '25.12.2026',
     title: 'Fehlerbehebungen & Feinschliff',
