@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Play, Plus, Square, Trash2, Undo2, Volume2, X } from 'lucide-react'
-import { completeChoir,copyVerse,insertBar,removeBar,resizeReport,shiftLoop,shiftMarks,type LoopRange } from '../core/choirEditor'
+import { clearBarBreathMarks,completeChoir,copyBar,copyVerse,insertBar,pasteBar,removeBar,resizeReport,shiftLoop,shiftMarks,type BarClipboard,type LoopRange } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
 import { BarPreview } from '../audio/barPreview'
 import { barPreviewPlan } from '../core/performance'
@@ -42,6 +42,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   const choir=editable && tracks.length>1
   const [guide,showGuide]=useState('')
   const [notice,notify]=useState('')
+  const [clipboard,setClipboard]=useState<BarClipboard & {voiceShort?:string}>()
   const [tab,setTab]=useState<typeof tabs[number]>(editable?'Noten':'Notizen')
   const [state,set]=useState(()=>{
     const initial=inspectBar(piece.xml,at)
@@ -171,7 +172,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       remember(state)
       set(next)
       warn('')
-    } catch (e) {warn(e instanceof Error?e.message:'Änderung nicht möglich.')}
+      return true
+    } catch (e) {warn(e instanceof Error?e.message:'Änderung nicht möglich.'); return false}
   }
   // Flush one whole syllable on navigation, tab change or save. Plain typing
   // only changes the local preview and never reparses a score per keystroke.
@@ -224,6 +226,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   }
   function tap(i:number,line:number) {
     warn('')
+    notify('')
     if (textMode) {
       if (bar.items[i]?.pitch) {
         textChange({at:{...cursor,index:i}})
@@ -243,6 +246,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
     }
   }
   function navigate(delta:number) {
+    notify('')
     const at={...cursor,measure:measure+delta,index:-1}
     if (textMode) {textChange({at});return}
     if (at.measure>bar.count) change(()=>({xml:appendBar(xml),at,report:resizeReport(report)}))
@@ -265,6 +269,31 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       warn('')
       notify('Strophe '+state.verse+' an gleiche Einsätze kopiert.')
     } catch (e) {warn(e instanceof Error?e.message:'Kopieren fehlgeschlagen.')}
+  }
+  const voiceShort=(id:string)=>{
+    const t=tracks.find(v=>v.id===id)
+    return t?({soprano:'S',alto:'A',tenor:'T',bass:'B'} as Record<string,string>)[t.role??'']??t.label.slice(0,1):''
+  }
+  function copyMeasure() {
+    if (!editable) return
+    try {
+      const clip=copyBar(xml,cursor)
+      setClipboard({...clip,voiceShort:choir?voiceShort(track):undefined})
+      warn('')
+      notify('Takt '+measure+' kopiert.')
+    } catch (e) {warn(e instanceof Error?e.message:'Takt konnte nicht kopiert werden.')}
+  }
+  function pasteMeasure() {
+    if (!editable || !clipboard) return
+    stopPreview()
+    audio.current.stop()
+    if (change(()=>({
+      xml:pasteBar(xml,cursor,clipboard),
+      at:{track,measure,index:-1},
+      marks:clearBarBreathMarks(state.marks,track,measure),
+    }))) {
+      notify('Takt '+clipboard.sourceMeasure+' eingefügt.')
+    }
   }
   function insertMeasure(target:number) {
     change(()=>({
@@ -335,11 +364,17 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       {editable && !choir && notes && <label className="bar-menu" title="Takt"><Ellipsis size={19}/>
         <select aria-label="Takt" value="" disabled={busy} onChange={e=>{
           const action=e.target.value
-          if (action==='insert:before') insertMeasure(measure)
+          if (action==='copy') copyMeasure()
+          else if (action==='paste') pasteMeasure()
+          else if (action==='insert:before') insertMeasure(measure)
           else if (action==='insert:after') insertMeasure(measure+1)
           else if (action==='remove') removeMeasure()
         }}>
           <option value="" disabled>Takt</option>
+          <option value="copy">Takt kopieren</option>
+          <option value="paste" disabled={!clipboard}>
+            {clipboard?'In diesen Takt einfügen (Takt '+clipboard.sourceMeasure+')':'In diesen Takt einfügen'}
+          </option>
           <option value="insert:before">Takt davor einfügen</option>
           <option value="insert:after">Takt danach einfügen</option>
           <option value="remove" disabled={bar.count<=1}>Takt löschen …</option>
@@ -355,7 +390,9 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
         <label title="Stimmen und Takt"><Ellipsis size={19}/>
           <select aria-label="Stimmen und Takt" value="" disabled={busy} onChange={e=>{
             const action=e.target.value
-            if (action==='insert:before') insertMeasure(measure)
+            if (action==='copy') copyMeasure()
+            else if (action==='paste') pasteMeasure()
+            else if (action==='insert:before') insertMeasure(measure)
             else if (action==='insert:after') insertMeasure(measure+1)
             else if (action==='remove') removeMeasure()
             else if (action.startsWith('swap:')) update({swap:action.slice(5)})
@@ -366,9 +403,17 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             {tracks.filter(t=>t.id!==track).map(t=><option key={t.id} value={'guide:'+t.id}>Orientierung · {t.label}</option>)}
             {notes && tracks.filter(t=>item?.swaps.includes(t.id)).map(t=>
               <option key={'swap'+t.id} value={'swap:'+t.id}>Tauschen mit {t.label}</option>)}
-            {notes && <option value="insert:before">Takt davor einfügen (alle Stimmen)</option>}
-            {notes && <option value="insert:after">Takt danach einfügen (alle Stimmen)</option>}
-            {notes && <option value="remove" disabled={bar.count<=1}>Takt in allen Stimmen löschen …</option>}
+            {notes && <optgroup label="Aktiver Takt">
+              <option value="copy">Takt kopieren</option>
+              <option value="paste" disabled={!clipboard}>
+                {clipboard?'In diesen Takt einfügen ('+(clipboard.voiceShort?clipboard.voiceShort+', ':'')+'Takt '+clipboard.sourceMeasure+')':'In diesen Takt einfügen'}
+              </option>
+            </optgroup>}
+            {notes && <optgroup label="Alle Stimmen">
+              <option value="insert:before">Takt davor einfügen (alle Stimmen)</option>
+              <option value="insert:after">Takt danach einfügen (alle Stimmen)</option>
+              <option value="remove" disabled={bar.count<=1}>Takt in allen Stimmen löschen …</option>
+            </optgroup>}
           </select>
         </label>
       </section>}
@@ -377,8 +422,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       <FocusBar bar={bar} reference={reference} signs={signs} selected={textMode?current?.at.index??-1:index} captions={captions} writable={notes} space={notes&&room} onTap={(i,line)=>{if(!busy)tap(i,line)}}/>
       <div className="focus-footer">
         <div className="focus-caption" aria-live="polite">
-          {error?<span role="alert">{error}</span>:textMode?
-            notice || (!current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
+          {error?<span role="alert">{error}</span>:notice?<span>{notice}</span>:textMode?
+            (!current?'Dieser Takt enthält nur Pausen oder ist leer. Gib unter „Noten“ einen Ton ein.':
             !showLyrics?'Liedtexte sind in der Leseansicht ausgeblendet. „Text anzeigen“ bleibt aus.':
             current.shared?'Gemeinsamer Liedtext für mehrere Stimmen.':
             'Leertaste für ein Wortende · Bindestrich für die nächste Silbe'):
@@ -409,6 +454,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             if (t==='Text' && !pitch && last?.track===track && last.measure===measure && bar.items[last.index]?.pitch)
               set({...state,at:last})
             warn('')
+            notify('')
             setTab(t)
           }}>{t}</button>)}
           {notes && <button className="next-value" disabled={!item||!room}

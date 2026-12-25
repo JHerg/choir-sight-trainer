@@ -114,6 +114,45 @@ export function splitTiesAtMeasure(root:Node[],lane:Lane,insertMeasure:number) {
   }
 }
 
+// Remove ties, slurs and wedges that cross the start or end boundary of `measure`.
+export function stripBoundaryExpressions(root:Node[],lane:Lane,measure:number) {
+  const all=points(root,lane)
+  const internal=new Set<Node>()
+  for (const link of pairs(all)) {
+    const insideFrom=link.from.measure===measure
+    const insideTo=link.to.measure===measure
+    if (insideFrom && insideTo) {
+      internal.add(link.start)
+      internal.add(link.stop)
+    } else if (insideFrom || insideTo) {
+      removePair(link)
+    }
+  }
+  // Drop any remaining unpaired tie/tied/slur/wedge inside `measure`.
+  for (const p of all) {
+    if (p.measure!==measure) continue
+    for (const d of [...p.directions]) {
+      if (wedge(d) && !internal.has(d)) drop(p.bar,d)
+    }
+    const list=notation(p)
+    for (const n of [...p.note]) {
+      if (n.tie && !internal.has(n)) drop(p.note,n)
+    }
+    for (const n of [...list]) {
+      if (n.slur && !internal.has(n)) drop(list,n)
+      if (n.tied) {
+        const type=attr(n,'type')
+        const hasMatchingTie=p.note.some(t=>t.tie && attr(t,'type')===type && internal.has(t))
+        if (!hasMatchingTie) drop(list,n)
+      }
+    }
+    if (!list.length) {
+      const holder=p.note.find(n=>n.notations===list)
+      if (holder) drop(p.note,holder)
+    }
+  }
+}
+
 function hasRepeat(bar:Node[],side:Repeat) {
   return bar.some(item=>children([item],'barline').some(n=>n.repeat && attr(n,'direction')===side))
 }

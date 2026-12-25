@@ -7,6 +7,15 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.5.0',
+    date: '25.12.2026',
+    title: 'Takte kopieren & einfügen',
+    items: [
+      'Im Noten-Editor über das Menü „···“ einzelne Takte kopieren und in einen anderen Takt derselben Taktart einfügen – inklusive Liedtext, Vortragszeichen, Triolen und doppelter Punktierung.',
+      'Schlüssel, Vorzeichen, Taktart sowie eigene Taktnotizen und Lesezeichen bleiben dabei erhalten; über „Rückgängig“ lässt sich das Einfügen jederzeit zurücknehmen.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: '25.12.2026',
     title: 'Export mit Schreibschutz & neue Fassungen',

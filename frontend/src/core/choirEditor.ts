@@ -1,5 +1,5 @@
 import {automaticRest,musicTree,type XmlElement as Node} from './musicXmlParser'
-import {detachExpression,splitTiesAtMeasure} from './expression'
+import {detachExpression,splitTiesAtMeasure,stripBoundaryExpressions} from './expression'
 import type {OmrQualityReport,ScoreAnnotation} from './types'
 
 const {parse,children,attr,text,field,build,lanes}=musicTree
@@ -266,4 +266,169 @@ export function copyVerse(xml:string,track:string,verse:string) {
   }
   if (!copied) throw Error('Keine passenden Einsätze mit Text zum Kopieren.')
   return build(root)
+}
+
+export interface BarClipboard {
+  sourceMeasure:number
+  sourceTrack:string
+  divisions:number
+  beats:number
+  beatType:number
+  meter:string
+  fifths:number
+  items:Node[]
+}
+
+function gcd(a:number,b:number):number {
+  return b?gcd(b,a%b):a
+}
+
+function keyAlter(step:string,fifths:number) {
+  return (fifths<0?'BEADGCF':'FCGDAEB').slice(0,Math.abs(fifths)).includes(step)?Math.sign(fifths):0
+}
+
+function barContext(lane:ReturnType<typeof lanes>[number],measure:number) {
+  let divisions=1,beats=0,beatType=4,fifths=0
+  for (const attrs of lane.attributes.slice(0,measure)) {
+    for (const item of attrs) {
+      if (item.divisions) divisions=Number(text([item],'divisions'))||divisions
+      const staff=attr(item,'number')
+      if (staff && staff!==lane.staff) continue
+      if (item.key) fifths=Number(text(children([item],'key'),'fifths'))||0
+      if (item.time) {
+        const time=children([item],'time')
+        beatType=Number(text(time,'beat-type'))||4
+        beats=text(time,'beats').split('+').reduce((sum,s)=>sum+Number(s),0)
+      }
+    }
+  }
+  return {divisions,beats,beatType,fifths,meter:beats+'/'+beatType}
+}
+
+export function copyBar(xml:string,at:{track:string,measure:number}):BarClipboard {
+  const root=parse(xml)
+  const score=children(root,'score-partwise')
+  const lane=lanes(score,at.track).find(l=>l.id===at.track)
+  if (!lane) throw Error('Stimme nicht gefunden.')
+  const part=score.filter(n=>n.part)[lane.partIndex]!
+  const barNode=measures(part)[at.measure-1]
+  if (!barNode) throw Error('Takt nicht gefunden.')
+  const row=children([barNode],'measure')
+  if (row.some(n=>n.backup||n.forward))
+    throw Error('Takte mit mehreren Stimmen in einem System können nicht kopiert werden.')
+  stripBoundaryExpressions(root,lane,at.measure)
+  const ctx=barContext(lane,at.measure)
+  const items:Node[]=[]
+  for (const node of row) {
+    if (node.note && !automaticRest(node)) {
+      const clone=structuredClone(node)
+      if (clone[':@']) delete (clone[':@'] as Record<string,string>)['@_id']
+      items.push(clone)
+    } else if (node.direction) {
+      items.push(structuredClone(node))
+    }
+  }
+  return {
+    sourceMeasure:at.measure,
+    sourceTrack:at.track,
+    divisions:ctx.divisions,
+    beats:ctx.beats,
+    beatType:ctx.beatType,
+    meter:ctx.meter,
+    fifths:ctx.fifths,
+    items,
+  }
+}
+
+function retargetAccidentals(items:Node[],fifths:number) {
+  const active=new Map<string,number>()
+  const names=['flat-flat','flat','natural','sharp','double-sharp']
+  for (const node of items) {
+    if (!node.note) continue
+    const note=children([node],'note')
+    const pitch=children(note,'pitch')
+    const accIdx=note.findIndex(n=>n.accidental)
+    if (accIdx>=0) note.splice(accIdx,1)
+    if (!pitch.length) continue
+    const step=text(pitch,'step')
+    const octave=text(pitch,'octave')
+    const alter=Number(text(pitch,'alter'))||0
+    const key=step+octave
+    const expected=active.get(key)??keyAlter(step,fifths)
+    if (alter!==expected) {
+      const name=names[alter+2]
+      if (name) {
+        const before=note.findIndex(n=>n['time-modification']||n.stem||n.staff||n.beam||n.notations||n.lyric)
+        note.splice(before<0?note.length:before,0,field('accidental',name))
+      }
+      active.set(key,alter)
+    }
+  }
+}
+
+function retargetVoice(items:Node[],voice:string,staff?:string) {
+  for (const node of items) {
+    const body=node.note?children([node],'note'):node.direction?children([node],'direction'):undefined
+    if (!body) continue
+    const vIdx=body.findIndex(n=>n.voice)
+    if (vIdx>=0) body.splice(vIdx,1,field('voice',voice))
+    else if (node.note) {
+      const before=body.findIndex(n=>n.type||n.dot||n.accidental||n['time-modification']||n.stem||n.staff||n.beam||n.notations||n.lyric)
+      body.splice(before<0?body.length:before,0,field('voice',voice))
+    }
+    if (staff) {
+      const sIdx=body.findIndex(n=>n.staff)
+      if (sIdx>=0) body.splice(sIdx,1,field('staff',staff))
+    }
+  }
+}
+
+export function pasteBar(xml:string,at:{track:string,measure:number},clip:BarClipboard) {
+  const root=parse(xml)
+  const score=children(root,'score-partwise')
+  const lane=lanes(score,at.track).find(l=>l.id===at.track)
+  if (!lane) throw Error('Stimme nicht gefunden.')
+  const parts=score.filter(n=>n.part)
+  const part=parts[lane.partIndex]!
+  const bars=measures(part)
+  const barNode=bars[at.measure-1]
+  if (!barNode) throw Error('Takt nicht gefunden.')
+  const row=children([barNode],'measure')
+  if (row.some(n=>n.backup||n.forward))
+    throw Error('Takte mit mehreren Stimmen in einem System können nicht überschrieben werden.')
+  const target=barContext(lane,at.measure)
+  if (target.beats>0 && clip.beats>0 && (target.beats!==clip.beats || target.beatType!==clip.beatType)) {
+    throw Error('Taktart passt nicht: '+clip.meter+' kann nicht in '+target.meter+' eingefügt werden.')
+  }
+  for (const event of lane.events.get(at.measure-1)??[]) {
+    detachExpression(root,lane,event.note,'delete')
+  }
+  const common=(clip.divisions*target.divisions)/gcd(clip.divisions,target.divisions)
+  const targetScale=common/target.divisions
+  const sourceScale=common/clip.divisions
+  if (targetScale>1) {
+    const first=children(bars[0]?[bars[0]]:[],'measure')
+    if (!first.some(n=>n.attributes)) first.unshift({attributes:[]})
+    const attrs=children(first,'attributes')
+    if (!text(attrs,'divisions')) attrs.unshift(field('divisions',1))
+    rescalePart([part],targetScale)
+  }
+  const cloned=structuredClone(clip.items)
+  if (sourceScale>1) rescalePart(cloned,sourceScale)
+  retargetVoice(cloned,lane.voice,lane.staff)
+  if (clip.fifths!==target.fifths) retargetAccidentals(cloned,target.fifths)
+  for (let i=row.length-1;i>=0;i--) {
+    if (row[i]!.note || row[i]!.direction) row.splice(i,1)
+  }
+  const before=row.findIndex(n=>n.barline && attr(n,'location')!=='left')
+  row.splice(before<0?row.length:before,0,...cloned)
+  if (parts.length===1 && !cloned.length) {
+    barNode[':@']={...barNode[':@'] as Record<string,string>,'@_id':'chorraum-bar-0-'+(at.measure-1)}
+  }
+  return completeChoir(build(root))
+}
+
+export function clearBarBreathMarks(marks:ScoreAnnotation[],track:string,measure:number):ScoreAnnotation[] {
+  const prefix=track+':'
+  return marks.filter(m=>!(m.type==='breath_mark' && m.measure===measure && m.noteId?.startsWith(prefix)))
 }
