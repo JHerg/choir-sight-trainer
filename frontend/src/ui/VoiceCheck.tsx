@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Headphones, LibraryBig, Mic, Music2, Piano, Play, Square } from 'lucide-react'
+import { ChevronDown, Headphones, LibraryBig, Mic, Music2, Piano, Play, Square, Volume2 } from 'lucide-react'
 import { entries } from 'idb-keyval'
 import evening from '../abend.musicxml?raw'
 import { isDraft } from '../core/editor'
@@ -9,6 +9,7 @@ import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
 import { Draft } from './NewSheet'
 import { NoteName } from './NoteName'
+import { PitchPipe } from './PitchPipe'
 import { Practice } from './Practice'
 import { Reader } from './Reader'
 import { ScoreIllustration } from './ScoreIllustration'
@@ -31,6 +32,7 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
   const busy = mic === 'starting' || mic === 'calibrating'
   const voice = labels[settings.voice]
   const [practice, setPractice] = useState(false)
+  const [pitchPipe, setPitchPipe] = useState(false)
   const [featured, setFeatured] = useState<Piece>(defaultPiece)
   const [opened, setOpened] = useState<Piece>()
   useScreenWakeLock(active && !alreadyAwake)
@@ -55,6 +57,8 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
   }
   if (practice) return <Practice voice={settings.voice} select={select}
     back={() => setPractice(false)} alreadyAwake={alreadyAwake} />
+  if (pitchPipe) return <PitchPipe voice={settings.voice}
+    back={() => setPitchPipe(false)} alreadyAwake={alreadyAwake} />
 
   const title = {
     off: 'Dein Probenraum',
@@ -151,6 +155,9 @@ export function VoiceCheck({ openLibrary, alreadyAwake }: Props) {
             </button>
             <button className="secondary-action" onClick={() => setPractice(true)}>
               <Piano size={18} />Einsingen
+            </button>
+            <button className="secondary-action" onClick={() => setPitchPipe(true)}>
+              <Volume2 size={18} />Anstimmen
             </button>
           </div>
         )}

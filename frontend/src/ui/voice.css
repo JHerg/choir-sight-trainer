@@ -88,15 +88,19 @@
 .voice-buttons .start-piece span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voice-secondary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 4px;
   margin-top: 12px;
 }
 .secondary-action {
   color: var(--accent-primary);
-  padding-inline: 16px;
-  font-size: 15px;
+  min-height: 44px;
+  padding-inline: 8px;
+  gap: 5px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 @media (hover: hover) {
   .secondary-action:hover, .whats-new-trigger:hover { background: var(--bg-surface); }

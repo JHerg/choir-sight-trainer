@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.9.0',
+    date: '25.12.2026',
+    title: 'Töne anstimmen im Probenraum',
+    items: [
+      'Neue Taste „Anstimmen“ direkt im Probenraum: digitale Stimmpfeife mit gekoppeltem Notensystem (Violin-, Tenor-8↓- und Bassschlüssel) und kompakter Klaviatur.',
+      'Wahlweise Einzelton, Dur- oder Moll-Dreiklang mit Klavier- oder Stimmpfeifen-Klang – standardmäßig komplett ohne Mikrofon.',
+      'Auf Wunsch lässt sich „Nachsingen prüfen“ zuschalten, um den eigenen Ton direkt mit dem Referenzton zu vergleichen.',
+    ],
+  },
+  {
     version: '1.8.0',
     date: '25.12.2026',
     title: 'Klarere Noten & ruhigeres Anhören',

@@ -8,6 +8,11 @@ import type { CountMode } from '../core/counting'
 import type { Assessment } from '../core/scoringEngine'
 import type { ChoirMode } from '../core/loopController'
 import type { Ensemble } from '../core/musicXmlParser'
+import {
+  PITCH_PIPE_MAX_MIDI,
+  PITCH_PIPE_MIN_MIDI,
+  type PitchPipeSettings,
+} from '../core/pitchPipe'
 
 export interface ReaderSettings {
   layout?:ClefTrainingMode
@@ -50,6 +55,9 @@ export const readerDefaults:ReaderSettings={
 export const pieceDefaults:PieceSettings={from:1,transpose:0,record:false}
 export const practiceDefaults:PracticeSettings={
   mode:'warmup', bpm:80, key:'C', prelude:true, click:true, subdivision:false,
+}
+export const pitchPipeDefaults:PitchPipeSettings={
+  mode:'single', sound:'piano',
 }
 
 function fields(data:unknown):Record<string,unknown> {
@@ -96,6 +104,16 @@ function practiceSettings(raw:unknown):PracticeSettings {
   }
 }
 
+function pitchPipeSettings(raw:unknown):PitchPipeSettings {
+  const d=fields(raw)
+  return {
+    clef:option(d.clef,['treble','treble_8vb','bass']),
+    midi:number(d.midi,PITCH_PIPE_MIN_MIDI,PITCH_PIPE_MAX_MIDI),
+    mode:option(d.mode,['single','major','minor'])??pitchPipeDefaults.mode,
+    sound:option(d.sound,['piano','pipe'])??pitchPipeDefaults.sound,
+  }
+}
+
 function mixer(raw:unknown,score:Ensemble) {
   if (!Array.isArray(raw) || raw.length!==score.tracks.length) return
   const channels:MixerChannelState[]=[]
@@ -129,6 +147,7 @@ function store<T>(key:string,decode:(value:unknown)=>T) {
 export const libraryStore=store('choir-library-v1',value=>option(value,['C','G','F'])??'C')
 export const sheetClefStore=store('choir-sheet-clef-v1',value=>option(value,['bass','treble'])??'treble')
 export const practiceStore=store('choir-practice-v1',practiceSettings)
+export const pitchPipeStore=store('choir-pitch-pipe-v1',pitchPipeSettings)
 export const readerStore=store('choir-reader-v1',readerSettings)
 export const pieceStore=(id:string,score:Ensemble)=>store('choir-piece-v1:'+id,data=>pieceSettings(data,score))
 
