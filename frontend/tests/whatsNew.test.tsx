@@ -39,6 +39,7 @@ it('zeigt die App-Version auf der Startseite und öffnet sowie schließt „Was 
 
   await user.click(trigger)
   expect(await screen.findByRole('heading',{name:'Was ist neu?'})).toBeTruthy()
+  expect(screen.getByText('Hilfe drucken & als PDF sichern')).toBeTruthy()
   expect(screen.getByText('Bebilderte Hilfe & Schritt-für-Schritt-Rezept')).toBeTruthy()
   expect(screen.getByText('1. und 2. Haus (Wiederholungsklammern)')).toBeTruthy()
   expect(screen.getByText('Schlüsselwechsel & ganze Abschnitte kopieren')).toBeTruthy()

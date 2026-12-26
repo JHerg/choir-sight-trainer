@@ -125,6 +125,7 @@ Tippe in der Partitur oben rechts auf **Mehr → Drucken / PDF**. Chorraum setzt
 - **Liedtexte, Strophen & Ausrollen:** Wähle **Liedtexte drucken**, filtere bei Bedarf Strophen und schalte optional **Strophen hintereinander** (bzw. bei einstrophigen oder textlosen 1./2.-Haus-Stücken **Wiederholung ausrollen**) ein. Die Druck-Einstellung wird **getrennt** vom Notenständer gespeichert, damit du am Tablet hintereinander lesen kannst, ohne beim Drucken versehentlich mehr Papier zu verbrauchen.
 - **Proben-Notizen drucken:** Druckt alle gesetzten Stempel (`↑`, `↓`, `—`, `//`, `!`, `*`, `◎`), Atemzeichen (`V`) und Kurz-Notizen direkt in klarem Schwarz an den passenden Noten im Notenblatt mit – auch bei ausgerollten Strophen. Zusätzlich hängt Chorraum deine Takt-Notizen, Lesezeichen und Noten-Kurztexte übersichtlich sortiert als Textanhang an (ohne die kurzen Einzel-Stempel doppelt aufzulisten). Ist *Strophen hintereinander* aktiv, zeigt der Anhang automatisch die abgedruckten Taktnummern (z. B. `Takt 2, 10 · Leise`) samt kurzem Hinweis.
 - **Als PDF speichern:** Am Computer im Druckdialog *„Als PDF sichern“* wählen; auf iPhone und iPad im Druckdialog über das Teilen-Symbol *„PDF“* sichern oder teilen.
+- **Hilfe & Handbuch als PDF:** Auch den *Schnelleinstieg* und dieses *Handbuch* kannst du direkt aus der App-Hilfe über das **Drucken-Symbol oben rechts** als farbiges PDF (inkl. aller Screenshots und Schemagrafiken) sichern oder ausdrucken.
 
 ---
 

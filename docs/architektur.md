@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.20.0`)
+# Architektur & Entwicklung (`v1.20.1`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -15,7 +15,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
    - `AudioContext` erst nach expliziter Nutzer-Geste entsperren und nach Standby per `visibilitychange`/`pageshow` wieder aufnehmen.
    - Bass-Profil nutzt einen 4096-Sample-Ringpuffer (sichere Erkennung ab `E2` / `G2–C3`).
 5. **Non-destruktive Overlays & Darstellungs-Kopien:** Markierungen, Einstellungen, Mappen, Strophen-Filter und ausgerollte Noten verändern niemals die gespeicherte Original-MusicXML-Datei.
-6. **Single Source of Truth für Nutzer-Doku & Bilder:** `docs/schnelleinstieg.md`, `docs/handbuch.md` und alle Hilfebilder in `docs/bilder/` werden gemeinsam für GitHub und die Offline-In-App-Hilfe gepflegt. `HelpDialog.tsx` lädt Markdown (`?raw`) und den Bild-Resolver (`helpImages.ts` via `import.meta.glob`) erst beim Öffnen lazy nach; `helpMarkdown.ts` prüft alle Bildpfade strikt gegen `./bilder/<datei>.(webp|png|svg)` ohne `dangerouslySetInnerHTML`, `vite.config.ts` erlaubt `../docs` für den Dev-Server und Workbox precached `webp`/`svg`/`png` sowie die Lazy-Chunks für 100 % Offline-Betrieb.
+6. **Single Source of Truth für Nutzer-Doku & Bilder:** `docs/schnelleinstieg.md`, `docs/handbuch.md` und alle Hilfebilder in `docs/bilder/` werden gemeinsam für GitHub und die Offline-In-App-Hilfe gepflegt. `HelpDialog.tsx` lädt Markdown (`?raw`) und den Bild-Resolver (`helpImages.ts` via `import.meta.glob`) erst beim Öffnen lazy nach; `helpMarkdown.ts` prüft alle Bildpfade strikt gegen `./bilder/<datei>.(webp|png|svg)` ohne `dangerouslySetInnerHTML`, `vite.config.ts` erlaubt `../docs` für den Dev-Server und Workbox precached `webp`/`svg`/`png` sowie die Lazy-Chunks für 100 % Offline-Betrieb. Der Hilfe-PDF-Export nutzt den gemeinsamen iOS-festen `openPrintDialog`-Helper (`printScore.ts`) mit sauberer Trennung vom Notendruck über `html[data-print-mode="help"]`.
 
 ---
 

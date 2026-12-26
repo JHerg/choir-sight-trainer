@@ -135,14 +135,17 @@
 
 @page { size: A4; margin: 12mm; }
 @media print {
-  html, body, body[data-scroll-locked], .print-score {
+  html:not([data-print-mode="help"]),
+  html:not([data-print-mode="help"]) body,
+  html:not([data-print-mode="help"]) body[data-scroll-locked],
+  .print-score {
     color-scheme: light !important; color: black !important; background: white !important;
     overflow: visible !important; height: auto !important; min-height: 0 !important;
     margin: 0 !important; padding: 0 !important; width: auto !important;
     position: static !important; visibility: visible; filter: none !important;
   }
-  body > :not(.print-score) { display: none !important; }
-  body:not(:has(> .print-score))::before {
+  html:not([data-print-mode="help"]) body > :not(.print-score) { display: none !important; }
+  html:not([data-print-mode="help"]) body:not(:has(> .print-score))::before {
     content: 'Zum Drucken die Leseansicht öffnen und im Stück-Menü „Drucken / PDF“ wählen.';
   }
   .print-score * {

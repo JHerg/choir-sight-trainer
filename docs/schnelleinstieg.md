@@ -24,7 +24,7 @@ Du brauchst **kein Benutzerkonto**, alle Noten und Einstellungen bleiben **aussc
 - **iPhone & iPad (Safari):** Tippe auf das **Teilen-Symbol** → **Zum Home-Bildschirm** → **Hinzufügen**.
 - **Android (Chrome):** Tippe oben rechts auf **⋮** → **App installieren** (oder **Zum Startbildschirm hinzufügen**).
 
-> **Tipp:** Öffne die App einmal kurz mit Internetverbindung. Danach stehen alle Klänge, Übungen, deine Noten und sogar diese Hilfe auch ohne Netz im Probenraum bereit.
+> **Tipp:** Öffne die App einmal kurz mit Internetverbindung. Danach stehen alle Klänge, Übungen, deine Noten und sogar diese Hilfe auch ohne Netz im Probenraum bereit. Über das **Drucken-Symbol oben rechts** in der Hilfe kannst du diesen Schnelleinstieg jederzeit als PDF sichern und in deiner Chorgruppe teilen.
 
 ### 2. Deine Stimmlage einstellen
 

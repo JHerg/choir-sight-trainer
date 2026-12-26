@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ArrowLeft, BookOpen, ChevronDown, ExternalLink, RefreshCw } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronDown, ExternalLink, Printer, RefreshCw } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   extractHelpToc,
@@ -9,7 +9,48 @@ import {
   type HelpInline,
   type HelpListItem,
 } from '../core/helpMarkdown'
+import { openPrintDialog } from './printScore'
 import './helpDialog.css'
+
+const HELP_PRINT_TITLES: Record<HelpDocId, string> = {
+  schnelleinstieg: 'Chorraum – Schnelleinstieg',
+  handbuch: 'Chorraum – Handbuch',
+}
+
+async function preloadHelpImages(root: HTMLElement | null, signal: AbortSignal): Promise<void> {
+  if (!root || signal.aborted) return
+  const imgs = [...root.querySelectorAll<HTMLImageElement>('.help-article img')]
+  if (imgs.length === 0) return
+
+  const waitImage = async (img: HTMLImageElement) => {
+    img.loading = 'eager'
+    if (!img.complete) {
+      await new Promise<void>(resolve => {
+        if (signal.aborted) { resolve(); return }
+        const done = () => resolve()
+        img.addEventListener('load', done, { once: true, signal })
+        img.addEventListener('error', done, { once: true, signal })
+        signal.addEventListener('abort', done, { once: true })
+      })
+    }
+    if (!signal.aborted && img.complete && img.naturalWidth > 0 && typeof img.decode === 'function') {
+      await img.decode().catch(() => undefined)
+    }
+  }
+
+  let timer: number | undefined
+  const timeout = new Promise<void>(resolve => {
+    timer = window.setTimeout(resolve, 4000)
+    signal.addEventListener('abort', () => resolve(), { once: true })
+  })
+  await Promise.race([Promise.allSettled(imgs.map(waitImage)), timeout])
+  if (timer !== undefined) window.clearTimeout(timer)
+  if (signal.aborted) return
+  await new Promise<void>(resolve => {
+    const frame = requestAnimationFrame(() => resolve())
+    signal.addEventListener('abort', () => { cancelAnimationFrame(frame); resolve() }, { once: true })
+  })
+}
 
 type ImageResolver = (file: string) => string | undefined
 
@@ -51,10 +92,27 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
     docCache.has(initialDoc) && cachedImageResolver ? 'ready' : 'idle',
   )
   const [reloadToken, setReloadToken] = useState(0)
+  const [printing, setPrinting] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const tocRef = useRef<HTMLDetailsElement>(null)
   const pendingAnchor = useRef<string | null>(null)
+  const printAbortRef = useRef<AbortController | undefined>(undefined)
+  const cancelPrintRef = useRef<(() => void) | undefined>(undefined)
   const wasOpen = useRef(open)
+
+  const abortPrinting = useCallback(() => {
+    printAbortRef.current?.abort()
+    printAbortRef.current = undefined
+    cancelPrintRef.current?.()
+    cancelPrintRef.current = undefined
+    setPrinting(false)
+  }, [])
+
+  useEffect(() => () => abortPrinting(), [abortPrinting])
+
+  useEffect(() => {
+    if (!open) abortPrinting()
+  }, [open, abortPrinting])
 
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -134,6 +192,7 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
   }, [open, doc, status, scrollToHeading])
 
   function switchDoc(next: HelpDocId, anchor?: string) {
+    if (next !== doc) abortPrinting()
     pendingAnchor.current = anchor ?? null
     if (next === doc) {
       if (anchor) scrollToHeading(anchor)
@@ -141,6 +200,43 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
       return
     }
     setDoc(next)
+  }
+
+  async function handlePrint() {
+    if (status !== 'ready' || printing) return
+    const controller = new AbortController()
+    printAbortRef.current = controller
+    setPrinting(true)
+    try {
+      await preloadHelpImages(scrollRef.current, controller.signal)
+      if (controller.signal.aborted) return
+      const prevTitle = document.title
+      document.documentElement.dataset.printMode = 'help'
+      document.title = HELP_PRINT_TITLES[doc]
+      const restoreDoc = () => {
+        delete document.documentElement.dataset.printMode
+        document.title = prevTitle
+      }
+      try {
+        cancelPrintRef.current = openPrintDialog(
+          () => {
+            cancelPrintRef.current = undefined
+            printAbortRef.current = undefined
+            setPrinting(false)
+          },
+          { viewport: scrollRef.current, cleanup: restoreDoc },
+        )
+      } catch {
+        restoreDoc()
+        printAbortRef.current = undefined
+        setPrinting(false)
+      }
+    } catch {
+      if (printAbortRef.current === controller) {
+        printAbortRef.current = undefined
+        setPrinting(false)
+      }
+    }
   }
 
   function renderInline(nodes: readonly HelpInline[], keyPrefix: string): ReactNode {
@@ -282,8 +378,21 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
                     Handbuch
                   </button>
                 </div>
+                <button
+                  type="button"
+                  className="icon-button help-print"
+                  aria-label="Drucken oder als PDF sichern"
+                  aria-busy={printing || undefined}
+                  disabled={status !== 'ready' || printing}
+                  onClick={() => void handlePrint()}
+                >
+                  <Printer size={20} aria-hidden="true" />
+                </button>
               </div>
             </div>
+            <span className="sr-only" role="status" aria-live="polite">
+              {printing ? 'Druckansicht wird vorbereitet …' : ''}
+            </span>
 
             <div className="help-body">
               {status === 'loading' && (

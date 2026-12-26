@@ -24,6 +24,10 @@ describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Hilfe und Handbuch öffnen' }))
 
+    // Drucken-Button ist beim ersten Laden noch deaktiviert und wird bereit, sobald das Dokument geladen ist
+    const initialPrint = screen.getByRole('button', { name: 'Drucken oder als PDF sichern' })
+    expect((initialPrint as HTMLButtonElement).disabled).toBe(true)
+
     // Schnelleinstieg geladen inkl. Bildern, Bildunterschriften und Tipp-Kasten
     expect(await screen.findByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Schnelleinstieg' }).getAttribute('aria-pressed')).toBe('true')
@@ -77,5 +81,82 @@ describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeNull()
     })
+  })
+
+  it('druckt die Hilfe sauber mit data-print-mode, setzt Dokumenttitel & eager-Bilder und räumt nach afterprint sowie bei Abbruch auf', async () => {
+    const user = userEvent.setup()
+    const origTitle = document.title
+    document.title = 'Chorraum'
+    const media = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    vi.spyOn(window, 'matchMedia').mockReturnValue(media as unknown as MediaQueryList)
+
+    let seenPrintMode: string | undefined
+    let seenTitle: string | undefined
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {
+      seenPrintMode = document.documentElement.dataset.printMode
+      seenTitle = document.title
+    })
+
+    const view = render(<VoiceCheck openLibrary={vi.fn()} alreadyAwake={false} />)
+    await user.click(screen.getByRole('button', { name: 'Hilfe und Handbuch öffnen' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeTruthy()
+
+    const printBtn = screen.getByRole('button', { name: 'Drucken oder als PDF sichern' })
+    expect((printBtn as HTMLButtonElement).disabled).toBe(false)
+
+    // Lazy images start as lazy -> become eager when print is triggered
+    const imgs = [...document.querySelectorAll<HTMLImageElement>('.help-article img')]
+    expect(imgs.length).toBeGreaterThanOrEqual(4)
+    for (const img of imgs) {
+      Object.defineProperty(img, 'complete', { value: true, configurable: true })
+      Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true })
+      img.decode = vi.fn(async () => {})
+    }
+
+    await user.click(printBtn)
+    await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
+    expect(seenPrintMode).toBe('help')
+    expect(seenTitle).toBe('Chorraum – Schnelleinstieg')
+    expect(imgs.every(img => img.loading === 'eager')).toBe(true)
+
+    // afterprint restores data-print-mode & document.title cleanly
+    window.dispatchEvent(new Event('afterprint'))
+    await waitFor(() => {
+      expect(document.documentElement.dataset.printMode).toBeUndefined()
+      expect(document.title).toBe('Chorraum')
+    })
+
+    // Tab-Wechsel während aktivem Vorladen bricht sauber ab (kein verzögertes window.print)
+    let resolveSlowDecode: (() => void) | undefined
+    imgs[0]!.decode = vi.fn(() => new Promise<void>(r => { resolveSlowDecode = r }))
+    await user.click(printBtn)
+    expect(printBtn.getAttribute('aria-busy')).toBe('true')
+    expect((printBtn as HTMLButtonElement).disabled).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Handbuch' }))
+    resolveSlowDecode?.()
+    expect(await screen.findByRole('heading', { level: 1, name: /Das Handbuch/i })).toBeTruthy()
+    await new Promise(r => setTimeout(r, 30))
+    expect(printSpy).toHaveBeenCalledTimes(1)
+    expect(document.documentElement.dataset.printMode).toBeUndefined()
+    expect(document.title).toBe('Chorraum')
+
+    // Unmount während aktivem Druck räumt zuverlässig auf
+    const manualImgs = [...document.querySelectorAll<HTMLImageElement>('.help-article img')]
+    for (const img of manualImgs) {
+      Object.defineProperty(img, 'complete', { value: true, configurable: true })
+      Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true })
+      img.decode = vi.fn(async () => {})
+    }
+    await user.click(screen.getByRole('button', { name: 'Drucken oder als PDF sichern' }))
+    await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(2))
+    expect(seenTitle).toBe('Chorraum – Handbuch')
+
+    view.unmount()
+    expect(document.documentElement.dataset.printMode).toBeUndefined()
+    expect(document.title).toBe('Chorraum')
+
+    document.title = origTitle
+    vi.restoreAllMocks()
   })
 })

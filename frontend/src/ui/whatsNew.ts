@@ -7,6 +7,15 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.20.1',
+    date: '26.12.2026',
+    title: 'Hilfe drucken & als PDF sichern',
+    items: [
+      'Oben rechts in „Hilfe & Handbuch“ öffnet das neue Drucken-Symbol direkt den System-Druckdialog für Schnelleinstieg oder Handbuch – ideal, um den Schnelleinstieg als farbiges PDF (inkl. aller Bilder und Schemagrafiken) in der Chorgruppe zu teilen.',
+      'Alle Bilder werden vor dem Drucken automatisch vorgeladen, und auch aus dem Dunkelmodus heraus erscheint das PDF sauber auf weißem Papier mit dunkler Schrift und klaren Seitenumbrüchen.',
+    ],
+  },
+  {
     version: '1.20.0',
     date: '26.12.2026',
     title: 'Bebilderte Hilfe & Schritt-für-Schritt-Rezept',

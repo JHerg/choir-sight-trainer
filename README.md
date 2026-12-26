@@ -4,7 +4,7 @@
 
 - **Kein Konto, kein Risiko:** Alles läuft zu **100 % lokal auf deinem Gerät** – ohne Anmeldung, ohne Cloud und ohne KI-API beim Singen. Du kannst jederzeit frei ausprobieren, ohne etwas kaputtzumachen.
 - **Direkt ausprobieren (GitHub Pages):** [https://jherg.github.io/choir-sight-trainer/](https://jherg.github.io/choir-sight-trainer/)
-- **Aktuelle Version:** `1.20.0`
+- **Aktuelle Version:** `1.20.1`
 
 ![Startseite von Chorraum mit Stimmlage, Weiterüben und den drei Werkzeugen](./docs/bilder/probenraum.webp)
 *Dein Probenraum: Stimmlage wählen, direkt weiterüben oder kurz anstimmen, einsingen und den eigenen Ton prüfen.*

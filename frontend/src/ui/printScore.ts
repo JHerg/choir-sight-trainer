@@ -84,38 +84,65 @@ export async function renderPrintPages(
   return pages.length
 }
 
+let activePrintCancel: (() => void) | undefined
+
 // Safari may return from print() immediately. Only clean up on a return
 // signal, never on a short timer while the native sheet could still be open.
-export function printAndRestore(done:()=>void) {
-  const viewport=document.querySelector<HTMLElement>('.score-scroll')
-  const top=viewport?.scrollTop??0, left=viewport?.scrollLeft??0
-  const media=window.matchMedia('print')
-  const session=new AbortController()
-  const options={signal:session.signal}
+export function openPrintDialog(
+  done: () => void,
+  options?: { viewport?: HTMLElement | null; cleanup?: () => void },
+): () => void {
+  if (activePrintCancel) return () => {}
+  const viewport = options?.viewport ?? null
+  const top = viewport?.scrollTop ?? 0
+  const left = viewport?.scrollLeft ?? 0
+  const media = window.matchMedia('print')
+  const session = new AbortController()
+  const listenerOpts = { signal: session.signal }
   function restore() {
     if (viewport?.isConnected) {
-      viewport.scrollTop=top
-      viewport.scrollLeft=left
+      viewport.scrollTop = top
+      viewport.scrollLeft = left
     }
   }
-  function finish() {
-    if (session.signal.aborted) return
+  function release() {
+    if (session.signal.aborted) return false
     session.abort()
-    clearPrintPageRule()
+    if (activePrintCancel === cancel) activePrintCancel = undefined
+    options?.cleanup?.()
     restore()
+    return true
+  }
+  function finish() {
+    if (!release()) return
     done()
     requestAnimationFrame(restore)
   }
   function returned() {
     if (!media.matches && !document.hidden) finish()
   }
-  window.addEventListener('afterprint',returned,options)
-  media.addEventListener('change',returned,options)
-  window.addEventListener('focus',returned,options)
-  document.addEventListener('visibilitychange',returned,options)
-  window.addEventListener('pointerdown',returned,options)
-  window.addEventListener('keydown',returned,options)
-  try {window.print()}
-  catch (error) {session.abort();clearPrintPageRule();restore();throw error}
-  return ()=>{session.abort();clearPrintPageRule()}
+  function cancel() {
+    release()
+  }
+  activePrintCancel = cancel
+  window.addEventListener('afterprint', returned, listenerOpts)
+  media.addEventListener('change', returned, listenerOpts)
+  window.addEventListener('focus', returned, listenerOpts)
+  document.addEventListener('visibilitychange', returned, listenerOpts)
+  window.addEventListener('pointerdown', returned, listenerOpts)
+  window.addEventListener('keydown', returned, listenerOpts)
+  try {
+    window.print()
+  } catch (error) {
+    release()
+    throw error
+  }
+  return cancel
+}
+
+export function printAndRestore(done:()=>void) {
+  return openPrintDialog(done, {
+    viewport: document.querySelector<HTMLElement>('.score-scroll'),
+    cleanup: clearPrintPageRule,
+  })
 }
