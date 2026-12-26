@@ -1,6 +1,6 @@
 import {automaticRest,musicTree,type XmlElement as Node} from './musicXmlParser'
 import {beamMeasureAt} from './beaming'
-import {detachExpression,splitTiesAtMeasure,stripBoundaryExpressions,stripRangeBoundaryExpressions} from './expression'
+import {detachExpression,normalizePartEndings,normalizeScoreEndings,readPartEndingMembership,splitTiesAtMeasure,stripBoundaryExpressions,stripRangeBoundaryExpressions} from './expression'
 import type {ClefType,OmrQualityReport,ScoreAnnotation} from './types'
 
 const {parse,children,attr,text,field,build,lanes}=musicTree
@@ -140,8 +140,10 @@ export function insertBar(xml:string,measure:number) {
   for (const lane of lanes(score)) splitTiesAtMeasure(root,lane,measure)
   parts.forEach((part,p)=>{
     const body=children([part],'part'),bars=measures(part)
+    const prevEndings=readPartEndingMembership(bars)
     for (let m=bars.length;m<index;m++) {
       body.push({measure:[],':@':{'@_number':String(m+1),'@_id':'chorraum-bar-'+p+'-'+m}})
+      prevEndings.push(undefined)
     }
     const current=measures(part)
     const created:Node={measure:[],':@':{'@_number':String(index+1),'@_id':'chorraum-bar-'+p+'-'+index}}
@@ -159,7 +161,12 @@ export function insertBar(xml:string,measure:number) {
     }
     if (current[index]) body.splice(body.indexOf(current[index]!),0,created)
     else body.push(created)
+    const insideEnding=index>0 && index<prevEndings.length && prevEndings[index-1]!==undefined && prevEndings[index-1]===prevEndings[index]
+      ? prevEndings[index-1]
+      : undefined
+    prevEndings.splice(index,0,insideEnding)
     renumberPart(part,p,index)
+    normalizePartEndings(part,prevEndings)
   })
   return completeChoir(build(root))
 }
@@ -176,6 +183,8 @@ export function removeBar(xml:string,measure:number) {
   }
   parts.forEach((part,p)=>{
     const body=children([part],'part'),bars=measures(part)
+    const nextEndings=readPartEndingMembership(bars)
+    nextEndings.splice(index,1)
     const removed=bars[index]!,next=bars[index+1]
     if (next) {
       // Preserve inherited key, clef, meter and divisions across a cut.
@@ -185,6 +194,7 @@ export function removeBar(xml:string,measure:number) {
     }
     body.splice(body.indexOf(removed),1)
     renumberPart(part,p,index)
+    normalizePartEndings(part,nextEndings)
   })
   return completeChoir(build(root))
 }
@@ -539,8 +549,10 @@ export function pasteBarRange(
     parts.forEach((pNode,p)=>{
       const body=children([pNode],'part')
       const pBars=measures(pNode)
+      const prevEndings=readPartEndingMembership(pBars)
       for (let m=pBars.length;m<insertIdx;m++) {
         body.push({measure:[],':@':{'@_number':String(m+1),'@_id':'chorraum-bar-'+p+'-'+m}})
+        prevEndings.push(undefined)
       }
       const refreshed=measures(pNode)
       const created:Node[]=[]
@@ -549,7 +561,12 @@ export function pasteBarRange(
       }
       if (refreshed[insertIdx]) body.splice(body.indexOf(refreshed[insertIdx]!),0,...created)
       else body.push(...created)
+      const insideEnding=insertIdx>0 && insertIdx<prevEndings.length && prevEndings[insertIdx-1]!==undefined && prevEndings[insertIdx-1]===prevEndings[insertIdx]
+        ? prevEndings[insertIdx-1]
+        : undefined
+      prevEndings.splice(insertIdx,0,...new Array<1|2|undefined>(count).fill(insideEnding))
       renumberPart(pNode,p,insertIdx)
+      normalizePartEndings(pNode,prevEndings)
     })
   } else {
     // Overwrite mode: validate existing target bars and snapshot post-block clef.
@@ -672,6 +689,7 @@ export function pasteBarRange(
     }
   }
 
+  normalizeScoreEndings(root)
   return completeChoir(build(root))
 }
 

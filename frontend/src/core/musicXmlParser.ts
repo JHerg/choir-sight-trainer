@@ -157,6 +157,13 @@ export function scoreTicks(measures:Element[]) {
   return rate
 }
 
+export function parseSimpleEndingNumber(raw?: string): { num?: 1 | 2; complex: boolean } {
+  const clean = (raw ?? '').trim().replace(/\.$/, '')
+  if (clean === '1') return { num: 1, complex: false }
+  if (clean === '2') return { num: 2, complex: false }
+  return { complex: true }
+}
+
 export function readMusicXml(source: string, settings: Settings = {}, allowRests=false) {
   const score = children(parse(source), 'score-partwise')
   if (settings.transpose) transposeScore(score,settings.transpose)
@@ -190,6 +197,7 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
   const effectiveOctave = hasMidScoreClefChange ? 'strict' : settings.octave
   let divisions = 1, position = 0, cursor = 0, tonic = 0, fifths = 0, lower = false, clefShift = 0
   let voice = ''
+  let openEnding: 1 | 2 | undefined
   const activeSlurs = new Set<string>()
   for (const [index, bar] of measures.entries()) {
     const measure = children([bar],'measure')
@@ -199,6 +207,7 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
     if (settings.layout) lower = arrange(measure,index,settings.layout)
     const start=position
     const barInfo: Bar = { start:start/rate, beats:0, entries:[], staff:settings.layout==='combined_grand_staff' && lower ? 1 : 0 }
+    const enteringEnding = openEnding
     const visible: Element[] = []
     let directions:Element[]=[]
     for (const item of measure) {
@@ -224,9 +233,36 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
         continue
       }
       if (item.barline) {
-        const repeat=children([item],'barline').find(n=>n.repeat)
+        const barChildren = children([item],'barline')
+        const repeat=barChildren.find(n=>n.repeat)
         const side=repeat && attr(repeat,'direction')
         if (side==='forward'||side==='backward') barInfo[side]=true
+        for (const endNode of barChildren) {
+          if (!endNode.ending) continue
+          const parsed = parseSimpleEndingNumber(attr(endNode,'number'))
+          const kind = attr(endNode,'type')
+          if (parsed.complex || !parsed.num) {
+            barInfo.complexEnding = true
+            openEnding = undefined
+            continue
+          }
+          const num = parsed.num
+          if (kind === 'start') {
+            if (openEnding !== undefined) barInfo.complexEnding = true
+            barInfo.ending = { ...(barInfo.ending ?? { number: num }), number: num, start: true }
+            openEnding = num
+          } else if (kind === 'stop') {
+            if (barInfo.ending && barInfo.ending.number !== num) barInfo.complexEnding = true
+            barInfo.ending = { ...(barInfo.ending ?? { number: num }), number: num, stop: true }
+            if (openEnding === num) openEnding = undefined
+          } else if (kind === 'discontinue') {
+            if (barInfo.ending && barInfo.ending.number !== num) barInfo.complexEnding = true
+            barInfo.ending = { ...(barInfo.ending ?? { number: num }), number: num, discontinue: true }
+            if (openEnding === num) openEnding = undefined
+          } else {
+            barInfo.complexEnding = true
+          }
+        }
         visible.push(item)
         continue
       }
@@ -302,6 +338,9 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
       visible.push(item)
     }
     bar.measure = visible
+    if (!barInfo.ending && !barInfo.complexEnding && enteringEnding !== undefined) {
+      barInfo.ending = { number: enteringEnding }
+    }
     barInfo.beats = (position-start)/rate
     bars.push(barInfo)
   }

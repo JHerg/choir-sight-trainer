@@ -9,6 +9,7 @@ export function signLayout(signs:FocusSignsData,offset:number,count:number,heigh
   const symbols=signs.symbols.slice(offset,end)
   const spans=signs.spans.filter(s=>(s.from===null||s.from<end) && (s.to===null||s.to>=offset))
   const unit=Math.min(1.35,height/(triplets?190:165))
+  const volta=offset===0 && signs.ending?22*unit:0
   const bracket=triplets?24*unit:0
   const fermata=symbols.some(s=>s.fermata)?24*unit:0
   const slur=spans.some(s=>s.kind==='slur')?21*unit:0
@@ -17,7 +18,14 @@ export function signLayout(signs:FocusSignsData,offset:number,count:number,heigh
   const dynamic=symbols.some(s=>s.dynamic)?25*unit:0
   const left=offset===0 && signs.forward
   const right=end>=signs.symbols.length && signs.backward
-  return {symbols,spans,unit,left,right,top:bracket+fermata+slur,bottom:tie+wedge+dynamic,slur,tie,wedge,bracket}
+  return {
+    symbols,spans,unit,left,right,
+    top:volta+bracket+fermata+slur,bottom:tie+wedge+dynamic,
+    slur,tie,wedge,bracket,volta,
+    ending:offset===0?signs.ending:undefined,
+    endingStart:offset===0 && !!signs.endingStart,
+    endingEnd:offset===0 && !!signs.endingEnd,
+  }
 }
 
 export function Barline({side,x,top,bottom,repeat}:{side:'forward'|'backward',x:number,top:number,bottom:number,repeat:boolean}) {
@@ -46,8 +54,19 @@ interface Props {
 export function FocusSigns({layout,groups,offset,x,start,end,top,bottom}:Props) {
   const {symbols,spans,unit:u,slur,tie,wedge}=layout
   return <g fill="currentColor" pointerEvents="none">
+    {layout.ending && (() => {
+      const y=top-layout.top+3*u
+      const hook=11*u
+      const d=(layout.endingStart?`M${start} ${y+hook}V${y}`:`M${start} ${y}`)+
+        `H${end}`+
+        (layout.endingEnd && layout.ending===1?`V${y+hook}`:'')
+      return <g data-sign={'ending'+layout.ending} color="var(--accent-primary)">
+        <path fill="none" stroke="currentColor" strokeWidth={Math.max(1.4,1.6*u)} d={d}/>
+        {layout.endingStart && <text x={start+6*u} y={y+13*u} fontWeight="700" fontSize={14*u}>{layout.ending}.</text>}
+      </g>
+    })()}
     {groups.map(i=>{
-      const y=top-layout.top+layout.bracket/2
+      const y=top-layout.top+layout.volta+layout.bracket/2
       const mid=x(i+1),gap=10*u
       return <g key={i} data-sign="triplet">
         <path fill="none" stroke="currentColor" strokeWidth={Math.max(1.3,1.5*u)}

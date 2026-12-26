@@ -40,7 +40,7 @@ In jeder geöffneten Partitur stehen dir zwei Wege offen:
 - **Notenständer (für Probe & Auftritt):** Tippe oben rechts auf **Mehr → Notenständer**.
   - **Blättern:** Tippe auf den **rechten Rand** (weiter) oder **linken Rand** (zurück) – oder wische nach links/rechts.
   - **Leiste einblenden:** Tippe in die **Mitte** des Notenblatts. Dort stellst du die Notengröße (`− / 100 % / +`), **Vollbild** und **Wachhalten** ein und wechselst bei Mappen über `‹ 1/2 ›` direkt zum nächsten Stück.
-  - **Strophen filtern & hintereinander lesen:** Bei Liedern mit mehreren Strophen tippst du in der Leiste auf **Alle** (bzw. **Str. …**). Dort blendest du einzelne Strophen ein/aus und kannst **Strophen hintereinander** einschalten – dann stehen erst Strophe 1, dann direkt dahinter Strophe 2 ohne Verrutschen zwischen den Zeilen.
+  - **Strophen & Wiederholungen ausrollen:** Bei Liedern mit mehreren Strophen oder 1./2.-Haus-Klammern tippst du in der Leiste auf **Alle** (bzw. **Str. …** oder **1./2.**). Dort blendest du einzelne Strophen ein/aus und kannst **Strophen hintereinander** (bzw. **Wiederholung ausrollen**) einschalten – dann stehen alle Durchläufe sauber nacheinander ohne Zurückblättern.
 
 ---
 

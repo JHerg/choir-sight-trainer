@@ -186,7 +186,7 @@ describe('Punkt 2: Pure-Core Balkensetzung (Bass G2–C3 & Sopran C5–G5) und F
 
     // FocusBar zeichnet 2 Balkengruppen und behält alle 6 Tap-Buttons
     const bar = inspectBar(xml, firstPosition)
-    render(<FocusBar bar={bar} signs={{ symbols: [], spans: [], forward: false, backward: false, tie: false, canTie: false, samePitchNext: false, slur: false, slurEnd: 1, fermata: false, dynamic: undefined, wedge: undefined, end: 1, targets: [] }} selected={0} writable space={false} onTap={vi.fn()} />)
+    render(<FocusBar bar={bar} signs={{ symbols: [], spans: [], forward: false, backward: false, ending: undefined, endingStart: false, endingEnd: false, ending1MissingRepeat: false, tie: false, canTie: false, samePitchNext: false, slur: false, slurEnd: 1, fermata: false, dynamic: undefined, wedge: undefined, end: 1, targets: [] }} selected={0} writable space={false} onTap={vi.fn()} />)
     expect(document.querySelectorAll('.focus-bar svg [data-sign="beam"]')).toHaveLength(2)
     expect(screen.getAllByRole('button')).toHaveLength(6)
 

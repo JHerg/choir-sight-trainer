@@ -96,12 +96,12 @@ Tippe in der Partitur oben rechts auf **Mehr → Notenständer**. Der Notenstän
 - **Steuerleiste ein- und ausblenden:** Tippe in die **Mitte** des Bildschirms.
 - **Notengröße (`− | 100 % | +`):** Skaliert das Notenbild in glatten 10-%-Schritten (`70 %` bis `150 %`) mit echtem Zeilenumbruch – dein aktueller Takt bleibt dabei verankert. Ein Tipp auf den Prozentwert springt zurück auf `100 %`. Die Einstellung wird getrennt von der Leseansicht gespeichert.
 - **Mappen-Wechsler (`‹ 1/2 ›`):** Hast du das Stück aus einer Auftrittsmappe geöffnet, springst du direkt in der Notenständer-Leiste zum vorherigen oder nächsten Stück, ohne den Notenständer zu verlassen.
-- **Strophen filtern & hintereinander lesen:** Tippe bei mehrstrophigen Liedern in der Leiste auf **Alle** (bzw. **Str. …**):
-  - Wähle beliebige Strophen einzeln oder kombiniert aus (gemeinsame Refrains bleiben automatisch sichtbar).
-  - Aktiviere **Strophen hintereinander**, um die gewählten Strophen ohne Zeilen-Springen nacheinander auszuschreiben – jeweils mit klarer Überschrift (`1. Strophe`, `3. Strophe` …) über dem System. Der aktive Modus ist am geschlossenen Button an `· ↓` erkennbar; deine eigenen Bleistift-Notizen erscheinen automatisch in jedem Durchlauf am passenden Takt.
+- **Strophen & Wiederholungen ausrollen:** Tippe bei mehrstrophigen Liedern oder Stücken mit **1./2. Haus** in der Leiste auf **Alle** (bzw. **Str. …** oder **1./2.**):
+  - Wähle bei mehreren Strophen beliebige Strophen einzeln oder kombiniert aus (gemeinsame Refrains bleiben automatisch sichtbar).
+  - Aktiviere **Strophen hintereinander** (bei einstrophigen oder instrumentalen 1./2.-Haus-Stücken **Wiederholung ausrollen**), um alle Durchläufe ohne Zurückspringen nacheinander auszuschreiben – jeweils mit klarer Überschrift (`1. Strophe` / `2. Strophe` bzw. `1. Durchlauf` / `2. Durchlauf`) über dem System. Der aktive Modus ist am geschlossenen Button an `· ↓` erkennbar; Schlüsselwechsel im wiederholten Block werden automatisch wiederhergestellt und deine Bleistift-Stempel erscheinen jeweils im passenden Durchlauf (1. Haus nur im 1., 2. Haus nur im 2. Durchlauf).
 
-> **Wann ist „Strophen hintereinander“ nicht verfügbar?**  
-> Das Ausrollen funktioniert zuverlässig für Lieder mit mindestens zwei gewählten Strophen – sowohl mit einfachen Wiederholungszeichen (`|: ... :|`, inkl. Vorspiel, Nachspiel und Refrain) als auch für mehrstrophige Blätter ohne Wiederholungszeichen. Bei komplexen Sprungzeichen (**Volta-Klammern 1./2. Haus**, **Da Capo / D.C.**, **Dal Segno / D.S.**, **Coda**, **Fine**, verschachtelten Wiederholungen) oder sehr langen Stücken (über **240 ausgerollte Takte**) bleibt der Schalter bewusst deaktiviert, damit niemals fehlerhafte Noten entstehen. Die Einstellung für den Notenständer bleibt dennoch für andere Stücke gespeichert.
+> **Wann ist das Ausrollen nicht verfügbar?**  
+> Das Ausrollen funktioniert zuverlässig für Lieder mit mindestens zwei gewählten Strophen (mit einfachen `|: ... :|`-Blöcken oder ohne Wiederholungszeichen) **sowie** für einfache 2-Durchlauf-Wiederholungen mit **1. und 2. Haus** (auch bei ungleich langen Häusern, Vorspiel, Nachspiel und ausgeblendetem Text). Bei komplexen Sprungzeichen (**Da Capo / D.C.**, **Dal Segno / D.S.**, **Coda**, **Fine**, **3+ Häusern** oder Mehrfach-Klammern wie `1., 2.`, verschachtelten Wiederholungen, mehr als 2 Strophen in einem 1./2.-Haus-Block) oder sehr langen Stücken (über **240 ausgerollte Takte**) bleibt der Schalter bewusst deaktiviert, damit niemals fehlerhafte Noten entstehen. Die Einstellung für den Notenständer bleibt dennoch für andere Stücke gespeichert.
 
 ---
 
@@ -111,7 +111,7 @@ Tippe in der Partitur oben rechts auf **Mehr → Drucken / PDF**. Chorraum setzt
 
 - **Notengröße:** 4 feste Stufen (**Kompakt**, **Normal**, **Groß**, **Sehr groß**).
 - **Format:** **A4 Hochformat** oder **A4 Querformat**. Die geschätzte **Seitenzahl** aktualisiert sich vorab live.
-- **Liedtexte, Strophen & Ausrollen:** Wähle **Liedtexte drucken**, filtere bei Bedarf Strophen und schalte optional **Strophen hintereinander** ein. Die Druck-Einstellung wird **getrennt** vom Notenständer gespeichert, damit du am Tablet hintereinander lesen kannst, ohne beim Drucken versehentlich mehr Papier zu verbrauchen.
+- **Liedtexte, Strophen & Ausrollen:** Wähle **Liedtexte drucken**, filtere bei Bedarf Strophen und schalte optional **Strophen hintereinander** (bzw. bei einstrophigen oder textlosen 1./2.-Haus-Stücken **Wiederholung ausrollen**) ein. Die Druck-Einstellung wird **getrennt** vom Notenständer gespeichert, damit du am Tablet hintereinander lesen kannst, ohne beim Drucken versehentlich mehr Papier zu verbrauchen.
 - **Proben-Notizen drucken:** Druckt alle gesetzten Stempel (`↑`, `↓`, `—`, `//`, `!`, `*`, `◎`), Atemzeichen (`V`) und Kurz-Notizen direkt in klarem Schwarz an den passenden Noten im Notenblatt mit – auch bei ausgerollten Strophen. Zusätzlich hängt Chorraum deine Takt-Notizen, Lesezeichen und Noten-Kurztexte übersichtlich sortiert als Textanhang an (ohne die kurzen Einzel-Stempel doppelt aufzulisten). Ist *Strophen hintereinander* aktiv, zeigt der Anhang automatisch die abgedruckten Taktnummern (z. B. `Takt 2, 10 · Leise`) samt kurzem Hinweis.
 - **Als PDF speichern:** Am Computer im Druckdialog *„Als PDF sichern“* wählen; auf iPhone und iPad im Druckdialog über das Teilen-Symbol *„PDF“* sichern oder teilen.
 
@@ -144,7 +144,7 @@ Für schnelle Eintragungen während der Probe brauchst du den Noten-Editor nicht
 - **Reiter „Text“:**
   - Tippe Silben unter jede Note; mit `Tab` und `Shift + Tab` (sowie `Enter`/`Leertaste`) springst du flüssig über Pausen und Taktgrenzen hinweg zur nächsten bzw. vorherigen Note.
   - Über die Strophen-Auswahl ergänzt du weitere Strophen (Strophe 2, 3 …). **Praxis-Tipp:** Schreibe Strophennummern bei Bedarf direkt an den Anfang der ersten Silbe (z. B. `1. Still` / `2. Hell`), dann stehen sie im Notenbild exakt vor jeder Zeile.
-- **Reiter „Vortrag“:** Haltebogen, Bindebogen, Wiederholungszeichen (`|: Anfang` / `Ende :|`), Fermate, Dynamik (`pp` bis `ff`) und Gabeln (`<` / `>`).
+- **Reiter „Vortrag“:** Haltebogen, Bindebogen, Wiederholungszeichen (`|: Anfang` / `Ende :|`), **1. Haus** und **2. Haus** (Wiederholungsklammern – für mehrtaktige Häuser einfach alle zugehörigen Takte nacheinander markieren und am letzten Takt des 1. Hauses **Ende :|** setzen; alles wird synchron über alle Chorstimmen geschrieben und beim Abspielen, Audio-Export und Ausrollen automatisch berücksichtigt), Fermate, Dynamik (`pp` bis `ff`) und Gabeln (`<` / `>`).
 - **Reiter „Notizen“:** Setze **Atemzeichen** (`V`), benannte **Lesezeichen** (`◆`) oder **Taktnotizen** und lösche vorhandene Taktnotizen per **Notiz löschen** (notengenaue Kurz-Notizen und Stempel bleiben dabei unberührt). Alle Änderungen liegen im **Rückgängig**-Verlauf (bis 80 Schritte) und werden erst mit **Fertig** übernommen (`×` fragt bei ungesicherten Änderungen nach).
 
 ---
@@ -189,7 +189,8 @@ In der öffentlichen Web-Version (GitHub Pages) ist aus Datenschutzgründen kein
 
 | Symbol | Bedeutung |
 | :--- | :--- |
-| `· ↓` | **Strophen hintereinander** ist im Notenständer aktiv |
+| `· ↓` | **Strophen hintereinander** / **Wiederholung ausrollen** ist im Notenständer aktiv |
+| `1./2.` | Ausrollbare **1./2.-Haus-Wiederholung** (bei einstrophigen/textlosen Stücken im Notenständer) |
 | `↻` | **Abschnitt wiederholen** (Endlos-Schleife) ist aktiv |
 | `‹ 1/2 ›` | **Vorheriges / nächstes Stück** innerhalb der geöffneten Auftrittsmappe |
 | `×` an der Takt-Pille | Aktiven Takt-Bereich und Loop mit einem Tipp zurücksetzen |

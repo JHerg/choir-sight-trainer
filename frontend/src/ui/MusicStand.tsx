@@ -70,10 +70,12 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
   const activeVerses=canFilterVerses?normalizeVerses(verses,availableVerses):null
   const unrollPref=standPref.value.unrollVerses
   const unrollCap=useMemo(
-    ()=>canFilterVerses && sourceXml ? canUnrollScore(sourceXml,activeVerses) : undefined,
-    [canFilterVerses,sourceXml,activeVerses],
+    ()=>sourceXml ? canUnrollScore(sourceXml,canFilterVerses?activeVerses:null) : undefined,
+    [sourceXml,canFilterVerses,activeVerses],
   )
-  const unrollActive=!!(unrollPref && canFilterVerses && sourceXml && unrollCap?.supported)
+  const canVoltaUnroll=!canFilterVerses && !!(unrollCap?.supported && unrollCap.hasVolta)
+  const showStructureBtn=canFilterVerses || canVoltaUnroll
+  const unrollActive=!!(unrollPref && sourceXml && unrollCap?.supported && (canFilterVerses || unrollCap.hasVolta))
   const soActive=standOptions?.active
   const soAll=standOptions?.all
   const soLayout=standOptions?.layout
@@ -85,7 +87,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
   const rendered=useMemo(()=>{
     if (!unrollActive || !sourceXml) return {xml,marks,measureMap:undefined as number[]|undefined}
     try {
-      const res=unrollScoreXml(sourceXml,activeVerses)
+      const res=unrollScoreXml(sourceXml,canFilterVerses?activeVerses:null)
       if (!res.unrolled) return {xml,marks,measureMap:undefined as number[]|undefined}
       const ensemble=readEnsemble(res.xml,{
         active:soActive,
@@ -96,7 +98,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
         octave:soOctave,
         hints:soHints,
         scan:soScan,
-        showLyrics:true,
+        showLyrics,
         verses:null,
       })
       return {
@@ -107,8 +109,8 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
     } catch {
       return {xml,marks,measureMap:undefined as number[]|undefined}
     }
-  },[unrollActive,sourceXml,activeVerses,soActive,soAll,soLayout,soTranspose,soVoice,soOctave,soHints,soScan,xml,marks])
-  useEffect(()=>{ if (!hud || !canFilterVerses) setVerseOpen(false) },[hud,canFilterVerses])
+  },[unrollActive,sourceXml,canFilterVerses,activeVerses,soActive,soAll,soLayout,soTranspose,soVoice,soOctave,soHints,soScan,showLyrics,xml,marks])
+  useEffect(()=>{ if (!hud || !showStructureBtn) setVerseOpen(false) },[hud,showStructureBtn])
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
   const fullscreenSupported=typeof document!=='undefined' && !!document.fullscreenEnabled
@@ -326,32 +328,34 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
           </div>
         </div>
         {showCoach && <div className="stand-coach" role="status">Rand tippen: blättern · Mitte: Leiste</div>}
-        {hud && verseOpen && canFilterVerses && (
-          <div className="stand-verse-popover" role="group" aria-label="Strophen filtern"
+        {hud && verseOpen && showStructureBtn && (
+          <div className="stand-verse-popover" role="group" aria-label={canFilterVerses?'Strophen filtern':'Wiederholung ausrollen'}
             onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
-            <div className="stand-verse-row">
-              <span className="stand-verse-heading">
-                Strophen{isSetlistOverride ? ' · diese Probe' : ''}
-              </span>
-              <div className="verse-pills">
-                <button type="button" aria-pressed={activeVerses===null}
-                  onClick={()=>onChangeVerses(null)}>Alle</button>
-                {availableVerses.map(v=>(
-                  <button key={v} type="button" aria-label={'Strophe '+v}
-                    aria-pressed={activeVerses!==null && activeVerses.includes(v)}
-                    onClick={()=>onChangeVerses(toggleVerse(activeVerses,v,availableVerses))}>
-                    {v}
-                  </button>
-                ))}
+            {canFilterVerses && availableVerses && onChangeVerses && (
+              <div className="stand-verse-row">
+                <span className="stand-verse-heading">
+                  Strophen{isSetlistOverride ? ' · diese Probe' : ''}
+                </span>
+                <div className="verse-pills">
+                  <button type="button" aria-pressed={activeVerses===null}
+                    onClick={()=>onChangeVerses(null)}>Alle</button>
+                  {availableVerses.map(v=>(
+                    <button key={v} type="button" aria-label={'Strophe '+v}
+                      aria-pressed={activeVerses!==null && activeVerses.includes(v)}
+                      onClick={()=>onChangeVerses(toggleVerse(activeVerses,v,availableVerses))}>
+                      {v}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             {sourceXml && (
               <div className="stand-unroll-box">
                 <button type="button" className="stand-unroll-row" role="switch"
                   aria-checked={unrollActive}
                   disabled={!unrollCap?.supported}
                   onClick={()=>{dismissHint();standPref.change({unrollVerses:!unrollPref})}}>
-                  <span>Strophen hintereinander</span>
+                  <span>{canFilterVerses?'Strophen hintereinander':'Wiederholung ausrollen'}</span>
                   <span className="switch"/>
                 </button>
                 {!unrollCap?.supported && unrollCap?.reason && (
@@ -396,13 +400,15 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
                 <Plus size={18}/>
               </button>
             </div>
-            {canFilterVerses && (
+            {showStructureBtn && (
               <button type="button" className="stand-verse-btn" aria-expanded={verseOpen} aria-haspopup="true"
-                aria-label={'Strophen: '+formatVerseSummary(activeVerses)+(unrollActive?', hintereinander':'')}
+                aria-label={canFilterVerses
+                  ? ('Strophen: '+formatVerseSummary(activeVerses)+(unrollActive?', hintereinander':''))
+                  : ('Wiederholung 1./2. Haus'+(unrollActive?', ausgerollt':''))}
                 data-active={activeVerses!==null || unrollActive || undefined}
                 onClick={()=>{dismissHint();setVerseOpen(v=>!v)}}>
                 <ListMusic size={18}/>
-                <span className="stand-verse-text">{formatVerseSummary(activeVerses)}</span>
+                <span className="stand-verse-text">{canFilterVerses?formatVerseSummary(activeVerses):'1./2.'}</span>
                 {unrollActive && <span className="stand-verse-unroll" aria-hidden="true">· ↓</span>}
               </button>
             )}

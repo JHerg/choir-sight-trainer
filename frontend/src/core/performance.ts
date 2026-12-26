@@ -22,18 +22,68 @@ export function clampMeasureRange(from: number, to: number | undefined, barCount
   return { from: safeFrom, to: safeTo, isPartial: safeFrom > 1 || safeTo < max }
 }
 
+interface SimpleVolta {
+  e1Start: number
+  e1End: number
+  e2Start: number
+  e2End: number
+}
+
+function matchSimpleVolta(bars: Bar[], m: number, to: number): SimpleVolta | undefined {
+  const first = bars[m - 1]
+  if (!first?.ending || first.ending.number !== 1 || !first.ending.start) return undefined
+  let e1End = m
+  while (e1End + 1 <= to) {
+    const next = bars[e1End]!
+    if (next.ending?.number !== 1 || next.ending.start) break
+    e1End++
+  }
+  if (!bars[e1End - 1]!.backward) return undefined
+  for (let k = m; k <= e1End; k++) {
+    if (bars[k - 1]!.forward) return undefined
+    if (k < e1End && bars[k - 1]!.backward) return undefined
+  }
+  const e2Start = e1End + 1
+  if (e2Start > to) return undefined
+  const second = bars[e2Start - 1]
+  if (!second?.ending || second.ending.number !== 2 || !second.ending.start) return undefined
+  let e2End = e2Start
+  while (e2End + 1 <= to) {
+    const next = bars[e2End]!
+    if (next.ending?.number !== 2 || next.ending.start) break
+    e2End++
+  }
+  for (let k = e2Start; k <= e2End; k++) {
+    if (bars[k - 1]!.forward || bars[k - 1]!.backward) return undefined
+  }
+  return { e1Start: m, e1End, e2Start, e2End }
+}
+
 // Every closing bar contributes one copy of its written section. Never
 // interpret a repeat in an already copied section or trust a file's times.
-function route(bars:Bar[],from:number,to:number,ignoreRepeats=false) {
+export function route(bars:Bar[],from:number,to:number,ignoreRepeats=false) {
   const order:number[]=[]
   if (ignoreRepeats) {
     for (let m=from;m<=to;m++) order.push(m)
     return order
   }
+  const hasComplex = bars.slice(from - 1, to).some(b => b.complexEnding)
   let start=from
   for (let m=from;m<=to;m++) {
     const bar=bars[m-1]!
     if (bar.forward) start=m
+    if (!hasComplex) {
+      const volta = matchSimpleVolta(bars, m, to)
+      if (volta && start <= volta.e1Start) {
+        // Pass 1 finishes with ending 1, then Pass 2 replays body (skipping ending 1) into ending 2.
+        for (let k = volta.e1Start; k <= volta.e1End; k++) order.push(k)
+        for (let k = start; k < volta.e1Start; k++) order.push(k)
+        for (let k = volta.e2Start; k <= volta.e2End; k++) order.push(k)
+        m = volta.e2End
+        start = volta.e2End + 1
+        continue
+      }
+    }
     order.push(m)
     if (bar.backward) {
       for (let again=start;again<=m;again++) order.push(again)
@@ -79,7 +129,7 @@ export function planPerformance(
   const range=clampMeasureRange(from,to,score.bars.length)
   const skipRepeats=options?.ignoreRepeats ?? range.isPartial
   const written=score.tracks.map(track=>visualNotes(track.notes))
-  const repeats=!skipRepeats && score.bars.some(b=>b.backward)
+  const repeats=!skipRepeats && score.bars.some(b=>b.backward || b.ending)
   const marked=written.some(notes=>notes.some(n=>n.dynamic||n.wedges||n.fermata||n.tieStart))
   if (!repeats && !marked) return !range.isPartial?score:excerpt(score,range.from,range.to)
   // Simultaneous fermatas in different parts stretch the ensemble only once.
@@ -169,7 +219,7 @@ export function barPreviewPlan(xml:string,track:string,measure:number,options:{c
     const normalized=completeChoir(xml)
     const score=readEnsemble(normalized,{active:track,all:false,scan:options.scan,editing:true,octave:'strict'})
     if (measure<1 || measure>score.bars.length) return undefined
-    const straight={...score,bars:score.bars.map(b=>({...b,forward:false,backward:false}))}
+    const straight={...score,bars:score.bars.map(b=>({...b,forward:false,backward:false,ending:undefined}))}
     const phrase=planPerformance(straight,true,measure,measure)
     const tracks=options.choir && phrase.tracks.length>1
       ? phrase.tracks

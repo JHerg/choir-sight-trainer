@@ -50,11 +50,13 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
   const [localVerses,setLocalVerses]=useState<number[]|null>(()=>normalizeVerses(selection.verses,available))
   const verses=onChangeVerses?normalizeVerses(selection.verses,available):localVerses
   const [lyrics,setLyrics]=useState(selection.showLyrics!==false)
+  const hasMultiVerses=lyrics && available.length>=2
   const unrollCap=useMemo(
-    ()=>lyrics && available.length>=2 ? canUnrollScore(piece.xml,verses) : undefined,
-    [lyrics,available.length,piece.xml,verses],
+    ()=>canUnrollScore(piece.xml,hasMultiVerses?verses:null),
+    [piece.xml,hasMultiVerses,verses],
   )
-  const unrollActive=!!(lyrics && unrollVerses && unrollCap?.supported)
+  const canVoltaUnroll=!hasMultiVerses && !!(unrollCap.supported && unrollCap.hasVolta)
+  const unrollActive=!!(unrollVerses && unrollCap.supported && (hasMultiVerses || unrollCap.hasVolta))
   const [notes,setNotes]=useState(false)
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
   const [pageCount,setPageCount]=useState<number>()
@@ -66,8 +68,8 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
     onChangeVerses?.(normalized)
   }
   const unrolled=useMemo(
-    ()=>unrollActive ? unrollScoreXml(piece.xml,verses) : undefined,
-    [unrollActive,piece.xml,verses],
+    ()=>unrollActive ? unrollScoreXml(piece.xml,hasMultiVerses?verses:null) : undefined,
+    [unrollActive,piece.xml,hasMultiVerses,verses],
   )
   const score=useMemo(()=>{
     const source=unrolled?.unrolled ? unrolled.xml : piece.xml
@@ -174,7 +176,7 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
     <button type="button" className="wake-row" role="switch" aria-checked={lyrics} onClick={()=>setLyrics(!lyrics)}>
       Liedtexte drucken<span className="switch"/>
     </button>
-    {lyrics && available.length>=2 && <div className="print-group">
+    {hasMultiVerses && <div className="print-group">
       <span className="print-label" id="print-verses-label">
         Strophen{isSetlistOverride ? ' · Mappe' : ''}
       </span>
@@ -190,14 +192,19 @@ export function PrintOptions({piece,marks,selection,availableVerses,isSetlistOve
       </div>
       <button type="button" className="wake-row" role="switch"
         aria-checked={unrollActive}
-        disabled={!unrollCap?.supported}
+        disabled={!unrollCap.supported}
         onClick={()=>printPref.change({unrollVerses:!unrollVerses})}>
         Strophen hintereinander<span className="switch"/>
       </button>
-      {!unrollCap?.supported && unrollCap?.reason && (
+      {!unrollCap.supported && unrollCap.reason && (
         <p className="print-tip">{unrollReasonLabel(unrollCap.reason)}</p>
       )}
     </div>}
+    {canVoltaUnroll && <button type="button" className="wake-row" role="switch"
+      aria-checked={unrollActive}
+      onClick={()=>printPref.change({unrollVerses:!unrollVerses})}>
+      Wiederholung ausrollen<span className="switch"/>
+    </button>}
     <button type="button" className="wake-row" role="switch" aria-checked={notes} onClick={()=>setNotes(!notes)}>
       Proben-Notizen drucken<span className="switch"/>
     </button>

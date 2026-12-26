@@ -1,5 +1,5 @@
 import type { Selection } from './editor'
-import { musicTree, type XmlElement as Node } from './musicXmlParser'
+import { musicTree, parseSimpleEndingNumber, type XmlElement as Node } from './musicXmlParser'
 
 const {parse,children,attr,field,build,text}=musicTree
 export const dynamics=['pp','p','mp','mf','f','ff'] as const
@@ -7,7 +7,7 @@ export type Dynamic=typeof dynamics[number]
 type Wedge='crescendo'|'diminuendo'
 type Link='tie'|'slur'|'wedge'
 type Repeat='forward'|'backward'
-export type Expression=Dynamic|Wedge|Repeat|'tie'|'slur'|'fermata'
+export type Expression=Dynamic|Wedge|Repeat|'ending1'|'ending2'|'tie'|'slur'|'fermata'
 type Lane=ReturnType<typeof musicTree.lanes>[number]
 type Point={note:Node[],bar:Node[],measure:number,index:number,directions:Node[]}
 type Pair={from:Point,to:Point,kind:Link,start:Node,stop:Node,number:string}
@@ -178,13 +178,95 @@ function repeat(bar:Node[],side:Repeat,enable:boolean) {
   } else if (!content.length) drop(bar,node)
 }
 
+export function readPartEndingMembership(partMeasures:Node[]):Array<1|2|undefined> {
+  const membership:Array<1|2|undefined>=new Array(partMeasures.length).fill(undefined)
+  let open:1|2|undefined
+  for (let m=0;m<partMeasures.length;m++) {
+    const row=children([partMeasures[m]!],'measure')
+    let started:1|2|undefined
+    let ended:1|2|undefined
+    for (const item of row) {
+      if (!item.barline) continue
+      for (const child of children([item],'barline')) {
+        if (!child.ending) continue
+        const parsed=parseSimpleEndingNumber(attr(child,'number'))
+        if (parsed.complex || !parsed.num) continue
+        const kind=attr(child,'type')
+        if (kind==='start') { started=parsed.num; open=parsed.num }
+        else if (kind==='stop' || kind==='discontinue') { ended=parsed.num; if (open===parsed.num) open=undefined }
+      }
+    }
+    membership[m]=started ?? ended ?? open
+  }
+  return membership
+}
+
+function ensureBarline(bar:Node[],location:'left'|'right'):Node[] {
+  let node=bar.find(n=>n.barline && (attr(n,'location')||'right')===location)
+  if (!node) {
+    node={barline:[],':@':{'@_location':location}}
+    if (location==='left') bar.unshift(node)
+    else bar.push(node)
+  }
+  return children([node],'barline')
+}
+
+export function normalizePartEndings(part:Node,customMembership?:Array<1|2|undefined>) {
+  const partMeasures=children([part],'part').filter(n=>n.measure)
+  const membership=customMembership ?? readPartEndingMembership(partMeasures)
+  // Strip existing simple 1/2 ending tags without touching repeat or bar-style nodes.
+  for (const mNode of partMeasures) {
+    const row=children([mNode],'measure')
+    for (let i=row.length-1;i>=0;i--) {
+      const item=row[i]!
+      if (!item.barline) continue
+      const content=children([item],'barline')
+      for (let j=content.length-1;j>=0;j--) {
+        const child=content[j]!
+        if (!child.ending) continue
+        const parsed=parseSimpleEndingNumber(attr(child,'number'))
+        if (!parsed.complex && parsed.num) content.splice(j,1)
+      }
+      if (!content.length) row.splice(i,1)
+    }
+  }
+  // Write clean start/stop/discontinue tags only at the boundaries of contiguous runs.
+  let m=0
+  while (m<partMeasures.length) {
+    const num=membership[m]
+    if (num!==1 && num!==2) { m++; continue }
+    let end=m
+    while (end+1<partMeasures.length && membership[end+1]===num) end++
+    const leftBarline=ensureBarline(children([partMeasures[m]!],'measure'),'left')
+    const leftRepeatIdx=leftBarline.findIndex(n=>n.repeat)
+    const startTag:Node={ending:[],':@':{'@_number':String(num),'@_type':'start'}}
+    if (leftRepeatIdx>=0) leftBarline.splice(leftRepeatIdx,0,startTag)
+    else leftBarline.push(startTag)
+
+    const rightBarline=ensureBarline(children([partMeasures[end]!],'measure'),'right')
+    const rightRepeatIdx=rightBarline.findIndex(n=>n.repeat)
+    const endType=num===1?'stop':'discontinue'
+    const endTag:Node={ending:[],':@':{'@_number':String(num),'@_type':endType}}
+    if (rightRepeatIdx>=0) rightBarline.splice(rightRepeatIdx,0,endTag)
+    else rightBarline.push(endTag)
+
+    m=end+1
+  }
+}
+
+export function normalizeScoreEndings(root:Node[]) {
+  const parts=children(root,'score-partwise').filter(n=>n.part)
+  for (const part of parts) normalizePartEndings(part)
+}
+
 function open(xml:string,at:Selection) {
   const root=parse(xml)
   const score=children(root,'score-partwise')
   const lane=musicTree.lanes(score,at.track).find(l=>l.id===at.track)
   if (!lane) throw Error('Stimme nicht gefunden.')
-  const bars=score.filter(n=>n.part).map(part=>children([part],'part').filter(n=>n.measure)[at.measure-1])
-    .filter((n):n is Node=>!!n).map(n=>children([n],'measure'))
+  const parts=score.filter(n=>n.part)
+  const partMeasuresList=parts.map(part=>children([part],'part').filter(n=>n.measure))
+  const bars=partMeasuresList.map(ms=>ms[at.measure-1]).filter((n):n is Node=>!!n).map(n=>children([n],'measure'))
   const all=points(root,lane)
   const i=all.findIndex(p=>p.measure===at.measure && p.index===at.index)
   const here=all[i]
@@ -194,11 +276,13 @@ function open(xml:string,at:Selection) {
   const dynamic=here?.directions.find(d=>directionType(d).some(n=>n.dynamics))
   const fermata=here && notation(here).find(n=>n.fermata)
   const has=(side:Repeat)=>bars.some(bar=>hasRepeat(bar,side))
-  return {root,here,all,links,starting,targets,dynamic,fermata,bars,has}
+  const refMeasures=partMeasuresList[lane.partIndex] ?? partMeasuresList[0] ?? []
+  const endings=readPartEndingMembership(refMeasures)
+  return {root,parts,partMeasuresList,here,all,links,starting,targets,dynamic,fermata,bars,has,endings}
 }
 
 export function expressionAt(xml:string,at:Selection) {
-  const {here,starting,targets,all,links,has}=open(xml,at)
+  const {partMeasuresList,here,starting,targets,all,links,has,endings}=open(xml,at)
   const span=starting('wedge')
   const slurSpan=starting('slur')
   const tieSpan=starting('tie')
@@ -219,12 +303,23 @@ export function expressionAt(xml:string,at:Selection) {
     to:l.to.measure===at.measure?l.to.index:null,
     kind:l.kind==='wedge'?attr(wedge(l.start)!,'type') as Wedge:l.kind,
   }))
+  const idx=at.measure-1
+  const ending=endings[idx]
+  const endingStart=ending!==undefined && (idx===0 || endings[idx-1]!==ending)
+  const endingEnd=ending!==undefined && (idx===endings.length-1 || endings[idx+1]!==ending)
+  let ending1MissingRepeat=false
+  if (ending===1) {
+    let runEnd=idx
+    while (runEnd+1<endings.length && endings[runEnd+1]===1) runEnd++
+    ending1MissingRepeat=!partMeasuresList.some(ms=>ms[runEnd] && hasRepeat(children([ms[runEnd]!],'measure'),'backward'))
+  }
   return {
     symbols,spans,
     tie:!!tieSpan,canTie:!!tieSpan || samePitchNext,samePitchNext,
     slur:!!slurSpan,slurEnd:slurSpan?targets.indexOf(slurSpan.to)+1:1,
     fermata:!!symbols[at.index]?.fermata,
     forward:has('forward'),backward:has('backward'),
+    ending,endingStart,endingEnd,ending1MissingRepeat,
     dynamic:symbols[at.index]?.dynamic,
     wedge:span && attr(wedge(span.start)!,'type'),end:span?targets.indexOf(span.to)+1:1,
     targets:targets.map(p=>'T'+p.measure+' · Note '+(p.index+1)),
@@ -232,10 +327,23 @@ export function expressionAt(xml:string,at:Selection) {
 }
 
 export function changeExpression(xml:string,at:Selection,kind:Expression,target=1) {
-  const {root,here,all,links,starting,targets,dynamic,fermata,bars,has}=open(xml,at)
+  const {root,parts,here,all,links,starting,targets,dynamic,fermata,bars,has,endings}=open(xml,at)
   if (kind==='forward'||kind==='backward') {
     const enable=!has(kind)
     for (const bar of bars) repeat(bar,kind,enable)
+    return build(root)
+  }
+  if (kind==='ending1'||kind==='ending2') {
+    const num:1|2=kind==='ending1'?1:2
+    const idx=at.measure-1
+    const nextEndings=[...endings]
+    nextEndings[idx]=nextEndings[idx]===num?undefined:num
+    for (const part of parts) {
+      const len=children([part],'part').filter(n=>n.measure).length
+      const sized=nextEndings.slice(0,len)
+      while (sized.length<len) sized.push(undefined)
+      normalizePartEndings(part,sized)
+    }
     return build(root)
   }
   if (!here) throw Error('Bitte eine Note oder Pause auswählen.')

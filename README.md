@@ -5,7 +5,7 @@
 Alle Audio-, Stimm-, Mixer- und Bewertungsfunktionen laufen zu **100 % lokal im Browser** – ohne Benutzerkonto, ohne Cloud und ohne KI-API im Live-Betrieb.
 
 - **Direkt ausprobieren (GitHub Pages):** [https://jherg.github.io/choir-sight-trainer/](https://jherg.github.io/choir-sight-trainer/)
-- **Aktuelle Version:** `1.18.0`
+- **Aktuelle Version:** `1.19.0`
 
 ---
 

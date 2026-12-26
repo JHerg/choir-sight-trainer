@@ -1,7 +1,16 @@
 export type CountMode = 'off' | 'quarter' | 'eighth'
+export type VoltaNumber = 1 | 2
+export interface BarEnding {
+  number: VoltaNumber
+  start?: boolean
+  stop?: boolean
+  discontinue?: boolean
+}
 export interface Bar {
   forward?:boolean
   backward?:boolean
+  ending?:BarEnding
+  complexEnding?:boolean
   pauses?:{at:number,extra:number}[]
   writtenBeats?:number
   start: number

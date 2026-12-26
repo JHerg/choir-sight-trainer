@@ -1,4 +1,5 @@
 import { XMLBuilder, XMLParser, XMLValidator } from 'fast-xml-parser'
+import { parseSimpleEndingNumber } from './musicXmlParser'
 import type { ScoreAnnotation } from './types'
 import { filterPartMeasures, listScoreVerses, normalizeVerses, type XmlNode } from './verseFilter'
 
@@ -21,6 +22,7 @@ export interface UnrollCapability {
   verses: number[]
   estimatedMeasures: number
   hasRepeats: boolean
+  hasVolta?: boolean
 }
 
 export interface UnrollPassStart {
@@ -98,7 +100,21 @@ function lyricNumber(lyric: XmlNode): number | undefined {
 interface RepeatFlags {
   forward: boolean[]
   backward: boolean[]
+  ending: Array<1 | 2 | undefined>
+  endingStart: Array<1 | 2 | undefined>
+  endingStop: Array<1 | 2 | undefined>
   hasAny: boolean
+  hasAnyEnding: boolean
+  hasComplexEnding: boolean
+}
+
+interface VoltaRange {
+  bodyStart: number
+  bodyEnd: number
+  ending1Start: number
+  ending1End: number
+  ending2Start: number
+  ending2End: number
 }
 
 interface Segment {
@@ -106,11 +122,13 @@ interface Segment {
   end: number
   repeated: boolean
   syntheticWholePiece?: boolean
+  volta?: VoltaRange
 }
 
 interface PlanStep {
   origIdx: number
   verse: number | null
+  rehearsalLabel?: string
   unrolled: boolean
   syntheticWholePiece: boolean
   passIndex: number
@@ -128,6 +146,7 @@ interface AnalyzedScore {
   effectiveVerses: number[]
   availableVerses: number[]
   hasRepeats: boolean
+  hasVolta: boolean
   steps: PlanStep[]
   unrolledCount: number
 }
@@ -139,7 +158,10 @@ function inspectComplexJumps(partMeasures: XmlNode[][]): UnrollUnsupportedReason
         if (item.barline) {
           const children = childrenOf([item], 'barline')
           for (const child of children) {
-            if (child.ending) return 'volta_ending'
+            if (child.ending) {
+              const parsed = parseSimpleEndingNumber(attrOf(child, 'number'))
+              if (parsed.complex || !parsed.num) return 'volta_ending'
+            }
             if (child.repeat) {
               const rawTimes = attrOf(child, 'times')
               if (rawTimes !== undefined) {
@@ -199,30 +221,74 @@ function inspectComplexJumps(partMeasures: XmlNode[][]): UnrollUnsupportedReason
 function extractRepeatFlags(measures: XmlNode[]): RepeatFlags {
   const forward = new Array<boolean>(measures.length).fill(false)
   const backward = new Array<boolean>(measures.length).fill(false)
+  const ending = new Array<1 | 2 | undefined>(measures.length).fill(undefined)
+  const endingStart = new Array<1 | 2 | undefined>(measures.length).fill(undefined)
+  const endingStop = new Array<1 | 2 | undefined>(measures.length).fill(undefined)
   let hasAny = false
+  let hasAnyEnding = false
+  let hasComplexEnding = false
+  let openEnding: 1 | 2 | undefined
+
   for (let m = 0; m < measures.length; m++) {
+    const entering = openEnding
     for (const item of childrenOf([measures[m]!], 'measure')) {
       if (!item.barline) continue
       for (const child of childrenOf([item], 'barline')) {
-        if (!child.repeat) continue
-        const dir = attrOf(child, 'direction')
-        if (dir === 'forward') {
-          forward[m] = true
-          hasAny = true
-        } else if (dir === 'backward') {
-          backward[m] = true
-          hasAny = true
+        if (child.repeat) {
+          const dir = attrOf(child, 'direction')
+          if (dir === 'forward') {
+            forward[m] = true
+            hasAny = true
+          } else if (dir === 'backward') {
+            backward[m] = true
+            hasAny = true
+          }
+        }
+        if (child.ending) {
+          hasAnyEnding = true
+          const parsed = parseSimpleEndingNumber(attrOf(child, 'number'))
+          const kind = attrOf(child, 'type')
+          if (parsed.complex || !parsed.num) {
+            hasComplexEnding = true
+            continue
+          }
+          const num = parsed.num
+          if (kind === 'start') {
+            if (openEnding !== undefined || endingStart[m] !== undefined) hasComplexEnding = true
+            endingStart[m] = num
+            ending[m] = num
+            openEnding = num
+          } else if (kind === 'stop' || kind === 'discontinue') {
+            if (openEnding !== num || endingStop[m] !== undefined) hasComplexEnding = true
+            endingStop[m] = num
+            ending[m] = num
+            openEnding = undefined
+          } else {
+            hasComplexEnding = true
+          }
         }
       }
     }
+    if (ending[m] === undefined && entering !== undefined) {
+      ending[m] = entering
+    }
   }
-  return { forward, backward, hasAny }
+  if (openEnding !== undefined) hasComplexEnding = true
+  return { forward, backward, ending, endingStart, endingStop, hasAny, hasAnyEnding, hasComplexEnding }
 }
 
 function sameRepeatFlags(a: RepeatFlags, b: RepeatFlags): boolean {
   if (a.forward.length !== b.forward.length) return false
   for (let i = 0; i < a.forward.length; i++) {
-    if (a.forward[i] !== b.forward[i] || a.backward[i] !== b.backward[i]) return false
+    if (
+      a.forward[i] !== b.forward[i] ||
+      a.backward[i] !== b.backward[i] ||
+      a.ending[i] !== b.ending[i] ||
+      a.endingStart[i] !== b.endingStart[i] ||
+      a.endingStop[i] !== b.endingStop[i]
+    ) {
+      return false
+    }
   }
   return true
 }
@@ -269,52 +335,45 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
   const effectiveVerses = normalized ?? availableVerses
 
   const allFlags = partMeasures.map(extractRepeatFlags)
-  const repeatingParts = allFlags.filter(f => f.hasAny)
-  const hasRepeats = repeatingParts.length > 0
+  const repeatingParts = allFlags.filter(f => f.hasAny || f.hasAnyEnding)
+  const hasRepeats = allFlags.some(f => f.hasAny)
+  const hasAnyEnding = allFlags.some(f => f.hasAnyEnding)
 
-  if (effectiveVerses.length < 2) {
-    return {
-      ok: false,
-      capability: {
-        supported: false,
-        reason: 'too_few_verses',
-        verses: effectiveVerses,
-        estimatedMeasures: measureCount,
-        hasRepeats,
-      },
-    }
+  const fail = (reason: UnrollUnsupportedReason, estimated = measureCount, hasVolta = false) => ({
+    ok: false as const,
+    capability: {
+      supported: false,
+      reason,
+      verses: effectiveVerses,
+      estimatedMeasures: estimated,
+      hasRepeats,
+      hasVolta,
+    },
+  })
+
+  if (allFlags.some(f => f.hasComplexEnding)) {
+    return fail('volta_ending')
   }
 
   const complexReason = inspectComplexJumps(partMeasures)
   if (complexReason) {
-    return {
-      ok: false,
-      capability: {
-        supported: false,
-        reason: complexReason,
-        verses: effectiveVerses,
-        estimatedMeasures: measureCount,
-        hasRepeats,
-      },
-    }
+    return fail(complexReason)
+  }
+
+  if (availableVerses.length >= 2 && effectiveVerses.length < 2) {
+    return fail('too_few_verses')
+  }
+  if (availableVerses.length < 2 && !hasAnyEnding) {
+    return fail('too_few_verses')
   }
 
   let segments: Segment[] = []
-  if (!hasRepeats) {
+  if (!hasRepeats && !hasAnyEnding) {
     segments = [{ start: 0, end: measureCount - 1, repeated: true, syntheticWholePiece: true }]
   } else {
     const ref = repeatingParts[0]!
     if (repeatingParts.some(f => !sameRepeatFlags(ref, f))) {
-      return {
-        ok: false,
-        capability: {
-          supported: false,
-          reason: 'part_mismatch',
-          verses: effectiveVerses,
-          estimatedMeasures: measureCount,
-          hasRepeats: true,
-        },
-      }
+      return fail('part_mismatch')
     }
 
     let openStart: number | null = null
@@ -322,21 +381,68 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
     let seenBackward = false
     for (let m = 0; m < measureCount; m++) {
       if (ref.forward[m]) {
-        if (openStart !== null) {
-          return {
-            ok: false,
-            capability: {
-              supported: false,
-              reason: 'nested_repeat',
-              verses: effectiveVerses,
-              estimatedMeasures: measureCount,
-              hasRepeats: true,
-            },
-          }
-        }
+        if (openStart !== null) return fail('nested_repeat')
         if (m > cursor) segments.push({ start: cursor, end: m - 1, repeated: false })
         openStart = m
       }
+
+      if (ref.endingStart[m] === 1) {
+        let bodyStart: number
+        if (openStart !== null) {
+          bodyStart = openStart
+        } else if (!seenBackward && cursor === 0) {
+          bodyStart = 0
+        } else {
+          return fail('volta_ending')
+        }
+        const bodyEnd = m - 1
+        if (bodyEnd < bodyStart) return fail('volta_ending')
+
+        let e1End = m
+        while (e1End + 1 < measureCount && ref.ending[e1End + 1] === 1 && ref.endingStart[e1End + 1] === undefined) {
+          e1End++
+        }
+        if (ref.endingStop[e1End] !== 1 || !ref.backward[e1End]) return fail('volta_ending')
+        for (let k = m; k <= e1End; k++) {
+          if (ref.forward[k]) return fail('volta_ending')
+          if (k < e1End && ref.backward[k]) return fail('volta_ending')
+        }
+
+        const e2Start = e1End + 1
+        if (e2Start >= measureCount || ref.endingStart[e2Start] !== 2) return fail('volta_ending')
+        let e2End = e2Start
+        while (e2End + 1 < measureCount && ref.ending[e2End + 1] === 2 && ref.endingStart[e2End + 1] === undefined) {
+          e2End++
+        }
+        if (ref.endingStop[e2End] !== 2) return fail('volta_ending')
+        for (let k = e2Start; k <= e2End; k++) {
+          if (ref.forward[k] || ref.backward[k]) return fail('volta_ending')
+        }
+
+        segments.push({
+          start: bodyStart,
+          end: e2End,
+          repeated: true,
+          volta: {
+            bodyStart,
+            bodyEnd,
+            ending1Start: m,
+            ending1End: e1End,
+            ending2Start: e2Start,
+            ending2End: e2End,
+          },
+        })
+        openStart = null
+        cursor = e2End + 1
+        seenBackward = true
+        m = e2End
+        continue
+      }
+
+      if (ref.ending[m] !== undefined) {
+        return fail('volta_ending')
+      }
+
       if (ref.backward[m]) {
         if (openStart !== null) {
           segments.push({ start: openStart, end: m, repeated: true })
@@ -349,40 +455,28 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
           cursor = m + 1
           seenBackward = true
         } else {
-          return {
-            ok: false,
-            capability: {
-              supported: false,
-              reason: 'unclosed_repeat',
-              verses: effectiveVerses,
-              estimatedMeasures: measureCount,
-              hasRepeats: true,
-            },
-          }
+          return fail('unclosed_repeat')
         }
       }
     }
     if (openStart !== null) {
-      return {
-        ok: false,
-        capability: {
-          supported: false,
-          reason: 'unclosed_repeat',
-          verses: effectiveVerses,
-          estimatedMeasures: measureCount,
-          hasRepeats: true,
-        },
-      }
+      return fail('unclosed_repeat')
     }
     if (cursor < measureCount) {
       segments.push({ start: cursor, end: measureCount - 1, repeated: false })
     }
   }
 
+  const hasVolta = segments.some(s => !!s.volta)
+  if (availableVerses.length < 2 && !hasVolta) {
+    return fail('too_few_verses')
+  }
+
   const steps: PlanStep[] = []
   let unrolledCount = 0
 
-  segments.forEach((seg, segmentIndex) => {
+  for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
+    const seg = segments[segmentIndex]!
     if (!seg.repeated) {
       for (let m = seg.start; m <= seg.end; m++) {
         steps.push({
@@ -397,8 +491,47 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
           segmentIndex,
         })
       }
-      return
+      continue
     }
+
+    if (seg.volta) {
+      const { bodyStart, bodyEnd, ending1Start, ending1End, ending2Start, ending2End } = seg.volta
+      const segVerses = segmentVerses(partMeasures, seg.start, seg.end, effectiveVerses)
+      // Do not silently drop verses if a 2-pass Volta block carries 3+ effective verses.
+      if (segVerses.length >= 3) {
+        return fail('volta_ending', measureCount, true)
+      }
+      const useVerseLabels = segVerses.length === 2
+      unrolledCount++
+      const pass1Indices: number[] = []
+      for (let m = bodyStart; m <= bodyEnd; m++) pass1Indices.push(m)
+      for (let m = ending1Start; m <= ending1End; m++) pass1Indices.push(m)
+      const pass2Indices: number[] = []
+      for (let m = bodyStart; m <= bodyEnd; m++) pass2Indices.push(m)
+      for (let m = ending2Start; m <= ending2End; m++) pass2Indices.push(m)
+
+      const passes = [pass1Indices, pass2Indices] as const
+      passes.forEach((indices, passIndex) => {
+        const verse = useVerseLabels ? segVerses[passIndex]! : null
+        const rehearsalLabel = useVerseLabels ? `${segVerses[passIndex]!}. Strophe` : `${passIndex + 1}. Durchlauf`
+        indices.forEach((origIdx, idxInPass) => {
+          steps.push({
+            origIdx,
+            verse,
+            rehearsalLabel,
+            unrolled: true,
+            syntheticWholePiece: false,
+            passIndex,
+            passCount: 2,
+            isPassStart: idxInPass === 0,
+            isPassEnd: idxInPass === indices.length - 1,
+            segmentIndex,
+          })
+        })
+      })
+      continue
+    }
+
     const segVerses = segmentVerses(partMeasures, seg.start, seg.end, effectiveVerses)
     if (segVerses.length < 2) {
       // Preserve single-verse / instrumental repeat blocks unchanged.
@@ -415,7 +548,7 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
           segmentIndex,
         })
       }
-      return
+      continue
     }
     unrolledCount++
     segVerses.forEach((verse, passIndex) => {
@@ -423,6 +556,7 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
         steps.push({
           origIdx: m,
           verse,
+          rehearsalLabel: `${verse}. Strophe`,
           unrolled: true,
           syntheticWholePiece: !!seg.syntheticWholePiece,
           passIndex,
@@ -433,32 +567,14 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
         })
       }
     })
-  })
+  }
 
   if (unrolledCount === 0) {
-    return {
-      ok: false,
-      capability: {
-        supported: false,
-        reason: 'too_few_verses',
-        verses: effectiveVerses,
-        estimatedMeasures: measureCount,
-        hasRepeats,
-      },
-    }
+    return fail('too_few_verses', measureCount, hasVolta)
   }
 
   if (steps.length > MAX_UNROLLED_MEASURES) {
-    return {
-      ok: false,
-      capability: {
-        supported: false,
-        reason: 'too_long',
-        verses: effectiveVerses,
-        estimatedMeasures: steps.length,
-        hasRepeats,
-      },
-    }
+    return fail('too_long', steps.length, hasVolta)
   }
 
   return {
@@ -471,6 +587,7 @@ function analyzeScore(xml: string, verses?: readonly number[] | null): { ok: tru
       effectiveVerses,
       availableVerses,
       hasRepeats,
+      hasVolta,
       steps,
       unrolledCount,
     },
@@ -485,6 +602,7 @@ export function canUnrollScore(xml: string, verses?: readonly number[] | null): 
     verses: analyzed.data.effectiveVerses,
     estimatedMeasures: analyzed.data.steps.length,
     hasRepeats: analyzed.data.hasRepeats,
+    hasVolta: analyzed.data.hasVolta,
   }
 }
 
@@ -613,15 +731,15 @@ function cleanBarlines(measureItems: XmlNode[], step: PlanStep, isFinalOutputMea
     const item = measureItems[i]!
     if (!item.barline) continue
     const barChildren = childrenOf([item], 'barline')
-    let removedRepeat = false
+    let removedRepeatOrEnding = false
     for (let j = barChildren.length - 1; j >= 0; j--) {
-      if (barChildren[j]!.repeat) {
+      if (barChildren[j]!.repeat || barChildren[j]!.ending) {
         barChildren.splice(j, 1)
-        removedRepeat = true
+        removedRepeatOrEnding = true
       }
     }
     const stripFinalStyle =
-      (removedRepeat || (step.syntheticWholePiece && !isFinalOutputMeasure))
+      (removedRepeatOrEnding || (step.syntheticWholePiece && !isFinalOutputMeasure))
     if (stripFinalStyle) {
       for (let j = barChildren.length - 1; j >= 0; j--) {
         if (!barChildren[j]!['bar-style']) continue
@@ -639,13 +757,13 @@ function cleanBarlines(measureItems: XmlNode[], step: PlanStep, isFinalOutputMea
   }
 }
 
-function makeRehearsalDirection(verse: number): XmlNode {
+function makeRehearsalDirection(label: string): XmlNode {
   return {
     direction: [
       {
         'direction-type': [
           {
-            rehearsal: [{ '#text': `${verse}. Strophe` }],
+            rehearsal: [{ '#text': label }],
             ':@': { '@_enclosure': 'none' },
           },
         ],
@@ -655,7 +773,7 @@ function makeRehearsalDirection(verse: number): XmlNode {
   }
 }
 
-function insertRehearsal(measureItems: XmlNode[], verse: number): void {
+function insertRehearsal(measureItems: XmlNode[], label: string): void {
   let insertAt = 0
   while (
     insertAt < measureItems.length &&
@@ -663,7 +781,7 @@ function insertRehearsal(measureItems: XmlNode[], verse: number): void {
   ) {
     insertAt++
   }
-  measureItems.splice(insertAt, 0, makeRehearsalDirection(verse))
+  measureItems.splice(insertAt, 0, makeRehearsalDirection(label))
 }
 
 function pitchKey(noteChildren: XmlNode[]): string {
@@ -934,12 +1052,12 @@ export function unrollScoreXml(xml: string, verses?: readonly number[] | null): 
           filterPartMeasures([cloned], effectiveVerses)
         }
 
-        if (step.unrolled && step.isPassStart && step.verse !== null) {
-          insertRehearsal(measureItems, step.verse)
+        if (step.unrolled && step.isPassStart && step.rehearsalLabel) {
+          insertRehearsal(measureItems, step.rehearsalLabel)
           if (partIndex === 0) {
             passStarts.push({
               measure: outIdx + 1,
-              verse: step.verse,
+              verse: step.verse ?? (step.passIndex + 1),
               originalMeasure: step.origIdx + 1,
             })
           }
@@ -953,12 +1071,26 @@ export function unrollScoreXml(xml: string, verses?: readonly number[] | null): 
       }
 
       if (startStep.unrolled) {
-        const prevStep = i > 0 ? steps[i - 1] : undefined
-        const nextStep = endIdx + 1 < steps.length ? steps[endIdx + 1] : undefined
-        const stripIncoming = !!prevStep && prevStep.origIdx + 1 !== startStep.origIdx
-        const lastInPass = steps[endIdx]!
-        const stripOutgoing = !nextStep || nextStep.origIdx !== lastInPass.origIdx + 1
-        sanitizePassBoundaries(passMeasures, stripIncoming, stripOutgoing)
+        // Sanitize every contiguous original-measure sub-run independently so Volta skips
+        // (e.g. bodyEnd -> ending2Start) clean open ties, slurs, and wedges at jump boundaries.
+        let runOffset = 0
+        while (runOffset < passMeasures.length) {
+          let runEndOffset = runOffset
+          while (
+            runEndOffset + 1 < passMeasures.length &&
+            steps[i + runEndOffset + 1]!.origIdx === steps[i + runEndOffset]!.origIdx + 1
+          ) {
+            runEndOffset++
+          }
+          const globalStart = i + runOffset
+          const globalEnd = i + runEndOffset
+          const prevStep = globalStart > 0 ? steps[globalStart - 1] : undefined
+          const nextStep = globalEnd + 1 < steps.length ? steps[globalEnd + 1] : undefined
+          const stripIncoming = !!prevStep && prevStep.origIdx + 1 !== steps[globalStart]!.origIdx
+          const stripOutgoing = !nextStep || nextStep.origIdx !== steps[globalEnd]!.origIdx + 1
+          sanitizePassBoundaries(passMeasures.slice(runOffset, runEndOffset + 1), stripIncoming, stripOutgoing)
+          runOffset = runEndOffset + 1
+        }
       }
 
       outMeasures.push(...passMeasures)

@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.19.0',
+    date: '26.12.2026',
+    title: '1. und 2. Haus (Wiederholungsklammern)',
+    items: [
+      'Im Noten-Editor unter „Vortrag“ lassen sich jetzt einfache Wiederholungsklammern (1. Haus und 2. Haus) auch über mehrere Takte synchron für alle Chorstimmen setzen – inklusive Klammeranzeige im Fokus-Takt und Hinweis, falls am Ende des 1. Hauses noch „Ende :|“ fehlt.',
+      'Beim Anhören, Üben und Audio-Export spielt Chorraum automatisch erst das 1. Haus, springt zurück und nimmt im zweiten Durchlauf direkt das 2. Haus (auch bei ungleich langen Häusern und anschließenden Folgetakten).',
+      'Im Notenständer und beim Drucken lassen sich einfache 1./2.-Haus-Wiederholungen jetzt sauber ausrollen – auch bei einstrophigen oder instrumentalen Stücken sowie bei Schlüsselwechseln mitten im Block; komplexe Sprünge wie D.C., D.S., Coda, Fine oder 3+ Häuser bleiben sicher geschützt.',
+    ],
+  },
+  {
     version: '1.18.0',
     date: '26.12.2026',
     title: 'Schlüsselwechsel & ganze Abschnitte kopieren',

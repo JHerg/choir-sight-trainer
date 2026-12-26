@@ -13,8 +13,13 @@ interface Props {
 export function ExpressionPanel({signs,at,pitched,apply,undo}:Props) {
   const [target,setTarget]=useState(1)
   const end=signs.wedge?signs.end:signs.slur?signs.slurEnd:target
+  const hintText=signs.ending1MissingRepeat
+    ?'Hinweis: Am letzten Takt des 1. Hauses noch „Ende :|“ setzen.'
+    :signs.ending
+      ?'Für mehrtaktige Häuser einfach jeden zugehörigen Takt markieren.'
+      :'Haltebogen = gleicher Ton durchgehalten · Bindebogen = verschiedene Töne gebunden'
   return <div className="bar-rows expression-panel">
-    <p className="expression-hint">Haltebogen = gleicher Ton durchgehalten · Bindebogen = verschiedene Töne gebunden</p>
+    <p className="expression-hint">{hintText}</p>
     <div>
       <button disabled={!pitched || !signs.canTie} aria-pressed={signs.tie} onClick={()=>apply('tie')}>Haltebogen</button>
       <button disabled={!pitched || (!signs.slur && !signs.targets.length)} aria-pressed={signs.slur} onClick={()=>apply('slur',end)}>Bindebogen</button>
@@ -32,6 +37,14 @@ export function ExpressionPanel({signs,at,pitched,apply,undo}:Props) {
         <option value="">{signs.dynamic?'Entfernen':'Dynamik'}</option>
         {dynamics.map(d=><option key={d}>{d}</option>)}
       </select>
+    </div>
+    <div>
+      <button type="button" aria-pressed={signs.ending===1} aria-label="1. Haus" onClick={()=>apply('ending1')}>
+        <strong>1.</strong> Haus
+      </button>
+      <button type="button" aria-pressed={signs.ending===2} aria-label="2. Haus" onClick={()=>apply('ending2')}>
+        <strong>2.</strong> Haus
+      </button>
     </div>
     <div>
       {(['crescendo','diminuendo'] as const).map(kind=>
