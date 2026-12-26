@@ -1,57 +1,84 @@
 # Schnelleinstieg für Chorraum
 
-Willkommen in **Chorraum** – deinem ruhigen Probenraum und digitalen Notenpult. Alles läuft direkt auf deinem Gerät, funktioniert auch offline und braucht kein Benutzerkonto.
+Willkommen in **Chorraum** – deinem ruhigen Probenraum und digitalen Notenpult.  
+Du brauchst **kein Benutzerkonto**, alle Noten und Einstellungen bleiben **ausschließlich auf deinem Gerät**, und nach dem ersten Öffnen funktioniert alles **auch ohne Internet**. Probier einfach in Ruhe aus – du kannst nichts kaputtmachen.
 
 ---
 
-## 1. App öffnen & auf den Home-Bildschirm legen
+## Was möchtest du tun?
 
-Öffne [https://jherg.github.io/choir-sight-trainer/](https://jherg.github.io/choir-sight-trainer/) im Browser. Damit Chorraum wie eine eigene App startet (ohne Browser-Adressleiste und jederzeit offline):
+- **Einfach kurz ausprobieren:** Starte direkt auf der Startseite *Abend am Fluss* über **Üben** (mehr dazu in [Partitur & Üben](./handbuch.md#3-partitur-ueben)).
+- **Eine geteilte Chormappe öffnen:** Lade die `.chorraum-mappe.json`-Datei unter **Bibliothek → Mappen** (mehr dazu in [Auftrittsmappen](./handbuch.md#2-bibliothek-auftrittsmappen)).
+- **Am Tablet oder Handy blättern:** Öffne in jedem Stück **Mehr → Notenständer** (mehr dazu in [Notenständer](./handbuch.md#4-notenstaender-probe-auftritt)).
+- **Schnell einen Ton vorgeben oder einsingen:** Nutze auf der Startseite **Anstimmen**, **Einsingen** oder **Ton prüfen** (mehr dazu in [Probenraum & Werkzeuge](./handbuch.md#1-probenraum-werkzeuge)).
+- **Ein eigenes Chorstück direkt abtippen:** Folge Schritt für Schritt dem [Praxis-Rezept im Handbuch](./handbuch.md#9-praxis-rezept-ein-mehrseitiges-chorstueck-direkt-in-chorraum-abtippen).
 
-- **iPhone & iPad (Safari):** Tippe unten (oder oben rechts) auf das **Teilen-Symbol** → **Zum Home-Bildschirm** → **Hinzufügen**.
+---
+
+## In 3 Minuten startklar
+
+### 1. App öffnen & auf den Home-Bildschirm legen
+
+Öffne [https://jherg.github.io/choir-sight-trainer/](https://jherg.github.io/choir-sight-trainer/) im Browser. Damit Chorraum wie eine eigene App startet (ohne Browser-Leiste und jederzeit offline):
+
+- **iPhone & iPad (Safari):** Tippe auf das **Teilen-Symbol** → **Zum Home-Bildschirm** → **Hinzufügen**.
 - **Android (Chrome):** Tippe oben rechts auf **⋮** → **App installieren** (oder **Zum Startbildschirm hinzufügen**).
 
-> **Tipp:** Starte die App einmal kurz mit Internetverbindung. Danach sind alle Klänge, Übungen und deine Noten auch ohne Netz im Probenraum verfügbar.
+> **Tipp:** Öffne die App einmal kurz mit Internetverbindung. Danach stehen alle Klänge, Übungen, deine Noten und sogar diese Hilfe auch ohne Netz im Probenraum bereit.
 
----
+### 2. Deine Stimmlage einstellen
 
-## 2. Deine Stimmlage einstellen
+Tippe im **Probenraum** oben rechts neben *„Dein Probenraum“* auf deine Stimmlage (z. B. **Bass ▾**) und wähle **Bass**, **Tenor**, **Alt** oder **Sopran**. Starttöne, Schlüssel und Stimm-Erkennung passen sich automatisch daran an.
 
-Tippe im **Probenraum** oben neben *„Dein Probenraum“* auf deine aktuelle Stimmlage (z. B. **Bass ▾**) und wähle **Bass**, **Tenor**, **Alt** oder **Sopran**. Chorraum passt Starttöne, Schlüssel und deine Stimm-Erkennung automatisch daran an.
+![Startseite Dein Probenraum mit Stimmlage, Weiterüben und den drei Werkzeugen](./bilder/probenraum.webp)
+*Dein Probenraum: Oben wählst du deine Stimmlage, darunter warten dein aktuelles Stück und die drei Werkzeuge Anstimmen, Einsingen und Ton prüfen.*
 
----
-
-## 3. Erstes Stück oder geteilte Chor-Mappe öffnen
+### 3. Erstes Stück oder geteilte Chormappe öffnen
 
 Tippe unten (auf dem Tablet oben) auf **Bibliothek**:
 
 - **Sofort ausprobieren:** Tippe unter *Chorprobe* auf **Abend am Fluss · SATB** – oder starte das Stück direkt im Probenraum über **Üben**.
-- **Eigenes Blatt anlegen:** Über **Neues Blatt** legst du direkt ein leeres Blatt (einstimmig inkl. `Violinschlüssel 8↓` oder SATB) mit frei wählbarer Start-Taktzahl (1–128) an – ganz ohne externes Notensatzprogramm.
-- **Geteilte Chor-Mappe öffnen (`.chorraum-mappe.json`):** Wenn deine Chorleitung eine Auftrittsmappe per Messenger, Mail oder AirDrop geschickt hat, speichere die Datei auf deinem Gerät, wechsle in der Bibliothek auf den Reiter **Mappen** → **Mappe importieren** und wähle die Datei aus. Alle Stücke samt Reihenfolge und gewählten Strophen erscheinen sofort in deiner Mappe.
+- **Geteilte Chormappe öffnen (`.chorraum-mappe.json`):** Hat deine Chorleitung eine Mappe per Messenger, Mail oder AirDrop geschickt, speichere die Datei auf deinem Gerät, wechsle in der Bibliothek auf **Mappen → Mappe importieren** und wähle sie aus. Alle Stücke, Reihenfolge und gewählten Strophen sind sofort da.
+- **Eigenes Blatt anlegen:** Über **Neues Blatt** legst du direkt in Chorraum ein leeres Blatt (einstimmig inkl. `Violinschlüssel 8↓` oder SATB) mit frei wählbarer Taktzahl an – ganz ohne externes Notensatzprogramm.
 
----
+### 4. Üben oder am Notenpult blättern
 
-## 4. Üben oder am Notenpult blättern
+In jeder geöffneten Partitur hast du alle wichtigen Wege sofort griffbereit:
 
-In jeder geöffneten Partitur stehen dir zwei Wege offen:
+![Partituransicht von Abend am Fluss mit Warten, Im Takt, Singen und Mixer](./bilder/partitur-ueben.webp)
+*Die Partituransicht: Unten wählst du zwischen Warten (folgt deiner Stimme) und Im Takt (spielt ohne Mikrofon vor) oder öffnest den Stimmen-Mixer.*
 
-- **Üben (Partituransicht):** Wähle unten **Warten** (der Marker wartet auf deinen gesungenen Ton) oder **Im Takt** (das Klavier spielt ohne Mikrofon vor). Über **Mixer** stellst du deine Stimme lauter, die anderen leiser, wählst einen Takt-Bereich oder verlangsamst das Tempo.
-- **Bleistift & Stempel (direkt an der Note):** Tippe oben rechts auf **Mehr → Bleistift & Stempel** (bzw. **Bleistift & Lesezeichen**), tippe auf eine Note und setze mit einem Tipp Chor-Stempel (`↑`, `↓`, `V`, `—`, `//`, `!`, `*`, `◎`) oder eine kurze Notiz (bis 20 Zeichen). Alles erscheint automatisch auch im Notenständer und beim Drucken.
-- **Notenständer (für Probe & Auftritt):** Tippe oben rechts auf **Mehr → Notenständer**.
-  - **Blättern:** Tippe auf den **rechten Rand** (weiter) oder **linken Rand** (zurück) – oder wische nach links/rechts.
-  - **Leiste einblenden:** Tippe in die **Mitte** des Notenblatts. Dort stellst du die Notengröße (`− / 100 % / +`), **Vollbild** und **Wachhalten** ein und wechselst bei Mappen über `‹ 1/2 ›` direkt zum nächsten Stück.
-  - **Strophen & Wiederholungen ausrollen:** Bei Liedern mit mehreren Strophen oder 1./2.-Haus-Klammern tippst du in der Leiste auf **Alle** (bzw. **Str. …** oder **1./2.**). Dort blendest du einzelne Strophen ein/aus und kannst **Strophen hintereinander** (bzw. **Wiederholung ausrollen**) einschalten – dann stehen alle Durchläufe sauber nacheinander ohne Zurückblättern.
+- **Üben (Partituransicht):** Wähle **Im Takt** (das Klavier spielt ohne Mikrofon vor) oder **Warten** (der Marker wartet auf deinen gesungenen Ton). Über **Mixer** stellst du deine Stimme lauter, wählst einen Takt-Bereich oder verlangsamst das Tempo.
+- **Bleistift & Stempel:** Tippe oben rechts auf **Mehr → Bleistift & Stempel** (bzw. **Bleistift & Lesezeichen**), tippe auf eine Note und setze Chor-Stempel (`↑`, `↓`, `V`, `—`, `//`, `!`, `*`, `◎`) oder eine kurze Notiz. Alles erscheint automatisch im Notenständer und beim Drucken.
+- **Notenständer (Probe & Auftritt):** Tippe oben rechts auf **Mehr → Notenständer**.
 
----
+![Die drei Tipp-Zonen im Notenständer: linker Rand zurück, Mitte Leiste, rechter Rand weiter](./bilder/schema-notenstaender-zonen.svg)
+*Einfach merken: links und rechts am Rand blätterst du, ein Tipp in die Mitte zeigt oder versteckt die Steuerleiste.*
 
-## 5. Drei kleine Helfer im Probenraum
+![Notenständer mit geöffneter Steuerleiste, Mappen-Wechsler, Notengröße und Strophen-Button](./bilder/notenstaender.webp)
+*Der Notenständer auf dem Tablet: ruhiges Notenpapier mit Steuerleiste für Größe (− 100 % +), Mappen-Wechsler (1/2), Strophen/Ausrollen und Wachhalten.*
 
-Auf der Startseite findest du unter **Werkzeuge** drei direkte Helfer:
+### 5. Drei kleine Helfer im Probenraum
 
-- **Anstimmen:** Gib per Tastendruck oder Tipp ins Notensystem schnell einen Einzelton oder einen Dur-/Moll-Dreiklang vor (Klavier oder Stimmpfeife) und prüfe auf Wunsch kurz das Nachsingen.
+Auf der Startseite findest du unter **Werkzeuge** drei schnelle Begleiter für jede Probe:
+
+- **Anstimmen:** Gib per Tastendruck oder Tipp ins Notensystem einen Einzelton oder Dur-/Moll-Dreiklang vor (Klavier oder Stimmpfeife) und prüfe auf Wunsch kurz das Nachsingen.
 - **Einsingen:** 2-Minuten-Aufwärmübung in deiner Stimmlage mit Klavierbegleitung.
-- **Ton prüfen:** Zeigt deinen gesungenen Ton live als Note und Notenname an – ideal zum Einpendeln der Intonation.
+- **Ton prüfen:** Zeigt deinen gesungenen Ton live als Note und Notenname an.
 
 ---
 
-Möchtest du mehr über Mixer-Presets, Takt-Schleifen, Drucken/PDF, den Noten-Editor oder Sicherungen erfahren? Alle Details findest du im [ausführlichen Handbuch](./handbuch.md) – und einen kompakten Überblick über alle Gesten und Symbole direkt im [Spickzettel](./handbuch.md#9-spickzettel-gesten-tasten-und-symbole).
+## Kurz erklärt
+
+| Begriff | Einfach erklärt |
+| :--- | :--- |
+| **Partitur** | Dein geöffnetes Musikstück zum Anhören, Üben, Mischen und Markieren. |
+| **Notenständer** | Die ruhige Vollbild-Leseansicht fürs Tablet oder Handy bei Probe und Auftritt – ohne ablenkende Knöpfe. |
+| **Auftrittsmappe** | Eine geordnete Liste deiner Stücke für eine Probe oder ein Konzert (lässt sich als einzelne Datei im Chor teilen). |
+| **Violinschlüssel `8↓`** | Ein Violinschlüssel mit kleiner `8` darunter: du liest die gewohnten Violin-Noten, sie klingen aber automatisch eine Oktave tiefer (typisch für Männerstimmen). |
+| **1. und 2. Haus** | Wiederholungsklammern über den letzten Takten einer Strophe: Beim ersten Mal singst du das 1. Haus, beim zweiten Mal springst du direkt ins 2. Haus. |
+| **Ausrollen (`· ↓`)** | Schreibt gewählte Strophen oder 1./2.-Haus-Wiederholungen im Notenständer und Druck sauber hintereinander aus – einfach weiterblättern statt zurückzuspringen. |
+
+---
+
+Alle Details zu Mixer, Bleistift, Drucken und dem Noten-Editor findest du im [ausführlichen Handbuch](./handbuch.md). Möchtest du ein mehrseitiges Chorstück selbst abtippen, hilft dir das [Praxis-Rezept in Kapitel 9](./handbuch.md#9-praxis-rezept-ein-mehrseitiges-chorstueck-direkt-in-chorraum-abtippen), und alle Gesten und Symbole stehen kompakt im [Spickzettel](./handbuch.md#10-spickzettel-gesten-tasten-und-symbole).

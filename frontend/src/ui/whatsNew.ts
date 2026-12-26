@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.20.0',
+    date: '26.12.2026',
+    title: 'Bebilderte Hilfe & Schritt-für-Schritt-Rezept',
+    items: [
+      'Schnelleinstieg und Handbuch in der Offline-Hilfe sind jetzt einsteigerfreundlicher aufgebaut – mit ruhigen Screenshots, drei anschaulichen Schemagrafiken (Tipp-Zonen im Notenständer, 1./2.-Haus-Ablauf sowie Schlüsselwechsel & Ausrollen) und einem kleinen „Kurz erklärt“-Glossar.',
+      'Ein neues Praxis-Rezept im Handbuch (Kapitel 9) zeigt Schritt für Schritt an einem neutralen Beispiel, wie du ein mehrseitiges Chorstück mit Schlüsselwechseln, 1./2. Haus und Takt-Kopieren direkt in Chorraum anlegst – samt typischen Stolperfallen.',
+      'Alle Hilfebilder werden automatisch für den Offline-Betrieb mitgespeichert und passen sich im Dunkelmodus angenehm ruhig an das Notenpapier an.',
+    ],
+  },
+  {
     version: '1.19.0',
     date: '26.12.2026',
     title: '1. und 2. Haus (Wiederholungsklammern)',

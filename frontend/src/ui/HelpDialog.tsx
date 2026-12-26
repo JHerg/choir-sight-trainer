@@ -11,16 +11,29 @@ import {
 } from '../core/helpMarkdown'
 import './helpDialog.css'
 
-const docCache = new Map<HelpDocId, string>()
+type ImageResolver = (file: string) => string | undefined
 
-async function fetchHelpDoc(doc: HelpDocId): Promise<string> {
+const docCache = new Map<HelpDocId, string>()
+let cachedImageResolver: ImageResolver | undefined
+
+async function fetchHelpDoc(doc: HelpDocId): Promise<{ text: string; resolveImage: ImageResolver }> {
   const cached = docCache.get(doc)
-  if (cached !== undefined) return cached
-  const mod = doc === 'schnelleinstieg'
-    ? await import('../../../docs/schnelleinstieg.md?raw')
-    : await import('../../../docs/handbuch.md?raw')
+  if (cached !== undefined && cachedImageResolver) {
+    return { text: cached, resolveImage: cachedImageResolver }
+  }
+  const [mod, images] = await Promise.all([
+    cached !== undefined
+      ? Promise.resolve({ default: cached })
+      : doc === 'schnelleinstieg'
+        ? import('../../../docs/schnelleinstieg.md?raw')
+        : import('../../../docs/handbuch.md?raw'),
+    cachedImageResolver
+      ? Promise.resolve({ resolveHelpImage: cachedImageResolver })
+      : import('./helpImages'),
+  ])
   docCache.set(doc, mod.default)
-  return mod.default
+  cachedImageResolver = images.resolveHelpImage
+  return { text: mod.default, resolveImage: images.resolveHelpImage }
 }
 
 interface HelpDialogProps {
@@ -33,8 +46,9 @@ interface HelpDialogProps {
 export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange, onClosed }: HelpDialogProps) {
   const [doc, setDoc] = useState<HelpDocId>(initialDoc)
   const [content, setContent] = useState<string | undefined>(() => docCache.get(initialDoc))
+  const [resolveImage, setResolveImage] = useState<ImageResolver | undefined>(() => cachedImageResolver)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(() =>
-    docCache.has(initialDoc) ? 'ready' : 'idle',
+    docCache.has(initialDoc) && cachedImageResolver ? 'ready' : 'idle',
   )
   const [reloadToken, setReloadToken] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -53,17 +67,19 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
   useEffect(() => {
     if (!open) return
     const cached = docCache.get(doc)
-    if (cached !== undefined) {
+    if (cached !== undefined && cachedImageResolver) {
       setContent(cached)
+      setResolveImage(() => cachedImageResolver)
       setStatus('ready')
       return
     }
     let cancelled = false
     setStatus('loading')
     void fetchHelpDoc(doc)
-      .then(text => {
+      .then(({ text, resolveImage: resolver }) => {
         if (cancelled) return
         setContent(text)
+        setResolveImage(() => resolver)
         setStatus('ready')
       })
       .catch(() => {
@@ -189,11 +205,24 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
       }
       case 'paragraph':
         return <p key={key}>{renderInline(block.content, key)}</p>
+      case 'image': {
+        const src = resolveImage?.(block.file)
+        if (!src) return null
+        const kind = block.file.toLowerCase().endsWith('.svg') ? 'schema' : 'shot'
+        return (
+          <figure key={key} className="help-figure" data-kind={kind}>
+            <img src={src} alt={block.alt} loading="lazy" decoding="async" />
+            {block.caption && (
+              <figcaption>{renderInline(block.caption, `${key}-cap`)}</figcaption>
+            )}
+          </figure>
+        )
+      }
       case 'hr':
         return <hr key={key} />
       case 'blockquote':
         return (
-          <blockquote key={key}>
+          <blockquote key={key} data-tone={block.tone}>
             {block.paragraphs.map((para, pIdx) => (
               <p key={`${key}-p-${pIdx}`}>{renderInline(para, `${key}-p-${pIdx}`)}</p>
             ))}

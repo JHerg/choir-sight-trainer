@@ -24,23 +24,33 @@ describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Hilfe und Handbuch öffnen' }))
 
-    // Schnelleinstieg geladen
+    // Schnelleinstieg geladen inkl. Bildern, Bildunterschriften und Tipp-Kasten
     expect(await screen.findByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Schnelleinstieg' }).getAttribute('aria-pressed')).toBe('true')
+    const quickFigures = document.querySelectorAll('.help-figure')
+    expect(quickFigures.length).toBeGreaterThanOrEqual(4)
+    const firstImg = quickFigures[0]?.querySelector('img')
+    expect(firstImg?.getAttribute('loading')).toBe('lazy')
+    expect(firstImg?.getAttribute('decoding')).toBe('async')
+    expect(quickFigures[0]?.querySelector('figcaption')?.textContent?.trim().length).toBeGreaterThan(10)
+    expect(document.querySelector('blockquote[data-tone="tip"]')).toBeTruthy()
 
     // Querverweis "./handbuch.md" schaltet direkt auf den Handbuch-Tab um
     await user.click(screen.getByRole('button', { name: /ausführlichen Handbuch/i }))
     expect(await screen.findByRole('heading', { level: 1, name: /Das Handbuch/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Handbuch' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelectorAll('.help-figure').length).toBeGreaterThanOrEqual(7)
+    expect(document.querySelector('blockquote[data-tone="warn"]')).toBeTruthy()
 
-    // Aufklappbares Kapitelverzeichnis öffnen und zu einem Kapitel springen -> schließt <details> wieder
+    // Aufklappbares Kapitelverzeichnis öffnen und zu Kapitel 9 & 10 springen -> schließt <details> wieder
     const summary = screen.getByText(/Kapitel \(\d+\)/)
     const details = summary.closest('details')!
     expect(details.open).toBe(false)
     await user.click(summary)
     expect(details.open).toBe(true)
+    expect(screen.getByRole('button', { name: /9\. Praxis-Rezept/i })).toBeTruthy()
 
-    await user.click(screen.getByRole('button', { name: /Spickzettel/i }))
+    await user.click(screen.getByRole('button', { name: /10\. Spickzettel/i }))
     expect(details.open).toBe(false)
     expect(scrollIntoView).toHaveBeenCalled()
 

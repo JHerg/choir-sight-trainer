@@ -60,6 +60,7 @@ recordings/
 !/frontend/public/sounds/piano/Mp [A-G][1-4].m4a
 !/frontend/public/sounds/cello/[0-9][0-9].mp3
 !/frontend/src/abend.musicxml
+!/docs/bilder/*.webp
 
 tmp/
 temp/

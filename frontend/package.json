@@ -1,6 +1,6 @@
 {
   "name": "choir-sight-trainer",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:mobile": "node scripts/mobile.mjs"
+    "test:mobile": "node scripts/mobile.mjs",
+    "docs:shots": "node scripts/docScreenshots.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

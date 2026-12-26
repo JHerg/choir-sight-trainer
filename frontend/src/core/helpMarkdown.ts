@@ -17,9 +17,10 @@ export interface HelpListItem {
 export type HelpBlock =
   | { type: 'heading'; level: 1 | 2 | 3; id: string; text: string; content: HelpInline[] }
   | { type: 'paragraph'; content: HelpInline[] }
+  | { type: 'image'; file: string; alt: string; caption?: HelpInline[] }
   | { type: 'list'; ordered: boolean; items: HelpListItem[] }
   | { type: 'table'; headers: HelpInline[][]; rows: HelpInline[][][] }
-  | { type: 'blockquote'; paragraphs: HelpInline[][] }
+  | { type: 'blockquote'; tone?: 'tip' | 'warn'; paragraphs: HelpInline[][] }
   | { type: 'hr' }
 
 export interface HelpTocEntry {
@@ -88,6 +89,23 @@ export function classifyHelpLink(rawTarget: string): ClassifiedLink {
   }
 
   return null
+}
+
+const SAFE_HELP_IMAGE = /^\.\/bilder\/([a-z0-9][a-z0-9._-]*\.(?:webp|png|svg))$/i
+
+/**
+ * Strict image path whitelist:
+ * - ONLY allows relative paths directly inside ./bilder/ with .webp, .png or .svg extension.
+ * - Blocks http:, https:, data:, javascript:, path traversal (..), subdirectories and control chars.
+ */
+export function classifyHelpImage(rawSrc: string): string | null {
+  const src = rawSrc.trim()
+  if (!src || /[\s\u0000-\u001f]/.test(src)) return null
+  const match = SAFE_HELP_IMAGE.exec(src)
+  if (!match) return null
+  const file = match[1]!
+  if (file.includes('..') || file.includes('/') || file.includes('\\')) return null
+  return file
 }
 
 function decodeAnchor(raw: string): string {
@@ -275,6 +293,37 @@ function listLineMatch(line: string): { indent: number; ordered: boolean; text: 
   return { indent: m[1]!.length, ordered: !!m[3], text: m[4]!.trim() }
 }
 
+function imageLineMatch(line: string): { alt: string; rawSrc: string; title?: string } | null {
+  const m = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/.exec(line.trim())
+  if (!m) return null
+  return { alt: m[1]!.trim(), rawSrc: m[2]!, ...(m[3] ? { title: m[3].trim() } : {}) }
+}
+
+function captionLineMatch(line: string): string | null {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith('*') || trimmed.startsWith('**') || !trimmed.endsWith('*') || trimmed.endsWith('**')) {
+    return null
+  }
+  const inner = trimmed.slice(1, -1).trim()
+  if (!inner || inner.includes('\n')) return null
+  return inner
+}
+
+function inlinePlainText(nodes: readonly HelpInline[]): string {
+  return nodes
+    .map(n => (n.type === 'text' || n.type === 'code' ? n.text : inlinePlainText(n.children)))
+    .join('')
+}
+
+function classifyQuoteTone(paragraphs: readonly HelpInline[][]): 'tip' | 'warn' | undefined {
+  const first = paragraphs[0]
+  if (!first) return undefined
+  const text = inlinePlainText(first).trim()
+  if (/^(?:kopfhörer-)?tipp:/i.test(text)) return 'tip'
+  if (/^(?:achtung|wichtig):/i.test(text)) return 'warn'
+  return undefined
+}
+
 export function parseHelpMarkdown(source: string): HelpBlock[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   const blocks: HelpBlock[] = []
@@ -319,6 +368,30 @@ export function parseHelpMarkdown(source: string): HelpBlock[] {
       continue
     }
 
+    // Standalone image block: ![alt](./bilder/file.webp) + optional italic caption on next line
+    const image = imageLineMatch(trimmed)
+    if (image) {
+      i++
+      const file = classifyHelpImage(image.rawSrc)
+      let captionText = image.title
+      if (i < lines.length) {
+        const maybeCaption = captionLineMatch(lines[i]!)
+        if (maybeCaption !== null) {
+          captionText = maybeCaption
+          i++
+        }
+      }
+      if (file) {
+        blocks.push({
+          type: 'image',
+          file,
+          alt: image.alt,
+          ...(captionText ? { caption: parseInline(captionText) } : {}),
+        })
+      }
+      continue
+    }
+
     // Blockquote (> ...)
     if (trimmed.startsWith('>')) {
       const quoteLines: string[] = []
@@ -345,7 +418,10 @@ export function parseHelpMarkdown(source: string): HelpBlock[] {
         }
       }
       pushQuoteParagraph()
-      if (paragraphs.length) blocks.push({ type: 'blockquote', paragraphs })
+      if (paragraphs.length) {
+        const tone = classifyQuoteTone(paragraphs)
+        blocks.push({ type: 'blockquote', ...(tone ? { tone } : {}), paragraphs })
+      }
       continue
     }
 
@@ -394,7 +470,7 @@ export function parseHelpMarkdown(source: string): HelpBlock[] {
     while (i < lines.length) {
       const raw = lines[i]!
       const t = raw.trim()
-      if (!t || isHr(t) || headingMatch(raw) || t.startsWith('>')) break
+      if (!t || isHr(t) || headingMatch(raw) || imageLineMatch(t) || t.startsWith('>')) break
       const maybeList = listLineMatch(raw)
       if (maybeList && maybeList.indent === 0) break
       if (t.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1]!)) break
@@ -439,6 +515,7 @@ export function collectHelpLinks(blocks: readonly HelpBlock[]): Array<Extract<He
   }
   for (const block of blocks) {
     if (block.type === 'heading' || block.type === 'paragraph') walkInline(block.content)
+    else if (block.type === 'image' && block.caption) walkInline(block.caption)
     else if (block.type === 'list') walkItems(block.items)
     else if (block.type === 'blockquote') block.paragraphs.forEach(walkInline)
     else if (block.type === 'table') {
@@ -447,4 +524,8 @@ export function collectHelpLinks(blocks: readonly HelpBlock[]): Array<Extract<He
     }
   }
   return links
+}
+
+export function collectHelpImages(blocks: readonly HelpBlock[]): Array<Extract<HelpBlock, { type: 'image' }>> {
+  return blocks.filter((b): b is Extract<HelpBlock, { type: 'image' }> => b.type === 'image')
 }

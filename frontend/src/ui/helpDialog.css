@@ -265,8 +265,49 @@
   border-radius: 0 12px 12px 0;
   background: var(--bg-surface);
 }
+.help-article blockquote[data-tone="tip"] {
+  border-left-color: var(--feedback-good);
+}
+.help-article blockquote[data-tone="warn"] {
+  border-left-color: var(--feedback-warn);
+}
 .help-article blockquote p:last-child {
   margin-bottom: 0;
+}
+
+.help-figure {
+  margin: 16px 0 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.help-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: #faf8f4;
+}
+.help-figure[data-kind="shot"] img {
+  max-height: 540px;
+  width: auto;
+}
+.help-figure[data-kind="schema"] img {
+  width: 100%;
+  max-width: 680px;
+}
+:root[data-theme="dark"] .help-figure img {
+  filter: brightness(0.92) contrast(0.98);
+}
+.help-figure figcaption {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  text-align: center;
+  max-width: 60ch;
+  text-wrap: pretty;
 }
 
 .help-inline-link,

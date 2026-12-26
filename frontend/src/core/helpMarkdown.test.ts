@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  classifyHelpImage,
   classifyHelpLink,
+  collectHelpImages,
   collectHelpLinks,
   extractHelpToc,
   parseHelpMarkdown,
@@ -33,10 +35,10 @@ describe('helpMarkdown (Pure Core)', () => {
       href: 'https://jherg.github.io/choir-sight-trainer/',
     })
     expect(classifyHelpLink('#spickzettel')).toEqual({ kind: 'anchor', anchor: 'spickzettel' })
-    expect(classifyHelpLink('./handbuch.md#9-spickzettel')).toEqual({
+    expect(classifyHelpLink('./handbuch.md#10-spickzettel')).toEqual({
       kind: 'doc',
       doc: 'handbuch',
-      anchor: '9-spickzettel',
+      anchor: '10-spickzettel',
     })
     expect(classifyHelpLink('./schnelleinstieg.md')).toEqual({
       kind: 'doc',
@@ -56,6 +58,51 @@ describe('helpMarkdown (Pure Core)', () => {
     expect(links).toHaveLength(1)
     expect(links[0]).toMatchObject({ type: 'link', kind: 'external', href: 'https://example.org' })
     expect(plainText(parsed)).toBe('Klicke hier und dort.')
+  })
+
+  it('erlaubt Bildpfade strikt nur direkt in ./bilder/ (.webp|.png|.svg) und parst Bildunterschrift sowie Hinweis-Töne', () => {
+    expect(classifyHelpImage('./bilder/probenraum.webp')).toBe('probenraum.webp')
+    expect(classifyHelpImage('./bilder/schema-volta-ablauf.svg')).toBe('schema-volta-ablauf.svg')
+    expect(classifyHelpImage('./bilder/beispiel_1.png')).toBe('beispiel_1.png')
+
+    // Gefährliche / externe / Traversal-Pfade werden kompromisslos blockiert
+    expect(classifyHelpImage('https://example.com/a.webp')).toBeNull()
+    expect(classifyHelpImage('http://example.com/a.png')).toBeNull()
+    expect(classifyHelpImage('data:image/svg+xml,<svg/>')).toBeNull()
+    expect(classifyHelpImage('javascript:alert(1)')).toBeNull()
+    expect(classifyHelpImage('../secret.png')).toBeNull()
+    expect(classifyHelpImage('./bilder/../secret.png')).toBeNull()
+    expect(classifyHelpImage('./bilder/unterordner/a.webp')).toBeNull()
+    expect(classifyHelpImage('./bilder/anim.gif')).toBeNull()
+
+    const md = [
+      '![Probenraum](./bilder/probenraum.webp)',
+      '*Bildunterschrift mit **fett**.*',
+      '',
+      '![Geblockt](https://evil.example/x.png)',
+      '',
+      '> **Tipp:** Immer ruhig atmen.',
+      '',
+      '> **Achtung:** Vergiss das Ende-Zeichen nicht.',
+      '',
+      '> **Hinweis:** Neutraler Kasten.',
+    ].join('\n')
+
+    const blocks = parseHelpMarkdown(md)
+    expect(blocks.map(b => b.type)).toEqual(['image', 'blockquote', 'blockquote', 'blockquote'])
+    const img = blocks[0]!
+    expect(img.type === 'image' && img.file).toBe('probenraum.webp')
+    expect(img.type === 'image' && img.alt).toBe('Probenraum')
+    expect(img.type === 'image' && img.caption && plainText(img.caption)).toBe('Bildunterschrift mit fett.')
+
+    const qTip = blocks[1]!
+    const qWarn = blocks[2]!
+    const qNote = blocks[3]!
+    expect(qTip.type === 'blockquote' && qTip.tone).toBe('tip')
+    expect(qTip.type === 'blockquote' && plainText(qTip.paragraphs[0]!)).toBe('Tipp: Immer ruhig atmen.')
+    expect(qWarn.type === 'blockquote' && qWarn.tone).toBe('warn')
+    expect(qWarn.type === 'blockquote' && plainText(qWarn.paragraphs[0]!)).toBe('Achtung: Vergiss das Ende-Zeichen nicht.')
+    expect(qNote.type === 'blockquote' && qNote.tone).toBeUndefined()
   })
 
   it('parst Überschriften, Listen inkl. Unterpunkte, Tabellen, Zitate, Trennlinien und Inline-Formatierung', () => {
@@ -87,20 +134,23 @@ describe('helpMarkdown (Pure Core)', () => {
     expect(table.type === 'table' && table.rows.length).toBe(1)
   })
 
-  it('Parser-Drift-Schutz: parst die echten Dateien docs/schnelleinstieg.md und docs/handbuch.md ohne rohe Marker oder tote Links', () => {
-    const quickRaw = readFileSync(resolve(process.cwd(), '../docs/schnelleinstieg.md'), 'utf8')
-    const manualRaw = readFileSync(resolve(process.cwd(), '../docs/handbuch.md'), 'utf8')
+  it('Parser-Drift-Schutz: parst docs/schnelleinstieg.md, docs/handbuch.md und README.md ohne tote Links, fehlende/verwaiste Bilder oder Budget-Überschreitung', () => {
+    const docsDir = resolve(process.cwd(), '../docs')
+    const bilderDir = resolve(docsDir, 'bilder')
+    const readmeRaw = readFileSync(resolve(process.cwd(), '../README.md'), 'utf8')
+    const quickRaw = readFileSync(resolve(docsDir, 'schnelleinstieg.md'), 'utf8')
+    const manualRaw = readFileSync(resolve(docsDir, 'handbuch.md'), 'utf8')
 
     const quickBlocks = parseHelpMarkdown(quickRaw)
     const manualBlocks = parseHelpMarkdown(manualRaw)
 
     expect(quickBlocks.length).toBeGreaterThan(10)
-    expect(manualBlocks.length).toBeGreaterThan(30)
+    expect(manualBlocks.length).toBeGreaterThan(35)
 
     const quickIds = new Set(quickBlocks.filter(b => b.type === 'heading').map(b => b.id))
     const manualIds = new Set(manualBlocks.filter(b => b.type === 'heading').map(b => b.id))
     const manualToc = extractHelpToc(manualBlocks)
-    expect(manualToc.length).toBeGreaterThanOrEqual(8)
+    expect(manualToc.length).toBeGreaterThanOrEqual(10)
 
     // Keine unerwarteten rohen **-Marker oder ungeparsten Markdown-Links [x](y) in Textknoten
     const checkRawLeaks = (blocks: ReturnType<typeof parseHelpMarkdown>) => {
@@ -116,6 +166,7 @@ describe('helpMarkdown (Pure Core)', () => {
       }
       for (const b of blocks) {
         if (b.type === 'heading' || b.type === 'paragraph') checkInline(b.content)
+        else if (b.type === 'image' && b.caption) checkInline(b.caption)
         else if (b.type === 'blockquote') b.paragraphs.forEach(checkInline)
         else if (b.type === 'list') {
           for (const item of b.items) {
@@ -149,5 +200,28 @@ describe('helpMarkdown (Pure Core)', () => {
 
     verifyLinks('schnelleinstieg', quickBlocks)
     verifyLinks('handbuch', manualBlocks)
+
+    // Bild-Integrität (existierende Dateien, keine verwaisten Dateien in docs/bilder/, Budget < 450 kB)
+    const referencedFiles = new Set<string>()
+    for (const img of [...collectHelpImages(quickBlocks), ...collectHelpImages(manualBlocks)]) {
+      expect(existsSync(resolve(bilderDir, img.file))).toBe(true)
+      referencedFiles.add(img.file)
+    }
+    const readmeImgMatches = [...readmeRaw.matchAll(/!\[[^\]]*\]\(\.\/docs\/bilder\/([^)\s]+)\)/g)]
+    expect(readmeImgMatches.length).toBeGreaterThanOrEqual(2)
+    for (const match of readmeImgMatches) {
+      const file = match[1]!
+      expect(existsSync(resolve(bilderDir, file))).toBe(true)
+      referencedFiles.add(file)
+    }
+
+    const diskFiles = readdirSync(bilderDir).filter(name => !name.startsWith('.'))
+    expect(diskFiles.length).toBeGreaterThanOrEqual(8)
+    let totalBytes = 0
+    for (const file of diskFiles) {
+      expect(referencedFiles.has(file)).toBe(true)
+      totalBytes += statSync(resolve(bilderDir, file)).size
+    }
+    expect(totalBytes).toBeLessThan(450 * 1024)
   })
 })

@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.19.0`)
+# Architektur & Entwicklung (`v1.20.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -15,7 +15,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
    - `AudioContext` erst nach expliziter Nutzer-Geste entsperren und nach Standby per `visibilitychange`/`pageshow` wieder aufnehmen.
    - Bass-Profil nutzt einen 4096-Sample-Ringpuffer (sichere Erkennung ab `E2` / `G2–C3`).
 5. **Non-destruktive Overlays & Darstellungs-Kopien:** Markierungen, Einstellungen, Mappen, Strophen-Filter und ausgerollte Noten verändern niemals die gespeicherte Original-MusicXML-Datei.
-6. **Single Source of Truth für Nutzer-Doku:** `docs/schnelleinstieg.md` und `docs/handbuch.md` werden per Lazy-`?raw`-Import direkt in die App eingebunden (`vite.config.ts` erlaubt `../docs` für den Dev-Server; Workbox precached die Lazy-Chunks automatisch für den Offline-Betrieb).
+6. **Single Source of Truth für Nutzer-Doku & Bilder:** `docs/schnelleinstieg.md`, `docs/handbuch.md` und alle Hilfebilder in `docs/bilder/` werden gemeinsam für GitHub und die Offline-In-App-Hilfe gepflegt. `HelpDialog.tsx` lädt Markdown (`?raw`) und den Bild-Resolver (`helpImages.ts` via `import.meta.glob`) erst beim Öffnen lazy nach; `helpMarkdown.ts` prüft alle Bildpfade strikt gegen `./bilder/<datei>.(webp|png|svg)` ohne `dangerouslySetInnerHTML`, `vite.config.ts` erlaubt `../docs` für den Dev-Server und Workbox precached `webp`/`svg`/`png` sowie die Lazy-Chunks für 100 % Offline-Betrieb.
 
 ---
 
@@ -39,7 +39,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 
 ### UI & Storage (`frontend/src/ui/`, `frontend/src/storage/`)
 
-- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `BarClefSheet.tsx` & `BarRangeSheet.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `NewSheet.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
+- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `BarClefSheet.tsx` & `BarRangeSheet.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `NewSheet.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx` & `helpImages.ts`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
 - **Storage:** `pieces.ts`, `preferences.ts`, `setlists.ts`, `libraryBackup.ts`, `voiceProfile.ts`, `scoringSettings.ts`.
 
 ---
@@ -139,6 +139,7 @@ Im Ordner `frontend/`:
 | `npm run build` | `tsc --noEmit && vite build` – prüft erlaubte `public/`-Dateien (`checkPublicFiles`), erzeugt Lazy-Chunks und das Workbox-PWA-Precache-Manifest in `frontend/dist/`. |
 | `npm run preview` | Vorschau des letzten Builds inkl. Manifest & Service Worker unter `/choir-sight-trainer/`. |
 | `npm run test:mobile` | Chrome-Check des letzten Builds mit Testmikrofon, Hoch-/Querformat und Offline-Neustart. |
+| `npm run docs:shots` | Erzeugt die 5 urheberrechtsfreien WebP-Screenshots in `docs/bilder/` reproduzierbar gegen den letzten `frontend/dist`-Build. |
 
 ### GitHub Pages & Release
 

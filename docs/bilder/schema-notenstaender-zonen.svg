@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 264" width="680" height="264" role="img" aria-label="Die drei Tipp-Zonen im Notenständer: linker Rand zurück, Mitte Leiste zeigen oder ausblenden, rechter Rand weiter">
+  <rect x="1" y="1" width="678" height="262" rx="16" fill="#FAF8F4" stroke="#E3DED4" stroke-width="2"/>
+  <text x="340" y="34" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#1C1E21">Tippen &amp; Blättern im Notenständer</text>
+
+  <!-- Subtle background staff lines inside the sheet area -->
+  <g stroke="#E3DED4" stroke-width="1" opacity="0.85">
+    <line x1="42" y1="96" x2="638" y2="96"/>
+    <line x1="42" y1="106" x2="638" y2="106"/>
+    <line x1="42" y1="116" x2="638" y2="116"/>
+    <line x1="42" y1="126" x2="638" y2="126"/>
+    <line x1="42" y1="136" x2="638" y2="136"/>
+    <line x1="42" y1="168" x2="638" y2="168"/>
+    <line x1="42" y1="178" x2="638" y2="178"/>
+    <line x1="42" y1="188" x2="638" y2="188"/>
+    <line x1="42" y1="198" x2="638" y2="198"/>
+  </g>
+
+  <!-- Left zone: Previous page -->
+  <rect x="28" y="54" width="166" height="162" rx="12" fill="#1E3A5F" fill-opacity="0.08" stroke="#1E3A5F" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="111" y="114" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#1E3A5F">‹</text>
+  <text x="111" y="142" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#1E3A5F">Linker Rand</text>
+  <text x="111" y="163" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#5F6368">Vorherige Seite</text>
+
+  <!-- Center zone: Toggle HUD bar -->
+  <rect x="206" y="54" width="268" height="162" rx="12" fill="#3D7A5A" fill-opacity="0.07" stroke="#3D7A5A" stroke-opacity="0.38" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <rect x="278" y="88" width="124" height="22" rx="11" fill="#FAF8F4" stroke="#3D7A5A" stroke-width="1.5"/>
+  <circle cx="300" cy="99" r="3" fill="#3D7A5A"/>
+  <rect x="312" y="96" width="44" height="6" rx="3" fill="#3D7A5A" fill-opacity="0.55"/>
+  <circle cx="380" cy="99" r="3" fill="#3D7A5A"/>
+  <text x="340" y="142" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#3D7A5A">Mitte tippen</text>
+  <text x="340" y="163" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#5F6368">Leiste ein- oder ausblenden</text>
+  <text x="340" y="182" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#5F6368">(Größe · Strophen · Mappe · Wachhalten)</text>
+
+  <!-- Right zone: Next page -->
+  <rect x="486" y="54" width="166" height="162" rx="12" fill="#1E3A5F" fill-opacity="0.08" stroke="#1E3A5F" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="569" y="114" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#1E3A5F">›</text>
+  <text x="569" y="142" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#1E3A5F">Rechter Rand</text>
+  <text x="569" y="163" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#5F6368">Nächste Seite</text>
+
+  <!-- Footer tip -->
+  <text x="340" y="242" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" fill="#5F6368">Auch möglich: waagerecht wischen · Pfeiltasten · Leertaste · Bluetooth-Blätterpedal</text>
+</svg>

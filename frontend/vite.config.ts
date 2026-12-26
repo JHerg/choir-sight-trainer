@@ -44,7 +44,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
       disable: command === 'serve',
       scope: pages,
       workbox: {
-        globPatterns:['**/*.{js,mjs,css,html,ico,png,svg,woff2,m4a,mp3,mxl}'],
+        globPatterns:['**/*.{js,mjs,css,html,ico,png,svg,webp,woff2,m4a,mp3,mxl}'],
         navigateFallback: pages + 'index.html',
       },
       registerType: 'prompt',
