@@ -114,13 +114,13 @@ export function splitTiesAtMeasure(root:Node[],lane:Lane,insertMeasure:number) {
   }
 }
 
-// Remove ties, slurs and wedges that cross the start or end boundary of `measure`.
-export function stripBoundaryExpressions(root:Node[],lane:Lane,measure:number) {
+// Remove ties, slurs and wedges that cross the start or end boundary of `[fromMeasure, toMeasure]`.
+export function stripRangeBoundaryExpressions(root:Node[],lane:Lane,fromMeasure:number,toMeasure:number) {
   const all=points(root,lane)
   const internal=new Set<Node>()
   for (const link of pairs(all)) {
-    const insideFrom=link.from.measure===measure
-    const insideTo=link.to.measure===measure
+    const insideFrom=link.from.measure>=fromMeasure && link.from.measure<=toMeasure
+    const insideTo=link.to.measure>=fromMeasure && link.to.measure<=toMeasure
     if (insideFrom && insideTo) {
       internal.add(link.start)
       internal.add(link.stop)
@@ -128,9 +128,9 @@ export function stripBoundaryExpressions(root:Node[],lane:Lane,measure:number) {
       removePair(link)
     }
   }
-  // Drop any remaining unpaired tie/tied/slur/wedge inside `measure`.
+  // Drop any remaining unpaired tie/tied/slur/wedge inside `[fromMeasure, toMeasure]`.
   for (const p of all) {
-    if (p.measure!==measure) continue
+    if (p.measure<fromMeasure || p.measure>toMeasure) continue
     for (const d of [...p.directions]) {
       if (wedge(d) && !internal.has(d)) drop(p.bar,d)
     }
@@ -151,6 +151,10 @@ export function stripBoundaryExpressions(root:Node[],lane:Lane,measure:number) {
       if (holder) drop(p.note,holder)
     }
   }
+}
+
+export function stripBoundaryExpressions(root:Node[],lane:Lane,measure:number) {
+  stripRangeBoundaryExpressions(root,lane,measure,measure)
 }
 
 function hasRepeat(bar:Node[],side:Repeat) {

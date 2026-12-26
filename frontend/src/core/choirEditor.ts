@@ -1,7 +1,7 @@
 import {automaticRest,musicTree,type XmlElement as Node} from './musicXmlParser'
 import {beamMeasureAt} from './beaming'
-import {detachExpression,splitTiesAtMeasure,stripBoundaryExpressions} from './expression'
-import type {OmrQualityReport,ScoreAnnotation} from './types'
+import {detachExpression,splitTiesAtMeasure,stripBoundaryExpressions,stripRangeBoundaryExpressions} from './expression'
+import type {ClefType,OmrQualityReport,ScoreAnnotation} from './types'
 
 const {parse,children,attr,text,field,build,lanes}=musicTree
 export const choirNames=['Sopran','Alt','Tenor','Bass'] as const
@@ -29,9 +29,10 @@ function ensureIntegralSpan(part:Node,divisions:number,span:number) {
   return factor
 }
 
-export function createChoirSheet(title:string,fifths:number,meter:string,voices:readonly ChoirName[]=choirNames) {
+export function createChoirSheet(title:string,fifths:number,meter:string,voices:readonly ChoirName[]=choirNames,initialBars=1) {
   const names=choirNames.filter(n=>voices.includes(n))
   if (names.length<2) throw Error('Bitte mindestens zwei Stimmen auswählen.')
+  const count=Number.isFinite(initialBars)?Math.min(128,Math.max(1,Math.floor(initialBars))):1
   const [beats,unit]=meter.split('/')
   const ids=names.map((_,i)=>({'@_id':'P'+(i+1)}))
   const score:Node[]=[
@@ -46,7 +47,11 @@ export function createChoirSheet(title:string,fifths:number,meter:string,voices:
       {time:[field('beats',beats!),field('beat-type',unit!)]},
       {clef:[field('sign',bass?'F':'G'),field('line',bass?4:2),...(name==='Tenor'?[field('clef-octave-change',-1)]:[])]},
     ]
-    score.push({part:[{measure:[{attributes}],':@':{'@_number':'1'}}],':@':ids[i]})
+    const partBars:Node[]=[{measure:[{attributes}],':@':{'@_number':'1'}}]
+    for (let m=2;m<=count;m++) {
+      partBars.push({measure:[],':@':{'@_number':String(m),'@_id':'chorraum-bar-'+i+'-'+(m-1)}})
+    }
+    score.push({part:partBars,':@':ids[i]})
   })
   return completeChoir(build([{'score-partwise':score,':@':{'@_version':'4.0'}}]))
 }
@@ -227,6 +232,11 @@ export function shiftMarks(marks:ScoreAnnotation[],measure:number,action:'insert
   return marks.filter(m=>m.measure!==measure).map(m=>m.measure>measure?{...m,measure:m.measure-1}:m)
 }
 
+export function shiftMarksRange(marks:ScoreAnnotation[],fromMeasure:number,delta:number):ScoreAnnotation[] {
+  if (delta<=0) return marks
+  return marks.map(m=>m.measure>=fromMeasure?{...m,measure:m.measure+delta}:m)
+}
+
 export function shiftLoop(loop:LoopRange,measure:number,action:'insert'|'remove',nextCount:number):LoopRange {
   if (action==='insert') {
     if (loop.from===1 && loop.to===undefined) return loop
@@ -239,6 +249,21 @@ export function shiftLoop(loop:LoopRange,measure:number,action:'insert'|'remove'
   if (loop.to===undefined) return {from,to:undefined}
   const to=Math.max(from,Math.min(nextCount,loop.to>=measure?loop.to-1:loop.to))
   return {from,to}
+}
+
+export function shiftLoopRange(loop:LoopRange,fromMeasure:number,delta:number):LoopRange {
+  if (delta<=0 || (loop.from===1 && loop.to===undefined)) return loop
+  return {
+    from:loop.from>=fromMeasure?loop.from+delta:loop.from,
+    to:loop.to===undefined?undefined:loop.to>=fromMeasure?loop.to+delta:loop.to,
+  }
+}
+
+export function resizeReportRange(report:OmrQualityReport|undefined,fromMeasure:number,delta:number):OmrQualityReport|undefined {
+  if (!report || delta<=0) return report
+  let next:OmrQualityReport|undefined=report
+  for (let i=0;i<delta;i++) next=resizeReport(next,fromMeasure,'insert')
+  return next
 }
 
 // Copy the selected verse only at matching musical onsets. Different rhythms,
@@ -288,8 +313,72 @@ function keyAlter(step:string,fifths:number) {
   return (fifths<0?'BEADGCF':'FCGDAEB').slice(0,Math.abs(fifths)).includes(step)?Math.sign(fifths):0
 }
 
+function clefFromNode(node:Node):ClefType {
+  const c=children([node],'clef')
+  return text(c,'sign')==='F'?'bass':text(c,'clef-octave-change')==='-1'?'treble_8vb':'treble'
+}
+
+function makeRangeClefNode(clef:ClefType,staffAttr?:string):Node {
+  const bass=clef==='bass'
+  const body:Node[]=[
+    field('sign',bass?'F':'G'),
+    field('line',bass?4:2),
+    ...(clef==='treble_8vb'?[field('clef-octave-change',-1)]:[]),
+  ]
+  return staffAttr?{clef:body,':@':{'@_number':staffAttr}}:{clef:body}
+}
+
+function leadingAttrsInRow(row:Node[]):Node|undefined {
+  const firstEvent=row.findIndex(n=>n.note||n.backup||n.forward)
+  const limit=firstEvent<0?row.length:firstEvent
+  for (let i=0;i<limit;i++) if (row[i]!.attributes) return row[i]
+  return undefined
+}
+
+function explicitClefInRow(row:Node[],staff:string):{clef:ClefType,staffAttr?:string}|undefined {
+  const attrsNode=leadingAttrsInRow(row)
+  if (!attrsNode) return undefined
+  for (const item of children([attrsNode],'attributes')) {
+    if (!item.clef) continue
+    const num=attr(item,'number')
+    if (num && num!==staff) continue
+    return {clef:clefFromNode(item),staffAttr:num}
+  }
+  return undefined
+}
+
+function setRowClef(row:Node[],staff:string,clef:ClefType|undefined,staffAttr?:string) {
+  let attrsNode=leadingAttrsInRow(row)
+  if (clef===undefined) {
+    if (!attrsNode) return
+    const attrs=children([attrsNode],'attributes')
+    const idx=attrs.findIndex(n=>n.clef && (!attr(n,'number')||attr(n,'number')===staff))
+    if (idx>=0) {
+      attrs.splice(idx,1)
+      if (!attrs.length) {
+        const pos=row.indexOf(attrsNode)
+        if (pos>=0) row.splice(pos,1)
+      }
+    }
+    return
+  }
+  if (!attrsNode) {
+    attrsNode={attributes:[]}
+    const afterLeft=row[0]?.barline && attr(row[0],'location')==='left'?1:0
+    row.splice(afterLeft,0,attrsNode)
+  }
+  const attrs=children([attrsNode],'attributes')
+  const idx=attrs.findIndex(n=>n.clef && (!attr(n,'number')||attr(n,'number')===staff))
+  const existingAttr=idx>=0?attr(attrs[idx],'number'):staffAttr
+  const nextNode=makeRangeClefNode(clef,existingAttr)
+  if (idx>=0) attrs.splice(idx,1,nextNode)
+  else attrs.push(nextNode)
+}
+
 function barContext(lane:ReturnType<typeof lanes>[number],measure:number) {
   let divisions=1,beats=0,beatType=4,fifths=0
+  let clef:ClefType='treble'
+  let staffAttr:string|undefined
   for (const attrs of lane.attributes.slice(0,measure)) {
     for (const item of attrs) {
       if (item.divisions) divisions=Number(text([item],'divisions'))||divisions
@@ -301,9 +390,302 @@ function barContext(lane:ReturnType<typeof lanes>[number],measure:number) {
         beatType=Number(text(time,'beat-type'))||4
         beats=text(time,'beats').split('+').reduce((sum,s)=>sum+Number(s),0)
       }
+      if (item.clef) {
+        clef=clefFromNode(item)
+        if (staff) staffAttr=staff
+      }
     }
   }
-  return {divisions,beats,beatType,fifths,meter:beats+'/'+beatType}
+  return {divisions,beats,beatType,fifths,meter:beats+'/'+beatType,clef,staffAttr}
+}
+
+function isRehearsalDirection(node:Node):boolean {
+  if (!node.direction) return false
+  const dir=children([node],'direction')
+  return dir.some(d=>d['direction-type'] && children([d],'direction-type').some(k=>!!k.rehearsal))
+}
+
+function stripLyricsFromItems(items:Node[]) {
+  for (const node of items) {
+    if (!node.note) continue
+    const body=children([node],'note')
+    for (let i=body.length-1;i>=0;i--) {
+      if (body[i]!.lyric) body.splice(i,1)
+    }
+  }
+}
+
+export interface CopiedMeasure {
+  sourceMeasure:number
+  divisions:number
+  beats:number
+  beatType:number
+  meter:string
+  fifths:number
+  explicitClef?:ClefType
+  endClef:ClefType
+  items:Node[]
+}
+
+export interface BarRangeClipboard {
+  fromMeasure:number
+  toMeasure:number
+  sourceTrack:string
+  includeLyrics:boolean
+  startClef:ClefType
+  endClef:ClefType
+  measures:CopiedMeasure[]
+}
+
+export function copyBarRange(
+  xml:string,
+  options:{track:string,from:number,to:number,includeLyrics?:boolean},
+):BarRangeClipboard {
+  const {track,from,to,includeLyrics=true}=options
+  const root=parse(xml)
+  const score=children(root,'score-partwise')
+  const lane=lanes(score,track).find(l=>l.id===track)
+  if (!lane) throw Error('Stimme nicht gefunden.')
+  const part=score.filter(n=>n.part)[lane.partIndex]!
+  const bars=measures(part)
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from<1 || to<from || to>bars.length) {
+    throw Error('Ungültiger Taktbereich.')
+  }
+  for (let m=from;m<=to;m++) {
+    const row=children([bars[m-1]!],'measure')
+    if (row.some(n=>n.backup||n.forward)) {
+      throw Error('Takte mit mehreren Stimmen in einem System können nicht kopiert werden.')
+    }
+  }
+  // Keep internal ties/slurs/wedges inside [from..to]; clean crossing edges on the snapshot tree.
+  stripRangeBoundaryExpressions(root,lane,from,to)
+  const copied:CopiedMeasure[]=[]
+  for (let m=from;m<=to;m++) {
+    const row=children([bars[m-1]!],'measure')
+    const ctx=barContext(lane,m)
+    const exp=explicitClefInRow(row,lane.staff)
+    const items:Node[]=[]
+    for (const node of row) {
+      if (node.note && !automaticRest(node)) {
+        const clone=structuredClone(node)
+        if (clone[':@']) delete (clone[':@'] as Record<string,string>)['@_id']
+        items.push(clone)
+      } else if (node.direction && !isRehearsalDirection(node)) {
+        items.push(structuredClone(node))
+      }
+    }
+    if (!includeLyrics) stripLyricsFromItems(items)
+    copied.push({
+      sourceMeasure:m,
+      divisions:ctx.divisions,
+      beats:ctx.beats,
+      beatType:ctx.beatType,
+      meter:ctx.meter,
+      fifths:ctx.fifths,
+      explicitClef:exp?.clef,
+      endClef:ctx.clef,
+      items,
+    })
+  }
+  return {
+    fromMeasure:from,
+    toMeasure:to,
+    sourceTrack:track,
+    includeLyrics,
+    startClef:copied[0]!.endClef,
+    endClef:copied.at(-1)!.endClef,
+    measures:copied,
+  }
+}
+
+export function pasteBarRange(
+  xml:string,
+  options:{track:string,targetMeasure:number,mode:'overwrite'|'insert_after',clip:BarRangeClipboard},
+):string {
+  const {track,targetMeasure,mode,clip}=options
+  if (!clip.measures.length) throw Error('Kein Taktbereich kopiert.')
+  const root=parse(xml)
+  const score=children(root,'score-partwise')
+  const allLanes=lanes(score,track)
+  const lane=allLanes.find(l=>l.id===track)
+  if (!lane) throw Error('Stimme nicht gefunden.')
+  const parts=score.filter(n=>n.part)
+  const part=parts[lane.partIndex]!
+  const count=clip.measures.length
+  const maxBars=Math.max(...parts.map(p=>measures(p).length))
+  if (!Number.isInteger(targetMeasure) || targetMeasure<1 || targetMeasure>maxBars) {
+    throw Error('Zieltakt nicht gefunden.')
+  }
+
+  const startMeasure=mode==='insert_after'?targetMeasure+1:targetMeasure
+  const endMeasure=startMeasure+count-1
+
+  // Read clef context before mutating the tree.
+  const clefBefore=startMeasure>1?barContext(lane,Math.min(startMeasure-1,measures(part).length)).clef:undefined
+  const staffAttr=barContext(lane,Math.min(targetMeasure,measures(part).length)).staffAttr
+  let origAfterClef:ClefType|undefined
+  let afterHadExplicitClef=false
+
+  if (mode==='insert_after') {
+    const partBars=measures(part)
+    if (startMeasure<=partBars.length) {
+      origAfterClef=barContext(lane,startMeasure).clef
+      afterHadExplicitClef=!!explicitClefInRow(children([partBars[startMeasure-1]!],'measure'),lane.staff)
+    }
+    // Split ties crossing the insertion boundary across all voices.
+    for (const l of lanes(score)) splitTiesAtMeasure(root,l,startMeasure)
+    // Insert `count` synchronized empty measures across all parts.
+    const insertIdx=startMeasure-1
+    parts.forEach((pNode,p)=>{
+      const body=children([pNode],'part')
+      const pBars=measures(pNode)
+      for (let m=pBars.length;m<insertIdx;m++) {
+        body.push({measure:[],':@':{'@_number':String(m+1),'@_id':'chorraum-bar-'+p+'-'+m}})
+      }
+      const refreshed=measures(pNode)
+      const created:Node[]=[]
+      for (let k=0;k<count;k++) {
+        created.push({measure:[],':@':{'@_number':String(insertIdx+k+1),'@_id':'chorraum-bar-'+p+'-'+(insertIdx+k)}})
+      }
+      if (refreshed[insertIdx]) body.splice(body.indexOf(refreshed[insertIdx]!),0,...created)
+      else body.push(...created)
+      renumberPart(pNode,p,insertIdx)
+    })
+  } else {
+    // Overwrite mode: validate existing target bars and snapshot post-block clef.
+    const partBars=measures(part)
+    if (endMeasure<partBars.length) {
+      origAfterClef=barContext(lane,endMeasure+1).clef
+      afterHadExplicitClef=!!explicitClefInRow(children([partBars[endMeasure]!],'measure'),lane.staff)
+    }
+    for (let k=0;k<count;k++) {
+      const m=startMeasure+k
+      if (m>partBars.length) continue
+      const row=children([partBars[m-1]!],'measure')
+      if (row.some(n=>n.backup||n.forward)) {
+        throw Error('Takte mit mehreren Stimmen in einem System können nicht überschrieben werden.')
+      }
+      const targetCtx=barContext(lane,m)
+      const cm=clip.measures[k]!
+      if (targetCtx.beats>0 && cm.beats>0 && (targetCtx.beats!==cm.beats || targetCtx.beatType!==cm.beatType)) {
+        throw Error('Taktart passt nicht: '+cm.meter+' kann nicht in '+targetCtx.meter+' eingefügt werden.')
+      }
+    }
+    // Clean any ties/slurs/wedges attached to overwritten notes on the active track.
+    for (let m=startMeasure;m<=Math.min(endMeasure,partBars.length);m++) {
+      for (const event of lane.events.get(m-1)??[]) {
+        detachExpression(root,lane,event.note,'delete')
+      }
+    }
+    // Extend all parts cleanly if overwriting beyond the current end of the piece.
+    if (endMeasure>maxBars) {
+      parts.forEach((pNode,p)=>{
+        const body=children([pNode],'part')
+        for (let m=measures(pNode).length;m<endMeasure;m++) {
+          body.push({measure:[],':@':{'@_number':String(m+1),'@_id':'chorraum-bar-'+p+'-'+m}})
+        }
+        renumberPart(pNode,p,maxBars)
+      })
+    }
+  }
+
+  // Recompute lane context on the resized tree (measures are now at exact target indices).
+  const updatedBars=measures(part)
+  const targetCtxRef=lanes(score,track).find(l=>l.id===track)!
+  // Compute one common divisions factor for the entire pasted block on this part.
+  let targetDiv=barContext(targetCtxRef,startMeasure).divisions
+  let common=targetDiv
+  for (const cm of clip.measures) {
+    common=(common*cm.divisions)/gcd(common,cm.divisions)
+  }
+  const targetScale=common/targetDiv
+  if (targetScale>1) {
+    const first=children(updatedBars[0]?[updatedBars[0]]:[],'measure')
+    if (!first.some(n=>n.attributes)) first.unshift({attributes:[]})
+    const attrs=children(first,'attributes')
+    if (!text(attrs,'divisions')) attrs.unshift(field('divisions',1))
+    rescalePart([part],targetScale)
+    targetDiv=common
+  }
+
+  // Check meter compatibility for insert_after against the target context too.
+  if (mode==='insert_after') {
+    const refCtx=barContext(targetCtxRef,Math.max(1,targetMeasure))
+    for (const cm of clip.measures) {
+      if (refCtx.beats>0 && cm.beats>0 && (refCtx.beats!==cm.beats || refCtx.beatType!==cm.beatType)) {
+        throw Error('Taktart passt nicht: '+cm.meter+' kann nicht in '+refCtx.meter+' eingefügt werden.')
+      }
+    }
+  }
+
+  // Write each copied measure into [startMeasure..endMeasure].
+  const targetFifthsBase=barContext(targetCtxRef,Math.min(startMeasure,updatedBars.length)).fifths
+  let runningClef:ClefType|undefined=clefBefore
+  for (let k=0;k<count;k++) {
+    const m=startMeasure+k
+    const barNode=updatedBars[m-1]!
+    const row=children([barNode],'measure')
+    const cm=clip.measures[k]!
+    const cloned=structuredClone(cm.items)
+    const sourceScale=targetDiv/cm.divisions
+    if (sourceScale>1) rescalePart(cloned,sourceScale)
+    retargetVoice(cloned,lane.voice,lane.staff)
+    const barFifths=mode==='overwrite'?barContext(targetCtxRef,m).fifths:targetFifthsBase
+    if (cm.fifths!==barFifths) retargetAccidentals(cloned,barFifths)
+
+    for (let i=row.length-1;i>=0;i--) {
+      if (row[i]!.note || (row[i]!.direction && !isRehearsalDirection(row[i]!))) row.splice(i,1)
+    }
+    const before=row.findIndex(n=>n.barline && attr(n,'location')!=='left')
+    row.splice(before<0?row.length:before,0,...cloned)
+    if (parts.length===1 && !cloned.length) {
+      barNode[':@']={...barNode[':@'] as Record<string,string>,'@_id':'chorraum-bar-0-'+(m-1)}
+    }
+
+    // Apply clef rules for this measure.
+    if (k===0) {
+      if (m===1 || runningClef!==clip.startClef) {
+        setRowClef(row,lane.staff,clip.startClef,staffAttr)
+      } else {
+        setRowClef(row,lane.staff,undefined)
+      }
+      runningClef=clip.startClef
+    } else {
+      if (cm.explicitClef && cm.explicitClef!==runningClef) {
+        setRowClef(row,lane.staff,cm.explicitClef,staffAttr)
+        runningClef=cm.explicitClef
+      } else {
+        setRowClef(row,lane.staff,undefined)
+      }
+    }
+    beamMeasureAt(root,lane.partIndex,m-1,lane.voice,lane.staff)
+  }
+
+  // Ensure the first untouched measure after the block preserves its original effective clef without duplicates.
+  const afterIdx=endMeasure
+  if (afterIdx<updatedBars.length && origAfterClef) {
+    const afterRow=children([updatedBars[afterIdx]!],'measure')
+    if (origAfterClef!==clip.endClef) {
+      setRowClef(afterRow,lane.staff,origAfterClef,staffAttr)
+    } else if (afterHadExplicitClef) {
+      setRowClef(afterRow,lane.staff,undefined)
+    }
+  }
+
+  return completeChoir(build(root))
+}
+
+export function clearBarRangeNoteMarks(
+  marks:ScoreAnnotation[],
+  track:string,
+  fromMeasure:number,
+  toMeasure:number,
+):ScoreAnnotation[] {
+  let next=marks
+  for (let m=fromMeasure;m<=toMeasure;m++) {
+    next=clearBarNoteMarks(next,track,m)
+  }
+  return next
 }
 
 export function copyBar(xml:string,at:{track:string,measure:number}):BarClipboard {

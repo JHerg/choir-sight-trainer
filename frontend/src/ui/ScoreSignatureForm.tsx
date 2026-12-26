@@ -20,7 +20,7 @@ interface Props {
 
 const clefs: readonly { value: ClefType, label: string, sub?: string }[] = [
   { value: 'treble', label: 'Violinschlüssel' },
-  { value: 'treble_8vb', label: 'Violinschlüssel 8↓', sub: 'Tenor' },
+  { value: 'treble_8vb', label: 'Violinschlüssel 8↓', sub: 'Tenor · klingt 1 Oktave tiefer' },
   { value: 'bass', label: 'Bassschlüssel' },
 ]
 

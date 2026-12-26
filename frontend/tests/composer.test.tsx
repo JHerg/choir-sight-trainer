@@ -163,6 +163,7 @@ it('legt im Assistenten SATB an und wechselt von Bass zu Tenor, auch nach Rückg
   await user.type(screen.getByLabelText('Titel'),'Kanon')
   await user.click(btn('SATB (4-stimmig)'))
   for(let i=0;i<3;i++) await user.click(btn('Weiter'))
+  await user.click(btn('1'))
   await user.click(btn('Blatt anlegen'))
   expect((await screen.findByRole('button',{name:'Bass'})).getAttribute('aria-pressed')).toBe('true')
   await user.click(btn(slot))

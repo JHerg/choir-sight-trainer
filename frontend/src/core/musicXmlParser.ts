@@ -171,6 +171,23 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
   const notes: ReadingNote[] = []
   const bars: Bar[] = []
   const rate=source.includes('time-modification')?scoreTicks(measures):1
+  let hasMidScoreClefChange = false
+  if (!settings.layout && settings.octave === 'adapt_to_voice') {
+    let firstClefKey = ''
+    for (const bar of measures) {
+      for (const item of children([bar], 'measure')) {
+        if (!item.attributes) continue
+        const writtenClef = children(children([item], 'attributes'), 'clef')
+        const sign = text(writtenClef, 'sign')
+        if (!sign) continue
+        const key = sign + ':' + (Number(text(writtenClef, 'clef-octave-change')) || 0)
+        if (!firstClefKey) firstClefKey = key
+        else if (key !== firstClefKey) { hasMidScoreClefChange = true; break }
+      }
+      if (hasMidScoreClefChange) break
+    }
+  }
+  const effectiveOctave = hasMidScoreClefChange ? 'strict' : settings.octave
   let divisions = 1, position = 0, cursor = 0, tonic = 0, fifths = 0, lower = false, clefShift = 0
   let voice = ''
   const activeSlurs = new Set<string>()
@@ -263,7 +280,7 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
         const info = pitchInfo(children(note,'pitch'),tonic,fifths)
         const lowVoice = settings.voice === 'bass' || settings.voice === 'tenor'
         // MusicXML <pitch> already stores sounding pitch even when <clef-octave-change> is present.
-        const shift = settings.octave !== 'adapt_to_voice' ? 0 : lower ? (lowVoice ? 0 : 12) : (lowVoice ? -12 : 0)
+        const shift = effectiveOctave !== 'adapt_to_voice' ? 0 : lower ? (lowVoice ? 0 : 12) : (lowVoice ? -12 : 0)
         target.midi = info.midi + shift
         target.scaleDegree = info.accidental + (info.degree+1)
         if (lyric) target.lyric = lyric

@@ -193,7 +193,7 @@ function store<T>(key:string,decode:(value:unknown)=>T) {
   }
 }
 export const libraryStore=store('choir-library-v1',value=>option(value,['C','G','F'])??'C')
-export const sheetClefStore=store('choir-sheet-clef-v1',value=>option(value,['bass','treble'])??'treble')
+export const sheetClefStore=store('choir-sheet-clef-v1',value=>option(value,['bass','treble','treble_8vb'])??'treble')
 export const practiceStore=store('choir-practice-v1',practiceSettings)
 export const pitchPipeStore=store('choir-pitch-pipe-v1',pitchPipeSettings)
 export const standStore=store('choir-stand-v1',standSettings)

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, Delete, Ellipsis, Play, Plus, Square, Trash2, Undo2, Volume2, X } from 'lucide-react'
 import { isBarNote } from '../core/annotations'
-import { clearBarNoteMarks,completeChoir,copyBar,copyVerse,insertBar,pasteBar,removeBar,resizeReport,shiftLoop,shiftMarks,type BarClipboard,type LoopRange } from '../core/choirEditor'
+import { clearBarNoteMarks,clearBarRangeNoteMarks,completeChoir,copyBar,copyVerse,insertBar,pasteBar,removeBar,resizeReport,resizeReportRange,shiftLoop,shiftLoopRange,shiftMarks,shiftMarksRange,type BarClipboard,type LoopRange } from '../core/choirEditor'
 import { NotePreview } from '../audio/notePreview'
 import { BarPreview } from '../audio/barPreview'
 import { barPreviewPlan } from '../core/performance'
@@ -15,6 +15,8 @@ import { readEnsemble } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import { editablePiece } from '../storage/pieces'
 import { BottomSheet } from './BottomSheet'
+import { BarClefSheet } from './BarClefSheet'
+import { BarRangeSheet, type BarRangeApplyResult } from './BarRangeSheet'
 import { ScoreSignatureForm } from './ScoreSignatureForm'
 import type { Tools } from './PieceTools'
 import { FocusBar, Glyph } from './FocusBar'
@@ -47,6 +49,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   const [notice,notify]=useState('')
   const [clipboard,setClipboard]=useState<BarClipboard & {voiceShort?:string}>()
   const [configuring,setConfiguring]=useState(false)
+  const [clefSheet,setClefSheet]=useState(false)
+  const [rangeSheet,setRangeSheet]=useState(false)
   const [tab,setTab]=useState<typeof tabs[number]>(editable?'Noten':'Notizen')
   const [state,set]=useState(()=>{
     const initial=inspectBar(piece.xml,at)
@@ -90,13 +94,12 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
   const {xml,report,at:cursor}=state
   const {measure,index,track}=cursor
   const hasReport=!!report
-  const previewPlan=useMemo(()=>barPreviewPlan(xml,track,measure,{choir:tracks.length>1,scan:hasReport}),
-    [xml,track,measure,tracks.length,hasReport])
   useEffect(()=>{
     barAudio.current.stop()
     setPreviewing(false)
   },[measure,track,xml])
   const bar=useMemo(()=>inspectBar(xml,cursor),[xml,cursor])
+  const canPreview=bar.items.some(n=>!!n.pitch) || (tracks.length>1 && /<pitch[\s>]/.test(xml))
   const reference=useMemo(()=>guide && guide!==track?inspectBar(xml,{measure,track:guide,index:-1}):undefined,
     [xml,measure,track,guide])
   const signs=useMemo(()=>expressionAt(xml,cursor),[xml,cursor])
@@ -151,11 +154,15 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       stopPreview()
       return
     }
-    if (!previewPlan) return
+    const plan=barPreviewPlan(xml,track,measure,{choir:tracks.length>1,scan:hasReport})
+    if (!plan) {
+      notify('In diesem Takt gibt es noch keine Töne zum Vorhören.')
+      return
+    }
     audio.current.stop()
     warn('')
     setPreviewing(true)
-    void barAudio.current.start(previewPlan,bpm,{
+    void barAudio.current.start(plan,bpm,{
       onEnd:()=>setPreviewing(false),
       onError:message=>{setPreviewing(false);warn(message)},
     })
@@ -307,6 +314,34 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       loop:shiftLoop(state.loop,target,'insert',bar.count+1),
     }))
   }
+  function applyBarRange(result:BarRangeApplyResult) {
+    stopPreview()
+    audio.current.stop()
+    const {xml:nextXml,from,to,count,targetMeasure,mode,withoutLyrics}=result
+    const ok=change(()=>{
+      if (mode==='insert_after') {
+        const insertAt=targetMeasure+1
+        return {
+          xml:nextXml,
+          at:{track,measure:insertAt,index:-1},
+          report:resizeReportRange(report,insertAt,count),
+          marks:shiftMarksRange(state.marks,insertAt,count),
+          loop:shiftLoopRange(state.loop,insertAt,count),
+        }
+      }
+      return {
+        xml:nextXml,
+        at:{track,measure:targetMeasure,index:-1},
+        marks:clearBarRangeNoteMarks(state.marks,track,targetMeasure,targetMeasure+count-1),
+      }
+    })
+    if (ok) {
+      const rangeText=from===to?'Takt '+from:'Takte '+from+'–'+to
+      const actionText=mode==='insert_after'?'nach Takt '+targetMeasure+' eingefügt':'ab Takt '+targetMeasure+' überschrieben'
+      notify((count===1?'1 Takt':count+' Takte')+' ('+rangeText+') '+actionText+(withoutLyrics?' (ohne Text).':'.'))
+      setRangeSheet(false)
+    }
+  }
   function removeMeasure() {
     const prompt=choir
       ?'Takt '+measure+' in allen Stimmen samt Text und Notizen löschen?'
@@ -370,6 +405,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
           const action=e.target.value
           if (action==='copy') copyMeasure()
           else if (action==='paste') pasteMeasure()
+          else if (action==='range') { stopPreview(); audio.current.stop(); setRangeSheet(true) }
+          else if (action==='clef') { stopPreview(); audio.current.stop(); setClefSheet(true) }
           else if (action==='insert:before') insertMeasure(measure)
           else if (action==='insert:after') insertMeasure(measure+1)
           else if (action==='remove') removeMeasure()
@@ -380,6 +417,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
           <option value="paste" disabled={!clipboard}>
             {clipboard?'In diesen Takt einfügen (Takt '+clipboard.sourceMeasure+')':'In diesen Takt einfügen'}
           </option>
+          <option value="range">Takte kopieren / einfügen …</option>
+          <option value="clef">Schlüssel ab Takt {measure} …</option>
           <option value="insert:before">Takt davor einfügen</option>
           <option value="insert:after">Takt danach einfügen</option>
           <option value="remove" disabled={bar.count<=1}>Takt löschen …</option>
@@ -398,6 +437,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             const action=e.target.value
             if (action==='copy') copyMeasure()
             else if (action==='paste') pasteMeasure()
+            else if (action==='range') { stopPreview(); audio.current.stop(); setRangeSheet(true) }
+            else if (action==='clef') { stopPreview(); audio.current.stop(); setClefSheet(true) }
             else if (action==='insert:before') insertMeasure(measure)
             else if (action==='insert:after') insertMeasure(measure+1)
             else if (action==='remove') removeMeasure()
@@ -415,6 +456,8 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
               <option value="paste" disabled={!clipboard}>
                 {clipboard?'In diesen Takt einfügen ('+(clipboard.voiceShort?clipboard.voiceShort+', ':'')+'Takt '+clipboard.sourceMeasure+')':'In diesen Takt einfügen'}
               </option>
+              <option value="range">Takte kopieren / einfügen …</option>
+              <option value="clef">Schlüssel ab Takt {measure} …</option>
             </optgroup>}
             {notes && <optgroup label="Alle Stimmen">
               <option value="insert:before">Takt davor einfügen (alle Stimmen)</option>
@@ -446,7 +489,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
         <button type="button" className="bar-preview"
           aria-label={previewing?'Takt-Vorhören stoppen':'Takt vorhören'}
           aria-pressed={previewing}
-          disabled={busy||!previewPlan}
+          disabled={busy||!canPreview}
           onClick={togglePreview}>
           {previewing?<Square size={15} fill="currentColor"/>:<Play size={15} fill="currentColor"/>}
           <span>{previewing?'Stopp':'Takt'}</span>
@@ -564,6 +607,29 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             setConfiguring(false)
           }
         }}/>}
+    </BottomSheet>}
+    {editable && <BottomSheet title={'Schlüssel ab Takt '+measure} open={clefSheet}
+      onOpenChange={open=>{if(!open) setClefSheet(false)}}>
+      {clefSheet && <BarClefSheet xml={xml} track={track}
+        trackLabel={choir?tracks.find(t=>t.id===track)?.label:undefined}
+        measure={measure} fifths={bar.fifths} choir={choir}
+        onCancel={()=>setClefSheet(false)}
+        onApply={nextXml=>{
+          stopPreview()
+          audio.current.stop()
+          if (change(()=>({xml:nextXml,at:{...cursor,index:-1}}))) {
+            notify('Schlüssel ab Takt '+measure+' angepasst.')
+            setClefSheet(false)
+          }
+        }}/>}
+    </BottomSheet>}
+    {editable && <BottomSheet title="Takte kopieren & einfügen" open={rangeSheet}
+      onOpenChange={open=>{if(!open) setRangeSheet(false)}}>
+      {rangeSheet && <BarRangeSheet xml={xml} track={track}
+        trackLabel={choir?tracks.find(t=>t.id===track)?.label:undefined}
+        choir={choir} measure={measure} barCount={bar.count}
+        onCancel={()=>setRangeSheet(false)}
+        onApply={applyBarRange}/>}
     </BottomSheet>}
   </main>
 }

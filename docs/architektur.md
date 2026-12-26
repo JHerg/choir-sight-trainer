@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.17.0`)
+# Architektur & Entwicklung (`v1.18.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -39,7 +39,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 
 ### UI & Storage (`frontend/src/ui/`, `frontend/src/storage/`)
 
-- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
+- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `BarClefSheet.tsx` & `BarRangeSheet.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `NewSheet.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
 - **Storage:** `pieces.ts`, `preferences.ts`, `setlists.ts`, `libraryBackup.ts`, `voiceProfile.ts`, `scoringSettings.ts`.
 
 ---
@@ -60,7 +60,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | IndexedDB | `choir-pitch-pipe-v1` | Anstimmen-Einstellungen (`clef`, `midi`, `mode`, `sound`) |
 | IndexedDB | `choir-practice-v1` | Einsingen-Einstellungen (`mode`, `key`, `bpm`, `prelude`, `click`, `subdivision`) |
 | IndexedDB | `choir-library-v1` | Gewählte Übungs-Tonart in der Bibliothek (`C` / `G` / `F`) |
-| IndexedDB | `choir-sheet-clef-v1` | Zuletzt gewählter Schlüssel beim Neuanlegen (`bass` / `treble`) |
+| IndexedDB | `choir-sheet-clef-v1` | Zuletzt gewählter Schlüssel beim Neuanlegen (`bass` / `treble` / `treble_8vb`) |
 | IndexedDB | `choir-voice-v1` | Stimmprofil & Latenz-Kalibrierung (`voice`, `offset`) |
 | IndexedDB | `choir-scoring-strictness-v1` | Bewertungsstrenge (`relaxed` / `choir` / `precise`) |
 | IndexedDB | `choir-theme-v1` | Farbschema (`light` / `dark`) |
@@ -75,6 +75,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 
 - **MusicXML (`.xml` / `.musicxml` / `.mxl`, bis 5 MB):** `score-partwise` (MusicXML 4.0).
   - **Soft-Lock (Schreibschutz):** `<identification><miscellaneous><miscellaneous-field name="chorraum-access">readonly</miscellaneous-field></miscellaneous></identification>` (`scoreAccess.ts`).
+  - **Schlüsselwechsel & Bereichskopie (`scoreSignature.ts`, `choirEditor.ts`, `musicXmlParser.ts`):** `setClefFromMeasure` schreibt `<attributes><clef>` ab Takt X ohne `<pitch>`-Änderung und bereinigt redundante Folge-Clefs; `readMusicXml` schaltet bei einstimmigen Stücken mit Mid-Score-Schlüsselwechsel automatisch `adapt_to_voice` auf `'strict'`. `copyBarRange`/`pasteBarRange` kopieren ganze Bereiche (optional ohne `<lyric>`) als unveränderlichen Snapshot mit internen Bögen/Gabeln, Schlüssel-Wiederherstellung und SATB-Synchronität; `barPreviewPlan` im `BarEditor` wird erst bei Klick auf `▶ Takt` lazy berechnet.
   - **Ausrollen (`scoreUnroll.ts`):** Läuft ausschließlich auf der unveränderten Original-`piece.xml` **vor** `readEnsemble(...)`, maximal `MAX_UNROLLED_MEASURES = 240`, mit `<rehearsal>`-Überschriften (bei `all: true` nur auf `parts[0]`).
 - **Auftrittsmappe (`.chorraum-mappe.json`):** `format: 'chorraum-setlist'`, `formatVersion: 1`. Enthält ausschließlich `setlist` (`id`, `name`, `items` mit `pieceId` & `verses`) und `pieces` (`id`, `title`, `xml`, `readOnly?`, synchroner 64-Bit-FNV-1a-`contentHash` über normalisiertes XML) — **keine privaten Daten**. Import nutzt iOS-sicheres `accept=".json,application/json"`.
 - **Bibliothekssicherung (`chorraum-bibliothek-YYYY-MM-DD.json`):** `schemaVersion: 1`. Enthält `pieces` (`piece`, `annotations` inkl. `note_stamp`, `settings`) sowie optional `setlists` (100 % abwärtskompatibel zu älteren Sicherungen).

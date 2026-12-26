@@ -131,12 +131,16 @@ Für schnelle Eintragungen während der Probe brauchst du den Noten-Editor nicht
 
 ### Fokus-Editor (Noten, Liedtext & Vortrag)
 
-Über **Bibliothek → Neues Stück schreiben** (einstimmig oder 2–4-stimmiger Chorsatz/SATB) oder in der Partitur über **Mehr → Bearbeiten** öffnest du den **Fokus-Editor**:
+Über **Bibliothek → Neues Blatt** (einstimmig mit `Violinschlüssel`, `Violinschlüssel 8↓` oder `Bassschlüssel` bzw. 2–4-stimmiger Chorsatz/SATB, Tonart, Taktart und Start-Taktzahl 1–128, Standard 4) oder in der Partitur über **Mehr → Bearbeiten** öffnest du den **Fokus-Editor**:
 
 - **Reiter „Noten“:**
   - Tippe im Fokus-Takt auf eine Note oder Pause, um Tonhöhe (`↑`/`↓` oder direkt aufs Notensystem), Vorzeichen, Grundwert (`Ganze` bis `1/16`), **Punktierung** (3-fach umschaltbar: aus → `• Punktiert` → `·· Doppelt`) oder **Triole** zu ändern.
   - Über **▶ Takt** hörst du den aktuellen Takt direkt vor (bei SATB mit deiner Stimme im Vordergrund).
-  - Das runde **`···`-Taktmenü** bietet **Takt kopieren**, **In diesen Takt einfügen**, **Takt davor / danach einfügen**, **Takt löschen** sowie **Tonart, Taktart & Schlüssel** (auch direkt aus der Partitur über *Mehr → Tonart, Taktart & Schlüssel*).
+  - Das runde **`···`-Taktmenü** bietet:
+    - **Takt kopieren / In diesen Takt einfügen** für einzelne Takte.
+    - **Takte kopieren / einfügen …** für ganze Abschnitte (z. B. Takt 5–20) – wahlweise **ab Takt X überschreiben** oder **nach Takt X neu einfügen** (schiebt Folgetakte, Markierungen, Loop-Grenzen und in SATB alle anderen Stimmen synchron mit Ganztaktpausen weiter) sowie optional **Ohne Liedtext kopieren** (ideal für eine zweite Strophe).
+    - **Schlüssel ab Takt X …** für Schlüsselwechsel mitten im Stück (`Violinschlüssel`, `Violinschlüssel 8↓` – klingt 1 Oktave tiefer –, `Bassschlüssel`), ohne die klingenden Tonhöhen zu verändern. Bei einstimmigen Stücken mit Schlüsselwechsel bleibt die Wiedergabe automatisch oktavtreu („Wie notiert“).
+    - **Takt davor / danach einfügen**, **Takt löschen** sowie **Tonart, Taktart & Schlüssel** ab Takt 1 (auch direkt aus der Partitur über *Mehr → Tonart, Taktart & Schlüssel*).
 - **Reiter „Text“:**
   - Tippe Silben unter jede Note; mit `Tab` und `Shift + Tab` (sowie `Enter`/`Leertaste`) springst du flüssig über Pausen und Taktgrenzen hinweg zur nächsten bzw. vorherigen Note.
   - Über die Strophen-Auswahl ergänzt du weitere Strophen (Strophe 2, 3 …). **Praxis-Tipp:** Schreibe Strophennummern bei Bedarf direkt an den Anfang der ersten Silbe (z. B. `1. Still` / `2. Hell`), dann stehen sie im Notenbild exakt vor jeder Zeile.

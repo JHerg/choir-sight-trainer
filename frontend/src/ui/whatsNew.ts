@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.18.0',
+    date: '26.12.2026',
+    title: 'Schlüsselwechsel & ganze Abschnitte kopieren',
+    items: [
+      'Beim Anlegen eines neuen Blatts lässt sich jetzt direkt die Start-Taktzahl (Standard 4, Schnellwahl 1 · 4 · 8 · 16 oder frei 1–128) sowie für Einzelstimmen auch der oktavierende Violinschlüssel (8↓, klingt 1 Oktave tiefer) wählen.',
+      'Im Noten-Editor kannst du den Schlüssel jetzt gezielt ab jedem beliebigen Takt wechseln (Violin, Violin 8↓, Bass) – klingende Töne, Anzeige, Wiedergabe und Ausrollen bleiben dabei ohne Oktavsprung sauber erhalten.',
+      'Ganze Takt-Bereiche (z. B. Takt 5–20) lassen sich jetzt kopieren und wahlweise ab einem Takt überschreiben oder hinter einem Takt neu einfügen – auf Wunsch ohne Liedtext, mit synchronen Pausen für alle Chorstimmen und spürbar schnellerem Editor auch bei langen Stücken.',
+    ],
+  },
+  {
     version: '1.17.0',
     date: '25.12.2026',
     title: 'Stempel & Notizen direkt an der Note',

@@ -26,6 +26,7 @@ Tippe im **Probenraum** oben neben *„Dein Probenraum“* auf deine aktuelle St
 Tippe unten (auf dem Tablet oben) auf **Bibliothek**:
 
 - **Sofort ausprobieren:** Tippe unter *Chorprobe* auf **Abend am Fluss · SATB** – oder starte das Stück direkt im Probenraum über **Üben**.
+- **Eigenes Blatt anlegen:** Über **Neues Blatt** legst du direkt ein leeres Blatt (einstimmig inkl. `Violinschlüssel 8↓` oder SATB) mit frei wählbarer Start-Taktzahl (1–128) an – ganz ohne externes Notensatzprogramm.
 - **Geteilte Chor-Mappe öffnen (`.chorraum-mappe.json`):** Wenn deine Chorleitung eine Auftrittsmappe per Messenger, Mail oder AirDrop geschickt hat, speichere die Datei auf deinem Gerät, wechsle in der Bibliothek auf den Reiter **Mappen** → **Mappe importieren** und wähle die Datei aus. Alle Stücke samt Reihenfolge und gewählten Strophen erscheinen sofort in deiner Mappe.
 
 ---

@@ -43,7 +43,7 @@ function clefOf(node: Node): ClefType {
   return text(c, 'sign') === 'F' ? 'bass' : text(c, 'clef-octave-change') === '-1' ? 'treble_8vb' : 'treble'
 }
 
-function makeClefNode(clef: ClefType, staffNumber?: string): Node {
+export function makeClefNode(clef: ClefType, staffNumber?: string): Node {
   const bass = clef === 'bass'
   const body: Node[] = [
     field('sign', bass ? 'F' : 'G'),
@@ -51,6 +51,158 @@ function makeClefNode(clef: ClefType, staffNumber?: string): Node {
     ...(clef === 'treble_8vb' ? [field('clef-octave-change', -1)] : []),
   ]
   return staffNumber ? { clef: body, ':@': { '@_number': staffNumber } } : { clef: body }
+}
+
+function leadingAttributesNode(row: Node[]): Node | undefined {
+  const firstEvent = row.findIndex(n => n.note || n.backup || n.forward)
+  const limit = firstEvent < 0 ? row.length : firstEvent
+  for (let i = 0; i < limit; i++) {
+    if (row[i]!.attributes) return row[i]
+  }
+  return undefined
+}
+
+function ensureLeadingAttributes(row: Node[]): Node[] {
+  let attrsNode = leadingAttributesNode(row)
+  if (!attrsNode) {
+    attrsNode = { attributes: [] }
+    const afterLeftBarline = row[0]?.barline && attr(row[0], 'location') === 'left' ? 1 : 0
+    row.splice(afterLeftBarline, 0, attrsNode)
+  }
+  return children([attrsNode], 'attributes')
+}
+
+function removeStaffClefFromRow(row: Node[], staff: string): boolean {
+  const attrsNode = leadingAttributesNode(row)
+  if (!attrsNode) return false
+  const attrs = children([attrsNode], 'attributes')
+  const idx = attrs.findIndex(n => {
+    if (!n.clef) return false
+    const num = attr(n, 'number')
+    return !num || num === staff
+  })
+  if (idx < 0) return false
+  attrs.splice(idx, 1)
+  if (!attrs.length) {
+    const pos = row.indexOf(attrsNode)
+    if (pos >= 0) row.splice(pos, 1)
+  }
+  return true
+}
+
+function findStaffClefInRow(row: Node[], staff: string): { clef: ClefType, staffAttr?: string } | undefined {
+  const attrsNode = leadingAttributesNode(row)
+  if (!attrsNode) return undefined
+  for (const item of children([attrsNode], 'attributes')) {
+    if (!item.clef) continue
+    const num = attr(item, 'number')
+    if (num && num !== staff) continue
+    return { clef: clefOf(item), staffAttr: num }
+  }
+  return undefined
+}
+
+export interface MeasureClefInfo {
+  clef: ClefType
+  isExplicit: boolean
+  hasLaterClefChange: boolean
+}
+
+export function readClefAtMeasure(xml: string, track: string, measure: number): MeasureClefInfo {
+  const root = parse(xml)
+  const score = children(root, 'score-partwise')
+  const parts = score.filter(n => n.part)
+  const allLanes = lanes(score, track)
+  const lane = allLanes.find(l => l.id === track) ?? allLanes[0]
+  if (!lane) throw Error('Stimme nicht gefunden.')
+  const bars = partMeasures(parts[lane.partIndex]!)
+  if (!Number.isInteger(measure) || measure < 1 || measure > bars.length) {
+    throw Error('Takt nicht gefunden.')
+  }
+  let clef: ClefType = 'treble'
+  let isExplicit = false
+  for (let m = 0; m < measure; m++) {
+    const found = findStaffClefInRow(children([bars[m]!], 'measure'), lane.staff)
+    if (found) {
+      clef = found.clef
+      if (m === measure - 1) isExplicit = true
+    }
+  }
+  let hasLaterClefChange = false
+  for (let m = measure; m < bars.length; m++) {
+    if (findStaffClefInRow(children([bars[m]!], 'measure'), lane.staff)) {
+      hasLaterClefChange = true
+      break
+    }
+  }
+  return { clef, isExplicit, hasLaterClefChange }
+}
+
+/**
+ * Sets the active track's clef starting at `measure` (1..N) without modifying any <pitch>.
+ * Cleans up redundant subsequent <clef> nodes that repeat the new clef, while keeping
+ * any later differing clef changes intact.
+ */
+export function setClefFromMeasure(xml: string, track: string, measure: number, clef: ClefType): string {
+  const root = parse(xml)
+  const score = children(root, 'score-partwise')
+  const parts = score.filter(n => n.part)
+  const allLanes = lanes(score, track)
+  const lane = allLanes.find(l => l.id === track) ?? allLanes[0]
+  if (!parts.length || !lane) throw Error('Stimme nicht gefunden.')
+  const part = parts[lane.partIndex]!
+  const bars = partMeasures(part)
+  if (!Number.isInteger(measure) || measure < 1 || measure > bars.length) {
+    throw Error('Takt nicht gefunden.')
+  }
+
+  let prevClef: ClefType | undefined
+  let knownStaffAttr: string | undefined
+  for (let m = 0; m < measure - 1; m++) {
+    const found = findStaffClefInRow(children([bars[m]!], 'measure'), lane.staff)
+    if (found) {
+      prevClef = found.clef
+      if (found.staffAttr) knownStaffAttr = found.staffAttr
+    }
+  }
+  const targetRow = children([bars[measure - 1]!], 'measure')
+  const existingTarget = findStaffClefInRow(targetRow, lane.staff)
+  const effectiveNow = existingTarget?.clef ?? prevClef ?? 'treble'
+  const staffAttr = existingTarget?.staffAttr ?? knownStaffAttr
+
+  if (measure === 1 || prevClef !== clef) {
+    const attrs = ensureLeadingAttributes(targetRow)
+    const clefIdx = attrs.findIndex(n => {
+      if (!n.clef) return false
+      const num = attr(n, 'number')
+      return !num || num === lane.staff
+    })
+    const nextNode = makeClefNode(clef, staffAttr)
+    if (clefIdx >= 0) attrs.splice(clefIdx, 1, nextNode)
+    else attrs.push(nextNode)
+  } else {
+    // Setting to the same clef as before `measure`: remove explicit clef here so no duplicate appears.
+    removeStaffClefFromRow(targetRow, lane.staff)
+  }
+
+  // Remove immediately following redundant clef changes that repeat `clef`; stop at the first differing clef.
+  let cleanedLater = false
+  for (let m = measure; m < bars.length; m++) {
+    const row = children([bars[m]!], 'measure')
+    const found = findStaffClefInRow(row, lane.staff)
+    if (!found) continue
+    if (found.clef === clef) {
+      removeStaffClefFromRow(row, lane.staff)
+      cleanedLater = true
+    } else {
+      break
+    }
+  }
+
+  if (effectiveNow === clef && !cleanedLater && !(measure > 1 && existingTarget && prevClef === clef)) {
+    return xml
+  }
+  return build(root)
 }
 
 function parseMeter(meter: string): { beats: number, beatType: number, quarterSpan: number } {

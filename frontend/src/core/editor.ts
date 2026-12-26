@@ -1,5 +1,5 @@
 import { automaticRest, musicTree, scoreTicks, type XmlElement as Node } from './musicXmlParser'
-import { appendChoirBar } from './choirEditor'
+import { appendChoirBar, completeChoir } from './choirEditor'
 import { beamMeasureAt } from './beaming'
 import { detachExpression } from './expression'
 import type { ClefType, OmrQualityReport, ScoreAnnotation } from './types'
@@ -72,19 +72,39 @@ export function staffPitch(line:number,clef:ClefType,fifths:number):Pitch {
   return {step,octave:Math.floor(pos/7),alter:signatureAlter(step,fifths)}
 }
 
-export function createSheet(title:string,clef:'bass'|'treble',fifths:number,meter:string) {
+export const MIN_INITIAL_BARS = 1
+export const MAX_INITIAL_BARS = 128
+export const DEFAULT_INITIAL_BARS = 4
+
+export function clampInitialBars(count?: number): number {
+  if (count === undefined || !Number.isFinite(count)) return MIN_INITIAL_BARS
+  return Math.min(MAX_INITIAL_BARS, Math.max(MIN_INITIAL_BARS, Math.floor(count)))
+}
+
+export function createSheet(title:string,clef:ClefType,fifths:number,meter:string,initialBars=1) {
   const [beats,unit]=meter.split('/')
   const bass=clef==='bass'
-  return build([{'score-partwise':[
+  const count=clampInitialBars(initialBars)
+  const clefBody:Node[]=[
+    field('sign',bass?'F':'G'),
+    field('line',bass?4:2),
+    ...(clef==='treble_8vb'?[field('clef-octave-change',-1)]:[]),
+  ]
+  const bars:Node[]=[{measure:[{attributes:[
+    field('divisions',4),{key:[field('fifths',fifths)]},
+    {time:[field('beats',beats!),field('beat-type',unit!)]},
+    {clef:clefBody}
+  ]}],':@':{'@_number':'1'}}]
+  for (let m=2;m<=count;m++) {
+    bars.push({measure:[],':@':{'@_number':String(m),'@_id':'chorraum-bar-0-'+(m-1)}})
+  }
+  const xml=build([{'score-partwise':[
     {work:[field('work-title',title.trim())]},
     {identification:[{encoding:[field('software','Chorraum')]}]},
     {'part-list':[{'score-part':[field('part-name','Stimme')],':@':{'@_id':'P1'}}]},
-    {part:[{measure:[{attributes:[
-      field('divisions',4),{key:[field('fifths',fifths)]},
-      {time:[field('beats',beats!),field('beat-type',unit!)]},
-      {clef:[field('sign',bass?'F':'G'),field('line',bass?4:2)]}
-    ]}],':@':{'@_number':'1'}}],':@':{'@_id':'P1'}}
+    {part:bars,':@':{'@_id':'P1'}}
   ],':@':{'@_version':'4.0'}}])
+  return count>1?completeChoir(xml):xml
 }
 
 export function renameScoreXml(xml:string,rawTitle:string) {
