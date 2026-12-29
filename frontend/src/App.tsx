@@ -20,6 +20,7 @@ type Page = (typeof pages)[number]['title']
 
 export default function App() {
   const [page, setPage] = useState<Page>('Probenraum')
+  const [libraryTab, setLibraryTab] = useState<'pieces' | 'setlists'>('pieces')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [initialTheme]=useState(cachedTheme)
@@ -104,9 +105,16 @@ export default function App() {
       <UpdateBanner visible={pwaUpdate.visible} updating={pwaUpdate.updating}
         onUpdate={pwaUpdate.update} onDismiss={pwaUpdate.dismiss} />
       {inRoom ? (
-        <VoiceCheck openLibrary={() => setPage('Bibliothek')} openHelp={() => setHelpOpen(true)} alreadyAwake={keepAwake} />
+        <VoiceCheck
+          openLibrary={tab => {
+            setLibraryTab(tab ?? 'pieces')
+            setPage('Bibliothek')
+          }}
+          openHelp={() => setHelpOpen(true)}
+          alreadyAwake={keepAwake}
+        />
       ) : (
-        <Library back={() => setPage('Probenraum')} />
+        <Library initialTab={libraryTab} back={() => setPage('Probenraum')} />
       )}
       <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>

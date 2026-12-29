@@ -53,7 +53,7 @@ describe('Persistenz: choir-stand-v1 und choir-print-v1', () => {
   it('validiert und speichert Notenständer- und Druck-Einstellungen getrennt', async () => {
     db.set('choir-stand-v1', { scale: 120, hintSeen: true })
     db.set('choir-print-v1', { size: 'large', orientation: 'landscape' })
-    expect(await standStore.read()).toEqual({ scale: 120, hintSeen: true, unrollVerses: false })
+    expect(await standStore.read()).toEqual({ scale: 120, hintSeen: true, unrollVerses: false, largeLyrics: false })
     expect(await printStore.read()).toEqual({ size: 'large', orientation: 'landscape', unrollVerses: false })
 
     // Ungültige Werte fallen sauber auf Standardwerte zurück
@@ -91,17 +91,17 @@ describe('Notenständer: 10-%-Zoom, Reset, Einmal-Hinweis & Vollbild', () => {
       const latestZoom = vi.mocked(layoutPages).mock.calls.at(-1)![2].zoom
       expect(latestZoom).toBeGreaterThan(initialZoom)
     })
-    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 120, hintSeen: true, unrollVerses: false }))
+    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 120, hintSeen: true, unrollVerses: false, largeLyrics: false }))
 
     // Reset auf 100 % per Klick auf den Prozentwert
     await user.click(screen.getByText('120 %'))
     expect(screen.getByText('100 %')).toBeTruthy()
-    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 100, hintSeen: true, unrollVerses: false }))
+    await waitFor(() => expect(db.get('choir-stand-v1')).toEqual({ scale: 100, hintSeen: true, unrollVerses: false, largeLyrics: false }))
 
     // Beim erneuten Öffnen erscheint der Einmal-Hinweis nicht mehr
     unmount()
-    render(<MusicStand xml={bassXml} tracks={['B-V1']} marks={[]} close={vi.fn()} />)
-    await screen.findByText('1 / 2')
+    render(<MusicStand title="Abendchor" xml={bassXml} tracks={['B-V1']} marks={[]} close={vi.fn()} />)
+    await screen.findByText('Seite 1 von 2')
     expect(screen.queryByText(/Rand tippen: blättern/)).toBeNull()
   })
 
@@ -122,8 +122,8 @@ describe('Notenständer: 10-%-Zoom, Reset, Einmal-Hinweis & Vollbild', () => {
     HTMLElement.prototype.requestFullscreen = requestFullscreen
 
     const user = userEvent.setup()
-    render(<MusicStand xml={bassXml} tracks={['B-V1']} marks={[]} close={close} />)
-    await screen.findByText('1 / 2')
+    render(<MusicStand title="Abendchor" xml={bassXml} tracks={['B-V1']} marks={[]} close={close} />)
+    await screen.findByText('Seite 1 von 2')
 
     const surface = document.querySelector<HTMLElement>('.stand-surface')!
     surface.setPointerCapture = vi.fn()

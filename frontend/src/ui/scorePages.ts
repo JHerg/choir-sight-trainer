@@ -9,6 +9,7 @@ interface Format {
   ink:string
   ensemble:boolean
   compact?:boolean
+  largeLyrics?:boolean
   annotations?:{marks:ScoreAnnotation[],tracks:string[],ink?:string}
 }
 
@@ -27,7 +28,7 @@ export function parseScoreDocument(xml:string, compact:boolean) {
 // Let OSMD break between complete systems. Labels and lyrics can be
 // siblings of the stave groups, so keep each SVG page intact.
 export async function layoutPages(host:HTMLElement,xml:string,format:Format,signal:AbortSignal):Promise<ScorePage[]> {
-  const {width,height,zoom,ink,ensemble,compact=false,annotations}=format
+  const {width,height,zoom,ink,ensemble,compact=false,largeLyrics=false,annotations}=format
   const {OpenSheetMusicDisplay}=await import('opensheetmusicdisplay')
   if (signal.aborted) return []
   const work=document.createElement('div')
@@ -62,8 +63,12 @@ export async function layoutPages(host:HTMLElement,xml:string,format:Format,sign
     }
     rules.RenderLyrics=true
     rules.DefaultColorLyrics=ink
-    rules.LyricsHeight=1.65
-    rules.VerticalBetweenLyricsDistance=.6
+    rules.LyricsHeight=largeLyrics?2.1:1.65
+    rules.VerticalBetweenLyricsDistance=largeLyrics?.85:.6
+    if (largeLyrics) {
+      rules.MinimumDistanceBetweenSystems=Math.max(rules.MinimumDistanceBetweenSystems??7,10.5)
+      rules.MinSkyBottomDistBetweenSystems=Math.max(rules.MinSkyBottomDistBetweenSystems,4.5)
+    }
     rules.LyricsUseXPaddingForLongLyrics=true
     rules.LyricsXPaddingForLastNoteInMeasure=true
     await view.load(parseScoreDocument(xml,compact))

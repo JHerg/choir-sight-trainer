@@ -36,11 +36,11 @@ function menuMarkLabel(mark: Mark) {
   return mark.label
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,togglePencil,save,jump,disabled,selection,standOptions,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride}:Tools & {
-  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean
+export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,togglePencil,save,jump,disabled,selection,standOptions,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride,initialStand=false,onStandClose}:Tools & {
+  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean,initialStand?:boolean,onStandClose?:()=>void
 }) {
   const [open,setOpen]=useState(false)
-  const [stand,setStand]=useState(false)
+  const [stand,setStand]=useState(initialStand)
   const [printing,setPrinting]=useState(false)
   const [configuring,setConfiguring]=useState(false)
   const [exportingAudio,setExportingAudio]=useState(false)
@@ -64,10 +64,10 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,
   }
   const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportingAudio?'Audio exportieren':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
   return <>
-    {stand && !editing && <MusicStand xml={xml} sourceXml={piece.xml} standOptions={standOptions} marks={marks} tracks={tracks}
+    {stand && !editing && <MusicStand title={piece.title} xml={xml} sourceXml={piece.xml} standOptions={standOptions} marks={marks} tracks={tracks}
       availableVerses={availableVerses} verses={selection.verses} showLyrics={selection.showLyrics!==false}
       setlist={setlist} isSetlistOverride={isSetlistOverride}
-      onChangeVerses={onChangeVerses} close={()=>setStand(false)}/>}
+      onChangeVerses={onChangeVerses} close={()=>{setStand(false);onStandClose?.()}}/>}
     <BottomSheet title={sheetTitle} open={open} onOpenChange={value=>value?setOpen(true):close()}
     trigger={<button className="more-button" disabled={disabled}>
       <Ellipsis size={18}/><span>Mehr</span></button>}>

@@ -15,7 +15,7 @@ vi.mock('../src/ui/ScoreView',()=>({ScoreView:({ready,zoom}:{ready:(v:boolean)=>
 }}))
 
 let resize:(width:number,height:number)=>void
-const counter=()=>document.querySelector('.stand-count')!.textContent
+const counter=()=>document.querySelector('.stand-head-page')!.textContent
 const surface=()=>document.querySelector<HTMLElement>('.stand-surface')!
 const key=(key:string,repeat=false)=>fireEvent.keyDown(document,{key,repeat})
 const props={xml:'<score-partwise/>',tracks:['bass'],marks:[],close:vi.fn()}
@@ -40,7 +40,7 @@ afterEach(()=>{
 
 async function open() {
   const view=render(<MusicStand {...props}/>)
-  await screen.findByText('1 / 4')
+  await screen.findByText('Seite 1 von 4')
   const el=surface()
   el.setPointerCapture=vi.fn()
   vi.spyOn(el,'getBoundingClientRect').mockReturnValue(new DOMRect(0,0,400,800))
@@ -75,7 +75,7 @@ it('öffnet die ausgewählte Stimme mit Notizen und erhält die Leseansicht nach
   const reader=document.querySelector<HTMLElement>('.score-scroll')!
   reader.scrollTop=163
   await user.click(screen.getByText('Notenständer'))
-  await screen.findByText('1 / 4')
+  await screen.findByText('Seite 1 von 4')
   const [,music,format]=vi.mocked(layoutPages).mock.calls.at(-1)!
   expect(music).not.toContain('Licht')
   expect(format.annotations).toEqual({marks,tracks:['B-V1']})
@@ -96,16 +96,16 @@ it('öffnet die ausgewählte Stimme mit Notizen und erhält die Leseansicht nach
 it('trennt Randtipps, Mitte und Wischen ohne doppeltes Blättern',async()=>{
   await open()
   touch(20)
-  expect(counter()).toBe('1 / 4')
+  expect(counter()).toBe('Seite 1 von 4')
   touch(360,356)
-  expect(counter()).toBe('2 / 4')
+  expect(counter()).toBe('Seite 2 von 4')
   touch(370,30)
-  expect(counter()).toBe('3 / 4')
+  expect(counter()).toBe('Seite 3 von 4')
   touch(20,320)
-  expect(counter()).toBe('2 / 4')
+  expect(counter()).toBe('Seite 2 von 4')
   touch(390,350)
   touch(390,300,160)
-  expect(counter()).toBe('2 / 4')
+  expect(counter()).toBe('Seite 2 von 4')
   expect(screen.queryByText('Beenden')).toBeNull()
   touch(200)
   expect(screen.getByText('Beenden')).toBeTruthy()
@@ -122,19 +122,19 @@ it('respektiert die Seitengrenzen, den Tastenfokus und gehaltene Pedaltasten',as
   for (const [command,page] of [['ArrowLeft',1],['ArrowRight',2],['PageDown',3],['PageUp',2],
     ['ArrowLeft',1],[' ',2],['End',4],['PageDown',4]] as const) {
     expect(key(command)).toBe(false)
-    expect(counter()).toBe(page+' / 4')
+    expect(counter()).toBe('Seite '+page+' von 4')
   }
   expect(forward.disabled).toBe(true)
   expect(key('PageUp',true)).toBe(false)
-  expect(counter()).toBe('4 / 4')
+  expect(counter()).toBe('Seite 4 von 4')
   expect(key('Home')).toBe(false)
   forward.focus()
   expect(key(' ')).toBe(true)
-  expect(counter()).toBe('1 / 4')
+  expect(counter()).toBe('Seite 1 von 4')
   fireEvent.click(forward)
-  expect(counter()).toBe('2 / 4')
+  expect(counter()).toBe('Seite 2 von 4')
   fireEvent.click(back)
-  expect(counter()).toBe('1 / 4')
+  expect(counter()).toBe('Seite 1 von 4')
   fireEvent.click(screen.getByText('Beenden'))
   expect(props.close).toHaveBeenCalledOnce()
 })
@@ -146,11 +146,11 @@ it('behält beim Drehen Takt 9 als Anker und ignoriert veraltete Layouts',async(
   const stale=Promise.withResolvers<Awaited<ReturnType<typeof layoutPages>>>()
   vi.mocked(layoutPages).mockReturnValueOnce(stale.promise)
   await act(async()=>{resize(600,600);resize(800,400)})
-  expect(counter()).toBe('2 / 3')
+  expect(counter()).toBe('Seite 2 von 3')
   await act(async()=>stale.resolve([]))
-  expect(counter()).toBe('2 / 3')
+  expect(counter()).toBe('Seite 2 von 3')
   await act(async()=>resize(400,800))
-  expect(counter()).toBe('3 / 4')
+  expect(counter()).toBe('Seite 3 von 4')
 })
 
 it('hält das Display nur bei aktiver Option wach und erneuert die Sperre bei Rückkehr',async()=>{
@@ -185,5 +185,5 @@ it.each([true,false])('bleibt bei fehlender oder abgelehnter Sperre bedienbar (A
   touch(200)
   expect(await screen.findByText(supported?'Wachhalten gerade nicht verfügbar':'Wachhalten nicht unterstützt')).toBeTruthy()
   key('ArrowRight')
-  expect(counter()).toBe('2 / 4')
+  expect(counter()).toBe('Seite 2 von 4')
 })

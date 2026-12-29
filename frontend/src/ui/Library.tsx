@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ChevronRight, Copy, Ellipsis, FileMusic, Import, Lock, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Copy, Ellipsis, FileMusic, Import, Lock, Pencil, Search, Trash2, X } from 'lucide-react'
 import { entries, get, set } from 'idb-keyval'
 import catalog from '../exercises.json'
 import { decodeScore, maxScoreBytes, readEnsemble, type Ensemble } from '../core/musicXmlParser'
@@ -7,9 +7,16 @@ import evening from '../abend.musicxml?raw'
 import { Reader } from './Reader'
 import { NewSheet, Draft } from './NewSheet'
 import { isDraft } from '../core/editor'
+import {
+  ALPHABET_BUCKETS,
+  availableIndexLetters,
+  filterPieces,
+  sortPiecesAlphabetically,
+  type IndexBucket,
+} from '../core/libraryIndex'
 import { findMatchingVersion, isScoreReadOnly } from '../core/scoreAccess'
 import { removePieceFromSetlists, resolveSetlistVerses, setlistsContainingPiece, type Setlist } from '../core/setlists'
-import { libraryStore, readLastPieceId, saveLastPieceId } from '../storage/preferences'
+import { libraryStore, readLastPieceId, saveLastPieceId, saveLastSetlistId } from '../storage/preferences'
 import { readSetlists } from '../storage/setlists'
 import { usePreference } from './usePreference'
 import { BottomSheet } from './BottomSheet'
@@ -34,7 +41,7 @@ interface PendingImport {
   hasSettings:boolean
 }
 
-export function Library({ back }: { back: () => void }) {
+export function Library({ back, initialTab = 'pieces' }: { back: () => void; initialTab?: 'pieces' | 'setlists' }) {
   const filter=usePreference(libraryStore,'C' as const)
   const key=filter.value
   const [selected, select] = useState<Piece>()
@@ -42,9 +49,12 @@ export function Library({ back }: { back: () => void }) {
   const [readerNotice, setReaderNotice] = useState('')
   const [saved, setSaved] = useState<Piece[]>([])
   const [setlists, setSetlists] = useState<Setlist[]>([])
-  const [tab, setTab] = useState<'pieces' | 'setlists'>('pieces')
+  const [tab, setTab] = useState<'pieces' | 'setlists'>(initialTab)
   const [activeSetlistId, setActiveSetlistId] = useState<string>()
-  const [setlistPlay, setSetlistPlay] = useState<{ setlistId: string; index: number }>()
+  const [setlistPlay, setSetlistPlay] = useState<{ setlistId: string; index: number; initialStand?: boolean }>()
+  const [searchQuery, setSearchQuery] = useState('')
+  const [activeLetter, setActiveLetter] = useState<IndexBucket | null>(null)
+  const [azOpen, setAzOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [menuPiece, setMenuPiece] = useState<Piece>()
@@ -71,25 +81,32 @@ export function Library({ back }: { back: () => void }) {
     return () => { closed = true }
   }, [])
 
-  const allSetlistPieces = useMemo(() => [...saved, demoPiece], [saved])
+  const allSetlistPieces = useMemo(() => sortPiecesAlphabetically([...saved, demoPiece]), [saved])
+  const availableLetters = useMemo(() => availableIndexLetters(saved), [saved])
+  const filteredSaved = useMemo(
+    () => filterPieces(saved, searchQuery, activeLetter),
+    [saved, searchQuery, activeLetter],
+  )
   const pieceById = useMemo(
     () => new Map(allSetlistPieces.filter(p => p.id).map(p => [p.id!, p])),
     [allSetlistPieces],
   )
 
-  function openPiece(piece:Piece, isPreview=false, notice='', fromSetlist?:{setlistId:string,index:number}) {
+  function openPiece(piece:Piece, isPreview=false, notice='', fromSetlist?:{setlistId:string,index:number,initialStand?:boolean}) {
     if (!piece.builtIn && piece.id) saveLastPieceId(piece.id)
+    if (fromSetlist) saveLastSetlistId(fromSetlist.setlistId)
     setPreview(isPreview)
     setReaderNotice(notice)
     setSetlistPlay(fromSetlist)
     select(piece)
   }
 
-  function openFromSetlist(list:Setlist, index:number) {
+  function openFromSetlist(list:Setlist, index:number, initialStand=false) {
     const entry=list.items[index]
     const piece=entry ? pieceById.get(entry.pieceId) : undefined
     if (!piece) return
-    openPiece(piece, false, '', { setlistId: list.id, index })
+    saveLastSetlistId(list.id)
+    openPiece(piece, false, '', { setlistId: list.id, index, initialStand })
   }
 
   async function saveNewPiece(title:string, xml:string, readOnly?:boolean) {
@@ -251,7 +268,7 @@ export function Library({ back }: { back: () => void }) {
       onNavigate: (nextPos: number) => {
         const target = resolved[nextPos]
         if (!target) return
-        openPiece(target.piece, false, '', { setlistId: list.id, index: target.rawIdx })
+        openPiece(target.piece, false, '', { setlistId: list.id, index: target.rawIdx, initialStand: setlistPlay.initialStand })
       },
     }
   }, [setlistPlay, setlists, pieceById])
@@ -260,6 +277,8 @@ export function Library({ back }: { back: () => void }) {
     return <Draft piece={selected} updated={updated} back={()=>{setSetlistPlay(undefined);select(undefined)}}/>
   if (selected) return <Reader piece={selected} updated={updated} preview={preview} notice={readerNotice}
     setlist={activeSetlistContext}
+    initialStand={!!setlistPlay?.initialStand}
+    onStandClose={setlistPlay?.initialStand ? () => {setPreview(false); setReaderNotice(''); setSetlistPlay(undefined); select(undefined)} : undefined}
     back={() => {setPreview(false); setReaderNotice(''); setSetlistPlay(undefined); select(undefined)}} resetFilter={()=>filter.save('C')} />
   return (
     <main className="library">
@@ -279,10 +298,10 @@ export function Library({ back }: { back: () => void }) {
       <div className="library-segment" role="group" aria-label="Bibliotheksansicht"
         style={{ '--pill-index': tab === 'pieces' ? 0 : 1 } as CSSProperties}>
         <button type="button" aria-pressed={tab === 'pieces'} onClick={() => setTab('pieces')}>
-          Alle Stücke
+          Lieder
         </button>
         <button type="button" aria-pressed={tab === 'setlists'} onClick={() => setTab('setlists')}>
-          Mappen
+          Auftritte
         </button>
       </div>
       {tab === 'setlists' ? (
@@ -290,7 +309,10 @@ export function Library({ back }: { back: () => void }) {
           setlists={setlists}
           allPieces={allSetlistPieces}
           activeSetlistId={activeSetlistId}
-          onSelectSetlist={setActiveSetlistId}
+          onSelectSetlist={id => {
+            if (id) saveLastSetlistId(id)
+            setActiveSetlistId(id)
+          }}
           onChangeSetlists={setSetlists}
           onPiecesImported={(added, replaced) => {
             setSaved(prev => {
@@ -315,7 +337,83 @@ export function Library({ back }: { back: () => void }) {
       <ScanSheet open={openScan} disabled={loading} onImport={pickScore}/>
       <SearchSheet onImport={pickScore} onScore={file=>open(file,true)}/>
       {!saved.length && <p>Über „Importieren“ öffnest du .mxl-, .musicxml- oder .xml-Dateien.</p>}
-      {saved.map(item => <div className="own-row" key={item.id}>
+      {saved.length > 0 && (
+        <div className="library-filter">
+          <div className="library-filter-row">
+            <div className="library-search-box">
+              <Search size={18} className="library-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Lieder durchsuchen"
+                placeholder="Lied suchen …"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="icon-button library-search-clear"
+                  aria-label="Suche leeren"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              className="library-az-toggle"
+              aria-expanded={azOpen}
+              aria-pressed={azOpen || activeLetter !== null}
+              aria-label={activeLetter ? `Buchstabenfilter A–Z, aktiv ${activeLetter}` : 'Buchstabenfilter A–Z'}
+              onClick={() => setAzOpen(open => !open)}
+            >
+              <span>A–Z{activeLetter ? ` · ${activeLetter}` : ''}</span>
+            </button>
+          </div>
+          {azOpen && (
+            <div className="az-grid" role="group" aria-label="Nach Anfangsbuchstaben filtern">
+              <button
+                type="button"
+                className="az-tile az-all"
+                aria-pressed={activeLetter === null}
+                onClick={() => setActiveLetter(null)}
+              >
+                Alle
+              </button>
+              {ALPHABET_BUCKETS.map(bucket => {
+                const hasItems = availableLetters.has(bucket)
+                const active = activeLetter === bucket
+                return (
+                  <button
+                    key={bucket}
+                    type="button"
+                    className="az-tile"
+                    disabled={!hasItems && !active}
+                    aria-pressed={active}
+                    onClick={() => setActiveLetter(prev => (prev === bucket ? null : bucket))}
+                  >
+                    {bucket}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {saved.length > 0 && filteredSaved.length === 0 && (
+        <div className="library-empty-filter" role="status">
+          <p>Keine Lieder für diese Auswahl gefunden.</p>
+          <button
+            type="button"
+            className="library-reset-filter"
+            onClick={() => { setSearchQuery(''); setActiveLetter(null) }}
+          >
+            Filter zurücksetzen
+          </button>
+        </div>
+      )}
+      {filteredSaved.map(item => <div className="own-row" key={item.id}>
         <button className="piece-row" disabled={loading} onClick={() => openPiece(item)}>
         <FileMusic size={20} /><span>{item.title}</span>
         {item.readOnly && <Lock size={15} className="piece-lock" aria-label="Schreibgeschützt"/>}

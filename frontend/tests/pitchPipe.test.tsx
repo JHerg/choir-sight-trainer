@@ -271,7 +271,7 @@ describe('PitchPipe UI: Kopplung, Persistenz, 0 Mikrofon im Standard & Nachsinge
     const cards = [...document.querySelectorAll('.tool-grid .tool-card')]
     expect(cards.map(c => c.getAttribute('aria-label'))).toEqual(['Anstimmen', 'Einsingen', 'Ton prüfen'])
 
-    await user.click(screen.getByRole('button', { name: 'Alle Stücke in der Bibliothek' }))
+    await user.click(screen.getByRole('button', { name: 'Alle Lieder in der Bibliothek' }))
     expect(openLibrary).toHaveBeenCalledTimes(1)
 
     await user.click(screen.getByRole('button', { name: 'Ton prüfen' }))

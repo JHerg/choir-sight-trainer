@@ -135,6 +135,133 @@
 .library-backup p:first-child { margin-bottom: 16px; }
 .library-backup p:empty { margin: 0; }
 .library-backup strong { display: block; margin-top: 24px; }
+
+/* --- Liederregister: Suchfeld & klappbares A–Z-Suchraster --- */
+.library-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 8px;
+}
+.library-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.library-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.library-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.library-search-box input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 44px 8px 40px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 16px;
+}
+.library-search-box input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.library-search-clear {
+  position: absolute;
+  right: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text-secondary);
+}
+.library-az-toggle {
+  flex-shrink: 0;
+  min-width: 60px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.library-az-toggle[aria-pressed="true"] {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--bg-canvas);
+}
+.az-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+.az-tile {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.az-tile.az-all {
+  grid-column: span 2;
+}
+.az-tile[aria-pressed="true"] {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--bg-canvas);
+}
+.az-tile:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+.library-empty-filter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 16px;
+  margin-top: 8px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+}
+.library-empty-filter p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.library-reset-filter {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 @media (max-width: 380px) {
   .owned-heading h2 { font-size: 22px; }
   .backup-trigger { padding-inline: 0; gap: 4px; font-size: 14px; }

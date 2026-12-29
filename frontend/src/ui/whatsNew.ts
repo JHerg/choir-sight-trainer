@@ -7,8 +7,18 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.21.0',
+    date: 'Dezember 2026',
+    title: 'Schneller zum Auftritt & besser lesbar am Notenpult',
+    items: [
+      'Direkt-Start auf der Startseite: Sobald eine Auftrittsmappe angelegt ist, führt ein großer Button „Direkt zum Notenständer“ mit einem einzigen Tipp direkt zum ersten Lied deines nächsten Auftritts.',
+      'Im Notenständer stehen Titel und Seite (z. B. „Seite 1 von 2“) jetzt dauerhaft gut lesbar ganz oben; über „Ansicht“ wählst du für jedes Stück bequem zwischen Normal, Groß und Sehr groß (sowie größerem Liedtext) – dauerhaft auf deinem Gerät gespeichert.',
+      'Die Bibliothek ist klar in „Lieder“ (alphabetisch mit Suchfeld und A–Z-Filter) und „Auftritte“ (nach optionalem Auftrittsdatum geordnet: kommende Termine zuerst) unterteilt.',
+    ],
+  },
+  {
     version: '1.20.1',
-    date: '26.12.2026',
+    date: 'Dezember 2026',
     title: 'Hilfe drucken & als PDF sichern',
     items: [
       'Oben rechts in „Hilfe & Handbuch“ öffnet das neue Drucken-Symbol direkt den System-Druckdialog für Schnelleinstieg oder Handbuch – ideal, um den Schnelleinstieg als farbiges PDF (inkl. aller Bilder und Schemagrafiken) in der Chorgruppe zu teilen.',
@@ -17,7 +27,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.20.0',
-    date: '26.12.2026',
+    date: 'Dezember 2026',
     title: 'Bebilderte Hilfe & Schritt-für-Schritt-Rezept',
     items: [
       'Schnelleinstieg und Handbuch in der Offline-Hilfe sind jetzt einsteigerfreundlicher aufgebaut – mit ruhigen Screenshots, drei anschaulichen Schemagrafiken (Tipp-Zonen im Notenständer, 1./2.-Haus-Ablauf sowie Schlüsselwechsel & Ausrollen) und einem kleinen „Kurz erklärt“-Glossar.',
@@ -27,7 +37,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.19.0',
-    date: '26.12.2026',
+    date: 'Dezember 2026',
     title: '1. und 2. Haus (Wiederholungsklammern)',
     items: [
       'Im Noten-Editor unter „Vortrag“ lassen sich jetzt einfache Wiederholungsklammern (1. Haus und 2. Haus) auch über mehrere Takte synchron für alle Chorstimmen setzen – inklusive Klammeranzeige im Fokus-Takt und Hinweis, falls am Ende des 1. Hauses noch „Ende :|“ fehlt.',
@@ -37,7 +47,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.18.0',
-    date: '26.12.2026',
+    date: 'Dezember 2026',
     title: 'Schlüsselwechsel & ganze Abschnitte kopieren',
     items: [
       'Beim Anlegen eines neuen Blatts lässt sich jetzt direkt die Start-Taktzahl (Standard 4, Schnellwahl 1 · 4 · 8 · 16 oder frei 1–128) sowie für Einzelstimmen auch der oktavierende Violinschlüssel (8↓, klingt 1 Oktave tiefer) wählen.',
@@ -47,7 +57,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.17.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Stempel & Notizen direkt an der Note',
     items: [
       'Neuer schneller Bleistift-Modus direkt in der Partitur („Mehr → Bleistift & Stempel“ bzw. „Bleistift & Lesezeichen“): einfach auf eine Note tippen und mit einem Tipp klare Chor-Stempel (↑, ↓, V, —, //, !, *, ◎) oder eine kurze Notiz (bis 20 Zeichen) setzen.',
@@ -57,7 +67,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.16.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Schnelleinstieg & Handbuch in der App',
     items: [
       'Neuer Bereich „Hilfe“ direkt auf der Startseite und im Einstellungen-Menü – mit kurzem Schnelleinstieg für die erste Probe und ausführlichem Handbuch zum Nachschlagen.',
@@ -67,7 +77,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.15.1',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Fehlerbehebungen & Feinschliff',
     items: [
       'Wiederhergestellte Auftrittsmappen aus einer Bibliothekssicherung erscheinen jetzt sofort im Bereich „Mappen“, ohne die App neu laden zu müssen.',
@@ -77,7 +87,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.15.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Strophen hintereinander lesen',
     items: [
       'Im Notenständer und beim Drucken lassen sich gewählte Strophen jetzt auf Wunsch hintereinander ausschreiben – erst die erste, dann direkt dahinter die nächste Strophe mit klarer Überschrift, damit man einfach weiterblättert und nicht mehr zwischen Textzeilen verrutscht.',
@@ -87,7 +97,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.14.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Auftrittsmappen & Teilen im Chor',
     items: [
       'Neuer Bereich „Mappen“ in der Bibliothek: Stücke in beliebiger Reihenfolge für Konzerte oder Gottesdienste zusammenstellen – inklusive Strophenwahl je Stück.',
@@ -97,7 +107,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.13.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Strophen filtern & Takte wiederholen',
     items: [
       'Bei Liedern mit mehreren Strophen lassen sich einzelne oder mehrere Strophen gezielt ein- und ausblenden – im Notenständer, in der Partitur und beim Drucken (gemeinsame Refrains bleiben dabei automatisch sichtbar).',
@@ -107,7 +117,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.12.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Feinschliff & Glas-Optik',
     items: [
       'Schwebende Glas-Leisten für Navigation, Partitur, Notenständer und Menüs in warmem Notenpapier-Ton und blendfreiem Abend-Dunkel – das Notenblatt selbst bleibt dabei immer matt und maximal kontrastreich.',
@@ -117,7 +127,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.11.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Notengröße für Pult & Druck',
     items: [
       'Im Notenständer lässt sich die Notengröße jetzt in glatten 10-%-Schritten (70 % bis 150 %) anpassen – mit echtem Zeilenumbruch, festem Takt-Anker und optionalem Vollbild.',
@@ -127,7 +137,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.10.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Aufgeräumter Probenraum',
     items: [
       'Startseite klar in Stimmlage, Weiterüben (inkl. schnellem Weg zu allen Stücken) und drei gleichberechtigte Werkzeug-Karten gegliedert: Anstimmen, Einsingen und Ton prüfen.',
@@ -137,7 +147,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.9.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Töne anstimmen im Probenraum',
     items: [
       'Neue Taste „Anstimmen“ direkt im Probenraum: digitale Stimmpfeife mit gekoppeltem Notensystem (Violin-, Tenor-8↓- und Bassschlüssel) und kompakter Klaviatur.',
@@ -147,7 +157,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.8.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Klarere Noten & ruhigeres Anhören',
     items: [
       'Reines Anhören im Modus „Im Takt“ startet jetzt ohne Mikrofon – für klaren Klang und ruhige Proben auf Smartphone und Tablet.',
@@ -157,7 +167,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.7.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Audio zum Üben exportieren',
     items: [
       'Übe-Audiodateien (WAV) direkt über „Mehr“ → „Audio exportieren“ erstellen – genau mit deinem aktuellen Stimmen-Mix, Tempo und Transposition.',
@@ -166,7 +176,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.6.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Tonart, Taktart & Schlüssel anpassen',
     items: [
       'Tonart, Taktart und Schlüssel (Violin-, Tenor-8↓- und Bassschlüssel) nachträglich über „Mehr“ oder im Noten-Editor anpassen – inklusive Live-Vorschau.',
@@ -175,7 +185,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.5.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Takte kopieren & einfügen',
     items: [
       'Im Noten-Editor über das Menü „···“ einzelne Takte kopieren und in einen anderen Takt derselben Taktart einfügen – inklusive Liedtext, Vortragszeichen, Triolen und doppelter Punktierung.',
@@ -184,7 +194,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.4.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Export mit Schreibschutz & neue Fassungen',
     items: [
       'Partituren beim Teilen oder Exportieren wahlweise als „Bearbeitbar“ oder als „Schreibgeschützt“ (Übe-Fassung für den Chor) weitergeben.',
@@ -194,7 +204,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.3.0',
-    date: '25.12.2026',
+    date: 'Dezember 2026',
     title: 'Bibliothek & Vorhören im Editor',
     items: [
       'Eigene Partituren direkt in der Bibliothek über das Menü „···“ umbenennen und duplizieren.',
@@ -203,7 +213,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.2.0',
-    date: '24.12.2026',
+    date: 'Dezember 2026',
     title: 'Editor-Komfort & Update-Hinweis',
     items: [
       'Taktnotizen lassen sich im Reiter „Notizen“ direkt löschen und bei Bedarf wieder rückgängig machen.',
@@ -213,7 +223,7 @@ export const RELEASES: readonly ReleaseNote[] = [
   },
   {
     version: '1.1.0',
-    date: '24.12.2026',
+    date: 'Dezember 2026',
     title: 'Mehr Möglichkeiten beim Notenschreiben',
     items: [
       'Leere Takte vor, zwischen oder nach dem aktuellen Takt einfügen und löschen – auch synchron über alle Chorstimmen hinweg.',

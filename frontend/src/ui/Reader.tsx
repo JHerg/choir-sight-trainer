@@ -82,7 +82,7 @@ function Choice<T extends string>({ label, value, options, change }: {
 
 const strictnessStore={read:readStrictness,save:saveStrictness}
 
-export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, notice?:string, setlist?:SetlistNavigation, back: () => void, resetFilter?:()=>void}) {
+export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,initialStand,onStandClose}: {piece: Piece, updated?:(piece:Piece)=>void, preview?:boolean, notice?:string, setlist?:SetlistNavigation, initialStand?:boolean, onStandClose?:()=>void, back: () => void, resetFilter?:()=>void}) {
   const [editing,edit]=useState(false)
   const [pencilMode,setPencilMode]=useState(false)
   const [pickedNote,setPickedNote]=useState<PickedNote>()
@@ -406,6 +406,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist}
         activeTrackLabel={choir?selected.label:undefined}
         availableVerses={availableVerses}
         isSetlistOverride={!!setlist}
+        initialStand={initialStand}
+        onStandClose={onStandClose}
         setlist={setlist?{name:setlist.setlistName,index:setlist.index,total:setlist.total,onNavigate:navigateSetlist}:undefined}
         onChangeVerses={changeVerses}
         audioExport={friction?undefined:{

@@ -99,6 +99,54 @@ main.room-home {
   white-space: nowrap;
 }
 
+.concert-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, var(--border-subtle));
+  border-radius: 18px;
+}
+
+.concert-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.concert-title {
+  font-family: var(--font-editorial);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.concert-sub {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.concert-card .concert-launch {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 54px;
+  padding: 0 20px;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
 .continue-card {
   display: flex;
   align-items: center;
@@ -482,6 +530,24 @@ main.voice-check-active {
   .room-home .score-art {
     height: 112px;
     max-width: 224px;
+  }
+
+  .concert-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 22px;
+    gap: 20px;
+  }
+
+  .concert-title {
+    font-size: 23px;
+  }
+
+  .concert-card .concert-launch {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 0 24px;
   }
 
   .continue-card {

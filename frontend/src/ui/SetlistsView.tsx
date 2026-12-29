@@ -3,12 +3,14 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Calendar,
   Check,
   ChevronRight,
   Ellipsis,
   FileMusic,
   FolderPlus,
   ListMusic,
+  Maximize,
   Pencil,
   Plus,
   Share2,
@@ -16,14 +18,15 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { formatSetlistDate, groupSetlistsByDate, todayIsoDate } from '../core/libraryIndex'
 import {
   addSetlistItem,
   createSetlist,
   moveSetlistItem,
   removeSetlistItem,
-  renameSetlist,
   resolveSetlistVerses,
   setSetlistItemVerses,
+  updateSetlistMeta,
   type Setlist,
 } from '../core/setlists'
 import {
@@ -59,10 +62,10 @@ interface SetlistsViewProps {
   onSelectSetlist: (id?: string) => void
   onChangeSetlists: (next: Setlist[]) => void
   onPiecesImported: (added: Piece[], updated: Piece[]) => void
-  onOpenFromSetlist: (setlist: Setlist, index: number) => void
+  onOpenFromSetlist: (setlist: Setlist, index: number, initialStand?: boolean) => void
 }
 
-const pieceCountLabel = (n: number) => (n === 1 ? '1 Stück' : n + ' Stücke')
+const pieceCountLabel = (n: number) => (n === 1 ? '1 Lied' : n + ' Lieder')
 
 export function SetlistsView({
   setlists,
@@ -75,10 +78,12 @@ export function SetlistsView({
 }: SetlistsViewProps) {
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
+  const [newDate, setNewDate] = useState('')
   const [nameError, setNameError] = useState('')
   const [menuSetlist, setMenuSetlist] = useState<Setlist>()
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
+  const [renameDate, setRenameDate] = useState('')
   const [addingPiece, setAddingPiece] = useState(false)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -95,6 +100,10 @@ export function SetlistsView({
     () => (activeSetlistId ? setlists.find(s => s.id === activeSetlistId) : undefined),
     [activeSetlistId, setlists],
   )
+  const grouped = useMemo(
+    () => groupSetlistsByDate(setlists, todayIsoDate()),
+    [setlists],
+  )
 
   async function persist(next: Setlist[]) {
     onChangeSetlists(next)
@@ -107,11 +116,12 @@ export function SetlistsView({
 
   async function handleCreate() {
     try {
-      const created = createSetlist('setlist:' + crypto.randomUUID(), newName)
+      const created = createSetlist('setlist:' + crypto.randomUUID(), newName, undefined, newDate || undefined)
       const next = [created, ...setlists]
       await persist(next)
       setCreating(false)
       setNewName('')
+      setNewDate('')
       setNameError('')
       setStatus('')
       onSelectSetlist(created.id)
@@ -122,12 +132,13 @@ export function SetlistsView({
 
   async function handleRename(target: Setlist) {
     try {
-      const updated = renameSetlist(target, renameValue)
+      const updated = updateSetlistMeta(target, { name: renameValue, date: renameDate || undefined })
       const next = setlists.map(s => (s.id === target.id ? updated : s))
       await persist(next)
       setMenuSetlist(undefined)
       setRenaming(false)
       setRenameValue('')
+      setRenameDate('')
       setNameError('')
     } catch (err) {
       setNameError(err instanceof Error ? err.message : 'Bitte gib einen Namen ein.')
@@ -318,11 +329,11 @@ export function SetlistsView({
           <button
             type="button"
             className="setlist-back"
-            aria-label="Zurück zu allen Mappen"
+            aria-label="Zurück zu allen Auftritten"
             onClick={() => { setStatus(''); onSelectSetlist(undefined) }}
           >
             <ArrowLeft size={18} />
-            <span>Mappen</span>
+            <span>Auftritte</span>
           </button>
           <div className="setlist-detail-actions">
             <button
@@ -346,7 +357,15 @@ export function SetlistsView({
         </div>
 
         <div className="setlist-title-row">
-          <h2 className="font-editorial">{activeSetlist.name}</h2>
+          <div className="setlist-title-stack">
+            <h2 className="font-editorial">{activeSetlist.name}</h2>
+            {activeSetlist.date && (
+              <span className="setlist-detail-date">
+                <Calendar size={14} aria-hidden="true" />
+                {formatSetlistDate(activeSetlist.date)}
+              </span>
+            )}
+          </div>
           <span className="setlist-count">{pieceCountLabel(resolvedItems.length)}</span>
         </div>
 
@@ -475,14 +494,65 @@ export function SetlistsView({
     )
   }
 
+  const renderSetlistCard = (list: Setlist) => {
+    const firstValidIndex = list.items.findIndex(item => pieceById.has(item.pieceId))
+    const count = list.items.filter(item => pieceById.has(item.pieceId)).length
+    const dateLabel = formatSetlistDate(list.date)
+    return (
+      <div className="setlist-card" key={list.id}>
+        <button
+          type="button"
+          className="setlist-card-open"
+          onClick={() => { setStatus(''); onSelectSetlist(list.id) }}
+        >
+          <span className="setlist-card-icon" aria-hidden="true">
+            {dateLabel ? <Calendar size={19} /> : <ListMusic size={20} />}
+          </span>
+          <span className="setlist-card-meta">
+            <strong className="font-editorial">{list.name}</strong>
+            <span>
+              {dateLabel ? `${dateLabel} · ${pieceCountLabel(count)}` : pieceCountLabel(count)}
+            </span>
+          </span>
+        </button>
+        {firstValidIndex >= 0 && (
+          <button
+            type="button"
+            className="setlist-pill-action setlist-card-stand"
+            aria-label={'Notenständer für „' + list.name + '“ öffnen'}
+            onClick={() => { setStatus(''); onOpenFromSetlist(list, firstValidIndex, true) }}
+          >
+            <Maximize size={16} aria-hidden="true" />
+            <span>Notenständer</span>
+          </button>
+        )}
+        <ChevronRight size={18} className="setlist-item-chevron setlist-card-chevron" aria-hidden="true" />
+        <button
+          type="button"
+          className="icon-button setlist-card-menu"
+          aria-label={list.name + ' verwalten'}
+          onClick={() => {
+            setMenuSetlist(list)
+            setRenaming(false)
+            setRenameValue(list.name)
+            setRenameDate(list.date ?? '')
+            setNameError('')
+          }}
+        >
+          <Ellipsis size={19} />
+        </button>
+      </div>
+    )
+  }
+
   return (
-    <section className="setlists-overview" aria-label="Auftrittsmappen">
+    <section className="setlists-overview" aria-label="Auftritte und Mappen">
       <div className="setlists-actions">
         <button
           type="button"
           className="setlist-pill-action primary-subtle"
           disabled={busy}
-          onClick={() => { setNewName(''); setNameError(''); setCreating(true) }}
+          onClick={() => { setNewName(''); setNewDate(''); setNameError(''); setCreating(true) }}
         >
           <FolderPlus size={18} />
           <span>Neue Mappe</span>
@@ -518,41 +588,31 @@ export function SetlistsView({
           <p>Lege eine Auftrittsmappe für Konzerte oder Gottesdienste an – oder importiere eine geteilte Chor-Mappe.</p>
         </div>
       ) : (
-        <div className="setlist-cards">
-          {setlists.map(list => {
-            const count = list.items.filter(item => pieceById.has(item.pieceId)).length
-            return (
-              <div className="setlist-card" key={list.id}>
-                <button
-                  type="button"
-                  className="setlist-card-open"
-                  onClick={() => { setStatus(''); onSelectSetlist(list.id) }}
-                >
-                  <span className="setlist-card-icon" aria-hidden="true">
-                    <ListMusic size={20} />
-                  </span>
-                  <span className="setlist-card-meta">
-                    <strong className="font-editorial">{list.name}</strong>
-                    <span>{pieceCountLabel(count)}</span>
-                  </span>
-                  <ChevronRight size={18} className="setlist-item-chevron" />
-                </button>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={list.name + ' verwalten'}
-                  onClick={() => {
-                    setMenuSetlist(list)
-                    setRenaming(false)
-                    setRenameValue(list.name)
-                    setNameError('')
-                  }}
-                >
-                  <Ellipsis size={19} />
-                </button>
+        <div className="setlist-groups">
+          {grouped.upcoming.length > 0 && (
+            <div className="setlist-group">
+              <h3 className="setlist-group-heading">Kommende Auftritte</h3>
+              <div className="setlist-cards">
+                {grouped.upcoming.map(renderSetlistCard)}
               </div>
-            )
-          })}
+            </div>
+          )}
+          {grouped.past.length > 0 && (
+            <div className="setlist-group">
+              <h3 className="setlist-group-heading">Vergangene Auftritte</h3>
+              <div className="setlist-cards">
+                {grouped.past.map(renderSetlistCard)}
+              </div>
+            </div>
+          )}
+          {grouped.undated.length > 0 && (
+            <div className="setlist-group">
+              <h3 className="setlist-group-heading">Ohne Termin</h3>
+              <div className="setlist-cards">
+                {grouped.undated.map(renderSetlistCard)}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -565,14 +625,38 @@ export function SetlistsView({
           className="rename-form"
           onSubmit={event => { event.preventDefault(); void handleCreate() }}
         >
-          <input
-            aria-label="Name der Auftrittsmappe"
-            autoFocus
-            maxLength={100}
-            placeholder="z. B. Weihnachtskonzert"
-            value={newName}
-            onChange={e => { setNewName(e.target.value); setNameError('') }}
-          />
+          <label className="setlist-field">
+            <span>Name der Mappe</span>
+            <input
+              aria-label="Name der Auftrittsmappe"
+              autoFocus
+              maxLength={100}
+              placeholder="z. B. Weihnachtskonzert"
+              value={newName}
+              onChange={e => { setNewName(e.target.value); setNameError('') }}
+            />
+          </label>
+          <label className="setlist-field">
+            <span>Auftrittsdatum (optional)</span>
+            <div className="setlist-date-row">
+              <input
+                type="date"
+                aria-label="Auftrittsdatum (optional)"
+                value={newDate}
+                onChange={e => { setNewDate(e.target.value); setNameError('') }}
+              />
+              {newDate && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Datum entfernen"
+                  onClick={() => setNewDate('')}
+                >
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+          </label>
           {nameError && <p role="alert">{nameError}</p>}
           <div className="rename-actions">
             <button type="button" onClick={() => setCreating(false)}>Abbrechen</button>
@@ -582,7 +666,7 @@ export function SetlistsView({
       </BottomSheet>
 
       <BottomSheet
-        title={renaming ? 'Mappe umbenennen' : menuSetlist?.name ?? ''}
+        title={renaming ? 'Mappe bearbeiten' : menuSetlist?.name ?? ''}
         open={!!menuSetlist}
         onOpenChange={open => { if (!open) { setMenuSetlist(undefined); setRenaming(false); setNameError('') } }}
       >
@@ -591,13 +675,37 @@ export function SetlistsView({
             className="rename-form"
             onSubmit={event => { event.preventDefault(); void handleRename(menuSetlist) }}
           >
-            <input
-              aria-label="Neuer Mappen-Name"
-              autoFocus
-              maxLength={100}
-              value={renameValue}
-              onChange={e => { setRenameValue(e.target.value); setNameError('') }}
-            />
+            <label className="setlist-field">
+              <span>Name der Mappe</span>
+              <input
+                aria-label="Neuer Mappen-Name"
+                autoFocus
+                maxLength={100}
+                value={renameValue}
+                onChange={e => { setRenameValue(e.target.value); setNameError('') }}
+              />
+            </label>
+            <label className="setlist-field">
+              <span>Auftrittsdatum (optional)</span>
+              <div className="setlist-date-row">
+                <input
+                  type="date"
+                  aria-label="Auftrittsdatum (optional)"
+                  value={renameDate}
+                  onChange={e => { setRenameDate(e.target.value); setNameError('') }}
+                />
+                {renameDate && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Datum entfernen"
+                    onClick={() => setRenameDate('')}
+                  >
+                    <X size={18} />
+                  </button>
+                )}
+              </div>
+            </label>
             {nameError && <p role="alert">{nameError}</p>}
             <div className="rename-actions">
               <button type="button" onClick={() => setRenaming(false)}>Abbrechen</button>
@@ -609,9 +717,14 @@ export function SetlistsView({
             <button
               type="button"
               className="piece-row"
-              onClick={() => { setRenameValue(menuSetlist.name); setNameError(''); setRenaming(true) }}
+              onClick={() => {
+                setRenameValue(menuSetlist.name)
+                setRenameDate(menuSetlist.date ?? '')
+                setNameError('')
+                setRenaming(true)
+              }}
             >
-              <Pencil size={20} /><span>Umbenennen</span>
+              <Pencil size={20} /><span>Name &amp; Datum bearbeiten</span>
             </button>
             <button
               type="button"

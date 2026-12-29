@@ -109,6 +109,56 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+.setlist-title-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.setlist-detail-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.setlist-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.setlist-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.setlist-group-heading {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.setlist-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.setlist-field > span {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.setlist-date-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.setlist-date-row input {
+  flex: 1;
+}
 .setlist-title-row h2 {
   margin: 0;
   font-size: 26px;
@@ -156,16 +206,18 @@
 }
 
 .setlist-card {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 6px 6px 6px 12px;
+  gap: 6px;
+  padding: 8px 8px 8px 12px;
   border-radius: 16px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
 }
 .setlist-card-open {
-  flex: 1;
+  flex: 1 1 0%;
   min-width: 0;
   justify-content: flex-start;
   text-align: left;
@@ -173,6 +225,60 @@
   padding: 6px 4px;
   gap: 12px;
   border-radius: 12px;
+}
+.setlist-card-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 0;
+}
+.setlist-card-stand {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--bg-canvas);
+  border-color: var(--border-subtle);
+  color: var(--accent-primary);
+}
+.setlist-card-chevron {
+  position: relative;
+  z-index: 0;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+.setlist-card-menu {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+}
+@media (hover: hover) {
+  .setlist-card-stand:hover {
+    border-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-subtle));
+    background: color-mix(in srgb, var(--accent-primary) 6%, var(--bg-canvas));
+  }
+}
+@media (max-width: 559px) {
+  .setlist-card {
+    padding: 8px 10px 10px;
+    gap: 8px 4px;
+  }
+  .setlist-card-open {
+    order: 1;
+  }
+  .setlist-card-chevron {
+    order: 2;
+  }
+  .setlist-card-menu {
+    order: 3;
+  }
+  .setlist-card-stand {
+    order: 4;
+    flex: 1 0 100%;
+    justify-content: center;
+  }
 }
 .setlist-card-icon {
   width: 40px;

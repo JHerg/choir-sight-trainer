@@ -85,7 +85,7 @@ describe('Getrennte Persistenz für Strophen-Ausrollen (choir-stand-v1 vs. choir
     // Legacy-Einträge ohne unrollVerses -> Default false
     db.set('choir-stand-v1', { scale: 110, hintSeen: true })
     db.set('choir-print-v1', { size: 'compact', orientation: 'portrait' })
-    expect(await standStore.read()).toEqual({ scale: 110, hintSeen: true, unrollVerses: false })
+    expect(await standStore.read()).toEqual({ scale: 110, hintSeen: true, unrollVerses: false, largeLyrics: false })
     expect(await printStore.read()).toEqual({ size: 'compact', orientation: 'portrait', unrollVerses: false })
 
     // Stand einschalten lässt Print unberührt
@@ -121,18 +121,19 @@ describe('Notenständer: Strophen hintereinander im Popover', () => {
       />,
     )
 
-    await screen.findByText('1 / 1')
+    await waitFor(() => expect(document.querySelector('.stand-page svg')).toBeTruthy())
     openHud()
+    expect(screen.getByText('1 / 1')).toBeTruthy()
 
     // Popover öffnen und Schalter aktivieren
-    await user.click(screen.getByRole('button', { name: 'Strophen: Alle' }))
+    await user.click(screen.getByRole('button', { name: /Strophen: Alle/ }))
     const sw = screen.getByRole('switch', { name: 'Strophen hintereinander' })
     expect(sw.getAttribute('aria-checked')).toBe('false')
     await user.click(sw)
 
     // Jetzt 6 Takte ausgerollt -> 2 Seiten, Button zeigt · ↓, gespeichert in choir-stand-v1 (nicht choir-print-v1)
-    await waitFor(() => expect(screen.getByText('1 / 2')).toBeTruthy())
-    expect(screen.getByRole('button', { name: 'Strophen: Alle, hintereinander' }).textContent).toContain('· ↓')
+    await waitFor(() => expect(screen.getByText('Seite 1 von 2')).toBeTruthy())
+    expect(screen.getByRole('button', { name: /Strophen: Alle, hintereinander/ }).textContent).toContain('· ↓')
     const lastCall = vi.mocked(layoutPages).mock.calls.at(-1)!
     expect(lastCall[1]).toContain('1. Strophe')
     expect(lastCall[1]).toContain('3. Strophe')

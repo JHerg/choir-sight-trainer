@@ -19,8 +19,20 @@ import { useScreenWakeLock } from './useScreenWakeLock'
 import './musicStand.css'
 
 const MIN_SCALE = 70
-const MAX_SCALE = 150
+const MAX_SCALE = 160
 const SCALE_STEP = 10
+
+const STAND_SIZE_PRESETS = [
+  { id: 'normal', label: 'Normal', scale: 100 },
+  { id: 'large', label: 'Groß', scale: 120 },
+  { id: 'xlarge', label: 'Sehr groß', scale: 150 },
+] as const
+
+function activeSizePreset(scale: number): (typeof STAND_SIZE_PRESETS)[number]['id'] {
+  if (scale >= 140) return 'xlarge'
+  if (scale >= 115) return 'large'
+  return 'normal'
+}
 
 export interface StandSetlistNav {
   name: string
@@ -35,6 +47,7 @@ export type StandEnsembleOptions = Pick<
 >
 
 interface StandProps {
+  title?:string
   xml:string
   sourceXml?:string
   standOptions?:StandEnsembleOptions
@@ -49,7 +62,7 @@ interface StandProps {
   close:()=>void
 }
 
-export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
+export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
   const panel=useRef<HTMLDivElement>(null)
   const frame=useRef<HTMLDivElement>(null)
   const work=useRef<HTMLDivElement>(null)
@@ -59,8 +72,11 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
   const debounceRef=useRef<number>(undefined)
   const standPref=usePreference(standStore,standDefaults)
   const scale=standPref.value.scale
+  const largeLyrics=standPref.value.largeLyrics
   const scaleRef=useRef(scale)
   scaleRef.current=scale
+  const largeLyricsRef=useRef(largeLyrics)
+  largeLyricsRef.current=largeLyrics
   const [pages,setPages]=useState<ScorePage[]>([])
   const [failed,setFailed]=useState(false)
   const [hud,setHud]=useState(false)
@@ -74,7 +90,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
     [sourceXml,canFilterVerses,activeVerses],
   )
   const canVoltaUnroll=!canFilterVerses && !!(unrollCap?.supported && unrollCap.hasVolta)
-  const showStructureBtn=canFilterVerses || canVoltaUnroll
+  const showStructureControls=canFilterVerses || canVoltaUnroll
   const unrollActive=!!(unrollPref && sourceXml && unrollCap?.supported && (canFilterVerses || unrollCap.hasVolta))
   const soActive=standOptions?.active
   const soAll=standOptions?.all
@@ -110,7 +126,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
       return {xml,marks,measureMap:undefined as number[]|undefined}
     }
   },[unrollActive,sourceXml,canFilterVerses,activeVerses,soActive,soAll,soLayout,soTranspose,soVoice,soOctave,soHints,soScan,showLyrics,xml,marks])
-  useEffect(()=>{ if (!hud || !showStructureBtn) setVerseOpen(false) },[hud,showStructureBtn])
+  useEffect(()=>{ if (!hud) setVerseOpen(false) },[hud])
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
   const fullscreenSupported=typeof document!=='undefined' && !!document.fullscreenEnabled
@@ -175,7 +191,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
     }
   },[])
 
-  const runLayout=useCallback((width:number,height:number,nextScale:number)=>{
+  const runLayout=useCallback((width:number,height:number,nextScale:number,nextLargeLyrics:boolean)=>{
     const host=work.current
     if (!host || !width || !height) return
     renderRef.current?.abort()
@@ -187,9 +203,9 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
     const compact=width<600
     const minZoom=compact?(tracks.length>1?.5:.58):.7
     const baseZoom=Math.min(1.35,Math.max(minZoom,width/810),height/(125*tracks.length))
-    const zoom=Math.min(1.85,Math.max(.45,Number((baseZoom*nextScale/100).toFixed(3))))
+    const zoom=Math.min(2.0,Math.max(.45,Number((baseZoom*nextScale/100).toFixed(3))))
     setFailed(false)
-    void layoutPages(host,rendered.xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,annotations:{marks:rendered.marks,tracks}},signal)
+    void layoutPages(host,rendered.xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,largeLyrics:nextLargeLyrics,annotations:{marks:rendered.marks,tracks}},signal)
       .then(nextPages=>{if (!signal.aborted) setPages(nextPages)})
       .catch(()=>{if (!signal.aborted) {setFailed(true);setHud(true)}})
   },[rendered.xml,rendered.marks,tracks])
@@ -204,7 +220,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
         window.clearTimeout(debounceRef.current)
         debounceRef.current=undefined
       }
-      runLayout(width,height,scaleRef.current)
+      runLayout(width,height,scaleRef.current,largeLyricsRef.current)
     })
     observer.observe(frame.current!)
     return ()=>{
@@ -214,19 +230,19 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
     }
   },[runLayout])
 
-  const appliedScaleRef=useRef(scale)
+  const appliedRef=useRef({scale,largeLyrics})
   useEffect(()=>{
-    if (appliedScaleRef.current===scale) return
-    appliedScaleRef.current=scale
+    if (appliedRef.current.scale===scale && appliedRef.current.largeLyrics===largeLyrics) return
+    appliedRef.current={scale,largeLyrics}
     const vp=viewportRef.current
     if (!vp) return
     if (debounceRef.current!==undefined) window.clearTimeout(debounceRef.current)
     renderRef.current?.abort()
     debounceRef.current=window.setTimeout(()=>{
       debounceRef.current=undefined
-      runLayout(vp.width,vp.height,scale)
+      runLayout(vp.width,vp.height,scale,largeLyrics)
     },50)
-  },[scale,runLayout])
+  },[scale,largeLyrics,runLayout])
 
   useLayoutEffect(()=>{
     if (current) paper.current!.replaceChildren(current.svg)
@@ -312,13 +328,29 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
   }
 
   const showCoach=standPref.ready && !standPref.value.hintSeen && !failed && !!current && !hud
+  const hasMultiPage=!!current && pages.length>1
+  const showHead=!!title || hasMultiPage
+  const sizePreset=activeSizePreset(scale)
+  const hasLyricsInScore=showLyrics && rendered.xml.includes('<lyric')
+  const popoverBtnText=canFilterVerses?formatVerseSummary(activeVerses):canVoltaUnroll?'1./2.':'Ansicht'
+  const popoverActive=activeVerses!==null || unrollActive || scale!==100 || (hasLyricsInScore && largeLyrics)
 
   return <Dialog.Root open>
     <Dialog.Portal>
-      <Dialog.Content className="music-stand" ref={panel} tabIndex={-1} aria-describedby={undefined}
+      <Dialog.Content className="music-stand" data-large-head={scale>=120?'true':undefined} ref={panel} tabIndex={-1} aria-describedby={undefined}
         onOpenAutoFocus={e=>{e.preventDefault();panel.current?.focus({preventScroll:true})}}
         onCloseAutoFocus={e=>{e.preventDefault();document.querySelector<HTMLElement>('.more-button')?.focus({preventScroll:true})}}>
-        <Dialog.Title className="sr-only">Notenständer</Dialog.Title>
+        <Dialog.Title className="sr-only">{title?`Notenständer · ${title}`:'Notenständer'}</Dialog.Title>
+        {showHead && (
+          <header className="stand-head" aria-label="Stück und Seite">
+            {title && <span className="stand-head-title">{title}</span>}
+            {hasMultiPage && (
+              <span className="stand-head-page" aria-live="polite" aria-atomic="true">
+                Seite {index + 1} von {pages.length}
+              </span>
+            )}
+          </header>
+        )}
         <div className="stand-surface" onPointerDown={down} onPointerUp={up}
           onPointerCancel={()=>{start.current=undefined}}>
           <div className="stand-frame" ref={frame}>
@@ -328,15 +360,41 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
           </div>
         </div>
         {showCoach && <div className="stand-coach" role="status">Rand tippen: blättern · Mitte: Leiste</div>}
-        {hud && verseOpen && showStructureBtn && (
-          <div className="stand-verse-popover" role="group" aria-label={canFilterVerses?'Strophen filtern':'Wiederholung ausrollen'}
+        {hud && verseOpen && (
+          <div className="stand-verse-popover" role="group" aria-label="Notenständer-Ansicht"
             onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
+            <div className="stand-verse-row">
+              <span className="stand-verse-heading">Notenblatt</span>
+              <div className="verse-pills" role="group" aria-label="Größe des Notenblatts">
+                {STAND_SIZE_PRESETS.map(preset=>(
+                  <button key={preset.id} type="button" aria-pressed={sizePreset===preset.id}
+                    onClick={()=>changeScale(preset.scale)}>
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {hasLyricsInScore && (
+              <div className="stand-verse-row stand-popover-sep">
+                <span className="stand-verse-heading">Liedtext</span>
+                <div className="verse-pills" role="group" aria-label="Größe des Liedtexts">
+                  <button type="button" aria-pressed={!largeLyrics}
+                    onClick={()=>{dismissHint();standPref.change({largeLyrics:false})}}>
+                    Normal
+                  </button>
+                  <button type="button" aria-pressed={largeLyrics}
+                    onClick={()=>{dismissHint();standPref.change({largeLyrics:true})}}>
+                    Groß
+                  </button>
+                </div>
+              </div>
+            )}
             {canFilterVerses && availableVerses && onChangeVerses && (
-              <div className="stand-verse-row">
+              <div className="stand-verse-row stand-popover-sep">
                 <span className="stand-verse-heading">
                   Strophen{isSetlistOverride ? ' · diese Probe' : ''}
                 </span>
-                <div className="verse-pills">
+                <div className="verse-pills" role="group" aria-label="Strophen filtern">
                   <button type="button" aria-pressed={activeVerses===null}
                     onClick={()=>onChangeVerses(null)}>Alle</button>
                   {availableVerses.map(v=>(
@@ -349,7 +407,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
                 </div>
               </div>
             )}
-            {sourceXml && (
+            {showStructureControls && sourceXml && (
               <div className="stand-unroll-box">
                 <button type="button" className="stand-unroll-row" role="switch"
                   aria-checked={unrollActive}
@@ -370,9 +428,7 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
           {hud && <>
             <button type="button" onClick={handleClose} aria-label="Beenden"><X size={20}/><span className="stand-close-label">Beenden</span></button>
             <button type="button" disabled={index===0} aria-label="Zurück" onClick={()=>{dismissHint();go(index-1)}}><ChevronLeft/></button>
-          </>}
-          <span className="stand-count" aria-live="polite" aria-atomic="true">{current?index+1+' / '+pages.length:'–'}</span>
-          {hud && <>
+            <span className="stand-count" aria-live="polite" aria-atomic="true">{current?index+1+' / '+pages.length:'–'}</span>
             <button type="button" disabled={index>=pages.length-1} aria-label="Weiter" onClick={()=>{dismissHint();go(index+1)}}><ChevronRight/></button>
             {setlist && setlist.total > 1 && (
               <div className="stand-setlist" role="group" aria-label={'Mappe ' + setlist.name}>
@@ -400,18 +456,18 @@ export function MusicStand({xml,sourceXml,standOptions,tracks,marks,availableVer
                 <Plus size={18}/>
               </button>
             </div>
-            {showStructureBtn && (
-              <button type="button" className="stand-verse-btn" aria-expanded={verseOpen} aria-haspopup="true"
-                aria-label={canFilterVerses
-                  ? ('Strophen: '+formatVerseSummary(activeVerses)+(unrollActive?', hintereinander':''))
-                  : ('Wiederholung 1./2. Haus'+(unrollActive?', ausgerollt':''))}
-                data-active={activeVerses!==null || unrollActive || undefined}
-                onClick={()=>{dismissHint();setVerseOpen(v=>!v)}}>
-                <ListMusic size={18}/>
-                <span className="stand-verse-text">{canFilterVerses?formatVerseSummary(activeVerses):'1./2.'}</span>
-                {unrollActive && <span className="stand-verse-unroll" aria-hidden="true">· ↓</span>}
-              </button>
-            )}
+            <button type="button" className="stand-verse-btn" aria-expanded={verseOpen} aria-haspopup="true"
+              aria-label={canFilterVerses
+                ? ('Ansicht und Strophen: '+formatVerseSummary(activeVerses)+(unrollActive?', hintereinander':''))
+                : canVoltaUnroll
+                  ? ('Ansicht und Wiederholung 1./2. Haus'+(unrollActive?', ausgerollt':''))
+                  : 'Ansicht und Schriftgröße'}
+              data-active={popoverActive || undefined}
+              onClick={()=>{dismissHint();setVerseOpen(v=>!v)}}>
+              <ListMusic size={18}/>
+              <span className="stand-verse-text">{popoverBtnText}</span>
+              {unrollActive && <span className="stand-verse-unroll" aria-hidden="true">· ↓</span>}
+            </button>
             {fullscreenSupported && (
               <button type="button" aria-pressed={fullscreen}
                 aria-label={fullscreen?'Vollbild beenden':'Vollbild'}

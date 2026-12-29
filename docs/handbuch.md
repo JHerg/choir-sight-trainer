@@ -6,7 +6,7 @@ Dieses Handbuch erklärt alle Funktionen von **Chorraum** nach typischen Situati
 
 ## 1. Probenraum & Werkzeuge
 
-Der **Probenraum** ist deine Startseite. Oben wählst du deine **Stimmlage** (`Bass`, `Tenor`, `Alt`, `Sopran`), darunter findest du **Weiterüben** (dein zuletzt geöffnetes Stück bzw. das Beispielstück *Abend am Fluss*) und drei gleichberechtigte **Werkzeuge**:
+Der **Probenraum** ist deine Startseite. Oben wählst du deine **Stimmlage** (`Bass`, `Tenor`, `Alt`, `Sopran`). Sobald mindestens eine nicht-leere Auftrittsmappe existiert, erscheint ganz oben die **Auftrittskarte** für deinen nächsten Termin (oder die zuletzt geöffnete Mappe) mit einem großen Button **Direkt zum Notenständer**, der mit einem einzigen Tipp direkt bei Lied 1 startet. Darunter findest du **Weiterüben** (dein zuletzt geöffnetes Stück bzw. das Beispielstück *Abend am Fluss*) und drei gleichberechtigte **Werkzeuge**:
 
 ### Anstimmen (Stimmpfeife & Klaviatur)
 
@@ -29,7 +29,7 @@ Der **Probenraum** ist deine Startseite. Oben wählst du deine **Stimmlage** (`B
 
 ## 2. Bibliothek & Auftrittsmappen
 
-In der **Bibliothek** wechselst du oben zwischen **Alle Stücke** und **Mappen**.
+In der **Bibliothek** wechselst du oben zwischen **Lieder** (alphabetisch sortiertes Liederregister mit Suchfeld und aufklappbarem **`A–Z`**-Buchstabenraster) und **Auftritte** (chronologisch geordnet nach optionalem Auftrittsdatum: *Kommende Auftritte* zuerst, darunter *Vergangene Auftritte* und *Ohne Termin*).
 
 ### Eigene Stücke, Demo & Übungen
 
@@ -45,7 +45,7 @@ In der **Bibliothek** wechselst du oben zwischen **Alle Stücke** und **Mappen**
 
 Auftrittsmappen verknüpfen Stücke aus deiner Bibliothek in fester Reihenfolge für Proben, Gottesdienste oder Konzerte – ohne doppelte Kopien anzulegen.
 
-1. Tippe im Reiter **Mappen** auf **Neue Mappe** und vergib einen Namen (z. B. *Weihnachtskonzert*).
+1. Tippe im Reiter **Auftritte** auf **Neue Mappe**, vergib einen Namen (z. B. *Weihnachtskonzert*) und wähle auf Wunsch direkt ein **Auftrittsdatum** (lässt sich später jederzeit über `··· → Name & Datum bearbeiten` ändern).
 2. Tippe auf **+ Stück**, um Lieder aus deiner Bibliothek (auch *Abend am Fluss*) hinzuzufügen. Bereits enthaltene Stücke sind markiert.
 3. Sortiere die Reihenfolge mit `↑` und `↓`. Entfernen über `×` nimmt ein Stück nur aus der Mappe – in deiner Bibliothek bleibt es erhalten.
 4. **Strophen je Stück festlegen:** Bei Liedern mit 2 oder mehr Strophen erscheinen direkt an der Karte die Strophen-Tasten (`Alle`, `1`, `2`, `3` …). Du kannst eine oder mehrere Strophen auswählen (z. B. `1` und `3`). Öffnest du das Stück aus der Mappe, gelten genau diese Strophen – spontane Änderungen während einer Probe überschreiben weder deine gespeicherte Mappe noch deine eigenen Stück-Einstellungen.
@@ -53,7 +53,7 @@ Auftrittsmappen verknüpfen Stücke aus deiner Bibliothek in fester Reihenfolge 
 ### Mappen im Chor teilen & importieren
 
 - **Teilen:** Tippe in der Mappe auf **Teilen**. Chorraum erstellt eine einzelne `.chorraum-mappe.json`-Datei mit allen enthaltenen Noten, der Reihenfolge und der Strophenwahl. **Deine persönlichen Bleistift-Notizen, Lesezeichen, Zoom-, Stimm- und Mixer-Einstellungen werden niemals mitgeteilt.**
-- **Importieren:** Unter **Mappen → Mappe importieren** öffnest du eine geteilte `.chorraum-mappe.json`-Datei. Vor dem Übernehmen zeigt die Vorschau exakt, welche Stücke neu sind, welche unverändert verknüpft werden und wo es Abweichungen gibt:
+- **Importieren:** Unter **Auftritte → Mappe importieren** öffnest du eine geteilte `.chorraum-mappe.json`-Datei (inkl. Auftrittsdatum, falls eingetragen). Vor dem Übernehmen zeigt die Vorschau exakt, welche Stücke neu sind, welche unverändert verknüpft werden und wo es Abweichungen gibt:
   - Bei **gleicher Mappe** wählst du zwischen **Bestehende aktualisieren** und **Als neue Mappe**.
   - Bei **geänderten Stücken** entscheidest du je Stück zwischen **Bestehendes behalten** (Standard), **Aktualisieren** (ersetzt die Noten und behält deine Markierungen) oder **Als Kopie**.
 
@@ -103,7 +103,8 @@ Tippe in der Partitur oben rechts auf **Mehr → Notenständer**. Der Notenstän
 
 - **Blättern:** Tippe auf den **rechten Rand** (nächste Seite) oder **linken Rand** (vorherige Seite), wische horizontal oder nutze Pfeiltasten / Bluetooth-Blätterpedale (`Leertaste`, `Pfeil links/rechts`, `Bild auf/ab`).
 - **Steuerleiste ein- und ausblenden:** Tippe in die **Mitte** des Bildschirms.
-- **Notengröße (`− | 100 % | +`):** Skaliert das Notenbild in glatten 10-%-Schritten (`70 %` bis `150 %`) mit echtem Zeilenumbruch – dein aktueller Takt bleibt dabei verankert. Ein Tipp auf den Prozentwert springt zurück auf `100 %`. Die Einstellung wird getrennt von der Leseansicht gespeichert.
+- **Dauerhafte Kopfzeile:** Ganz oben stehen jederzeit gut lesbar der Stücktitel und bei mehrseitigen Stücken die klare Seitenangabe (z. B. `Seite 1 von 2`) – auch wenn die Steuerleiste unten ausgeblendet ist.
+- **Notengröße & Liedtext (`Normal · Groß · Sehr groß`):** Tippe in der Leiste auf **Ansicht** (bzw. **Alle** / **1./2.**), um für alle Stücke bequem zwischen **Normal**, **Groß** und **Sehr groß** sowie bei Bedarf **Liedtext: Groß** umzuschalten (oder justiere fein über `− | 100 % | +` von `70 %` bis `160 %`). Der aktuelle Takt bleibt verankert, die Seitenzahl oben passt sich automatisch an und die Wahl bleibt dauerhaft auf deinem Gerät gespeichert.
 - **Mappen-Wechsler (`‹ 1/2 ›`):** Hast du das Stück aus einer Auftrittsmappe geöffnet, springst du direkt in der Notenständer-Leiste zum vorherigen oder nächsten Stück, ohne den Notenständer zu verlassen.
 - **Strophen & Wiederholungen ausrollen:** Tippe bei mehrstrophigen Liedern oder Stücken mit **1./2. Haus** in der Leiste auf **Alle** (bzw. **Str. …** oder **1./2.**):
   - Wähle bei mehreren Strophen beliebige Strophen einzeln oder kombiniert aus (gemeinsame Refrains bleiben automatisch sichtbar).

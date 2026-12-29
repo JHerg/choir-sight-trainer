@@ -8,6 +8,7 @@ export interface SetlistItem {
 export interface Setlist {
   id: string
   name: string
+  date?: string // optional ISO YYYY-MM-DD
   updatedAt: string
   items: SetlistItem[]
 }
@@ -16,16 +17,73 @@ export function normalizeSetlistName(name: string): string {
   return name.trim().replace(/\s+/g, ' ')
 }
 
-export function createSetlist(id: string, name: string, now = new Date().toISOString()): Setlist {
+/**
+ * Validates a real calendar ISO date string (YYYY-MM-DD).
+ * Rejects impossible calendar days like 2026-02-31 or 2026-02-29.
+ */
+export function normalizeSetlistDate(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed) return undefined
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed)
+  if (!match) return undefined
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  if (year < 1900 || year > 2199 || month < 1 || month > 12 || day < 1 || day > 31) return undefined
+  const check = new Date(Date.UTC(year, month - 1, day))
+  if (
+    check.getUTCFullYear() !== year
+    || check.getUTCMonth() + 1 !== month
+    || check.getUTCDate() !== day
+  ) {
+    return undefined
+  }
+  return trimmed
+}
+
+export function createSetlist(
+  id: string,
+  name: string,
+  now = new Date().toISOString(),
+  date?: string,
+): Setlist {
   const clean = normalizeSetlistName(name)
   if (!clean) throw Error('Bitte gib einen Namen für die Mappe ein.')
-  return { id, name: clean, updatedAt: now, items: [] }
+  const cleanDate = date?.trim() ? normalizeSetlistDate(date) : undefined
+  if (date?.trim() && !cleanDate) throw Error('Bitte gib ein gültiges Datum ein.')
+  return {
+    id,
+    name: clean,
+    ...(cleanDate ? { date: cleanDate } : {}),
+    updatedAt: now,
+    items: [],
+  }
 }
 
 export function renameSetlist(setlist: Setlist, name: string, now = new Date().toISOString()): Setlist {
   const clean = normalizeSetlistName(name)
   if (!clean) throw Error('Bitte gib einen Namen für die Mappe ein.')
   return { ...setlist, name: clean, updatedAt: now }
+}
+
+export function updateSetlistMeta(
+  setlist: Setlist,
+  patch: { name: string; date?: string },
+  now = new Date().toISOString(),
+): Setlist {
+  const clean = normalizeSetlistName(patch.name)
+  if (!clean) throw Error('Bitte gib einen Namen für die Mappe ein.')
+  const rawDate = patch.date?.trim() ?? ''
+  const cleanDate = rawDate ? normalizeSetlistDate(rawDate) : undefined
+  if (rawDate && !cleanDate) throw Error('Bitte gib ein gültiges Datum ein.')
+  const { date: _dropped, ...rest } = setlist
+  return {
+    ...rest,
+    name: clean,
+    ...(cleanDate ? { date: cleanDate } : {}),
+    updatedAt: now,
+  }
 }
 
 export function addSetlistItem(
@@ -135,6 +193,11 @@ export function validateSetlistRecord(raw: unknown): Setlist | undefined {
   if (typeof data.id !== 'string' || !/^setlist:[^\s]+$/.test(data.id)) return undefined
   if (typeof data.name !== 'string' || !normalizeSetlistName(data.name)) return undefined
   if (typeof data.updatedAt !== 'string' || !Number.isFinite(Date.parse(data.updatedAt))) return undefined
+  let date: string | undefined
+  if (data.date !== undefined && data.date !== null && data.date !== '') {
+    date = normalizeSetlistDate(data.date)
+    if (!date) return undefined
+  }
   if (!Array.isArray(data.items)) return undefined
   const items: SetlistItem[] = []
   for (const entry of data.items) {
@@ -154,6 +217,7 @@ export function validateSetlistRecord(raw: unknown): Setlist | undefined {
   return {
     id: data.id,
     name: normalizeSetlistName(data.name),
+    ...(date ? { date } : {}),
     updatedAt: data.updatedAt,
     items,
   }

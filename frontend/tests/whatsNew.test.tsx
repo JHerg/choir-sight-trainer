@@ -17,7 +17,7 @@ it('hält Versionsdaten vollständig, nicht leer und synchron mit package.json',
   expect(APP_VERSION).toBe(pkg.version)
   for (const release of RELEASES) {
     expect(release.version).toMatch(/^\d+\.\d+\.\d+$/)
-    expect(release.date).toMatch(/^\d{2}\.\d{2}\.\d{4}$/)
+    expect(release.date).toMatch(/^(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \d{4}$/)
     expect(release.title.trim().length).toBeGreaterThan(0)
     expect(release.items.length).toBeGreaterThanOrEqual(2)
     for (const item of release.items) {
@@ -39,6 +39,7 @@ it('zeigt die App-Version auf der Startseite und öffnet sowie schließt „Was 
 
   await user.click(trigger)
   expect(await screen.findByRole('heading',{name:'Was ist neu?'})).toBeTruthy()
+  expect(screen.getByText('Schneller zum Auftritt & besser lesbar am Notenpult')).toBeTruthy()
   expect(screen.getByText('Hilfe drucken & als PDF sichern')).toBeTruthy()
   expect(screen.getByText('Bebilderte Hilfe & Schritt-für-Schritt-Rezept')).toBeTruthy()
   expect(screen.getByText('1. und 2. Haus (Wiederholungsklammern)')).toBeTruthy()

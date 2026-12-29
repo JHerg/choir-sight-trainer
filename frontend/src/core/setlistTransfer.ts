@@ -1,6 +1,6 @@
 import { maxScoreBytes, readEnsemble } from './musicXmlParser'
 import { isScoreReadOnly, normalizePieceTitle } from './scoreAccess'
-import { normalizeSetlistName, type Setlist, type SetlistItem } from './setlists'
+import { normalizeSetlistDate, normalizeSetlistName, type Setlist, type SetlistItem } from './setlists'
 import { listScoreVerses, normalizeVerses } from './verseFilter'
 
 export const SETLIST_EXPORT_FORMAT = 'chorraum-setlist' as const
@@ -21,6 +21,7 @@ export interface SetlistExportFile {
   setlist: {
     id: string
     name: string
+    date?: string
     items: SetlistItem[]
   }
   pieces: ExportedSetlistPiece[]
@@ -136,6 +137,7 @@ export function buildSetlistExport(
     setlist: {
       id: setlist.id,
       name: normalizeSetlistName(setlist.name) || 'Auftrittsmappe',
+      ...(setlist.date && normalizeSetlistDate(setlist.date) ? { date: normalizeSetlistDate(setlist.date) } : {}),
       items,
     },
     pieces: [...exportedPieces.values()],
@@ -169,6 +171,11 @@ export function parseSetlistExport(text: string): SetlistExportFile {
   const setlistRaw = data.setlist as Record<string, unknown>
   const setlistId = typeof setlistRaw.id === 'string' && /^setlist:[^\s]+$/.test(setlistRaw.id) ? setlistRaw.id : ''
   const setlistName = typeof setlistRaw.name === 'string' ? normalizeSetlistName(setlistRaw.name) : ''
+  let setlistDate: string | undefined
+  if (setlistRaw.date !== undefined && setlistRaw.date !== null && setlistRaw.date !== '') {
+    setlistDate = normalizeSetlistDate(setlistRaw.date)
+    if (!setlistDate) throw Error(invalid)
+  }
   if (!setlistId || !setlistName || !Array.isArray(setlistRaw.items)) throw Error(invalid)
 
   const pieces: ExportedSetlistPiece[] = []
@@ -219,7 +226,12 @@ export function parseSetlistExport(text: string): SetlistExportFile {
     format: SETLIST_EXPORT_FORMAT,
     formatVersion: SETLIST_FORMAT_VERSION,
     exportedAt: data.exportedAt,
-    setlist: { id: setlistId, name: setlistName, items },
+    setlist: {
+      id: setlistId,
+      name: setlistName,
+      ...(setlistDate ? { date: setlistDate } : {}),
+      items,
+    },
     pieces,
   }
 }

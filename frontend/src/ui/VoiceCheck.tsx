@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, AudioLines, ChevronDown, ChevronRight, Headphones, LibraryBig, Mic, Music2, Piano, Play, Square } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, AudioLines, Calendar, ChevronDown, ChevronRight, Headphones, LibraryBig, Maximize, Mic, Music2, Piano, Play, Square } from 'lucide-react'
 import { entries } from 'idb-keyval'
 import evening from '../abend.musicxml?raw'
 import { isDraft } from '../core/editor'
+import { formatSetlistDate, pickFeaturedSetlist, todayIsoDate } from '../core/libraryIndex'
+import { resolveSetlistVerses, type Setlist } from '../core/setlists'
 import { editablePiece, type Piece } from '../storage/pieces'
-import { readLastPieceId, saveLastPieceId } from '../storage/preferences'
+import { readLastPieceId, readLastSetlistId, saveLastPieceId, saveLastSetlistId } from '../storage/preferences'
+import { readSetlists } from '../storage/setlists'
 import { BottomSheet } from './BottomSheet'
 import { HelpDialog } from './HelpDialog'
 import { MiniStaff } from './MiniStaff'
@@ -14,6 +17,7 @@ import { PitchPipe } from './PitchPipe'
 import { Practice } from './Practice'
 import { Reader } from './Reader'
 import { ScoreIllustration } from './ScoreIllustration'
+import type { SetlistNavigation } from './SetlistsView'
 import { useVoiceCheck } from './useVoiceCheck'
 import { useScreenWakeLock } from './useScreenWakeLock'
 import { APP_VERSION, RELEASES } from './whatsNew'
@@ -23,7 +27,7 @@ const labels = { bass: 'Bass', tenor: 'Tenor', alto: 'Alt', soprano: 'Sopran' }
 const defaultPiece: Piece = { id: 'demo:abend', title: 'Abend am Fluss', xml: evening, builtIn: false }
 
 interface Props {
-  openLibrary: () => void
+  openLibrary: (tab?: 'pieces' | 'setlists') => void
   openHelp?: () => void
   alreadyAwake: boolean
 }
@@ -37,28 +41,108 @@ export function VoiceCheck({ openLibrary, openHelp, alreadyAwake }: Props) {
   const [pitchPipe, setPitchPipe] = useState(false)
   const [featured, setFeatured] = useState<Piece>(defaultPiece)
   const [hasLastPiece, setHasLastPiece] = useState(false)
+  const [savedPieces, setSavedPieces] = useState<Piece[]>([])
+  const [setlists, setSetlists] = useState<Setlist[]>([])
   const [opened, setOpened] = useState<Piece>()
+  const [concertLaunch, setConcertLaunch] = useState<{ setlistId: string; index: number }>()
   const [localHelpOpen, setLocalHelpOpen] = useState(false)
   useScreenWakeLock(active && !alreadyAwake)
 
   useEffect(() => {
     let closed = false
     const lastId = readLastPieceId()
-    if (!lastId) return
-    if (lastId === defaultPiece.id) {
-      setHasLastPiece(true)
-      return
-    }
-    void Promise.resolve().then(() => entries<string, Piece>()).then(items => {
+    if (lastId === defaultPiece.id) setHasLastPiece(true)
+    void Promise.all([
+      Promise.resolve().then(() => entries<string, unknown>()).catch(() => [] as [string, unknown][]),
+      readSetlists().catch(() => [] as Setlist[]),
+    ]).then(([items, loadedSetlists]) => {
       if (closed) return
-      const found = items.find(([id]) => String(id) === lastId)
-      if (found) {
-        setFeatured({ ...found[1], id: String(found[0]) })
-        setHasLastPiece(true)
+      const sheets: Piece[] = []
+      for (const [key, val] of items) {
+        const id = String(key)
+        if (!id.startsWith('sheet:') || !val || typeof val !== 'object') continue
+        const p = val as Piece
+        if (typeof p.title === 'string' && typeof p.xml === 'string') {
+          sheets.push({ ...p, id })
+        }
       }
-    }).catch(() => {})
+      setSavedPieces(sheets)
+      setSetlists(loadedSetlists)
+      if (lastId && lastId !== defaultPiece.id) {
+        const found = sheets.find(p => p.id === lastId)
+        if (found) {
+          setFeatured(found)
+          setHasLastPiece(true)
+        }
+      }
+    })
     return () => { closed = true }
   }, [])
+
+  const pieceById = useMemo(() => {
+    const map = new Map<string, Piece>()
+    if (defaultPiece.id) map.set(defaultPiece.id, defaultPiece)
+    for (const p of savedPieces) if (p.id) map.set(p.id, p)
+    return map
+  }, [savedPieces])
+
+  const today = todayIsoDate()
+  const featuredSetlist = useMemo(() => {
+    const validIds = new Set(pieceById.keys())
+    return pickFeaturedSetlist(setlists, validIds, today, readLastSetlistId())
+  }, [setlists, pieceById, today])
+
+  const featuredSetlistResolved = useMemo(() => {
+    if (!featuredSetlist) return []
+    return featuredSetlist.items
+      .map((item, rawIdx) => ({ item, rawIdx, piece: pieceById.get(item.pieceId) }))
+      .filter((e): e is { item: Setlist['items'][number]; rawIdx: number; piece: Piece } => !!e.piece)
+  }, [featuredSetlist, pieceById])
+
+  const concertContext: { piece: Piece; nav: SetlistNavigation } | undefined = useMemo(() => {
+    if (!concertLaunch) return undefined
+    const list = setlists.find(s => s.id === concertLaunch.setlistId)
+    if (!list) return undefined
+    const resolved = list.items
+      .map((item, rawIdx) => ({ item, rawIdx, piece: pieceById.get(item.pieceId) }))
+      .filter((e): e is { item: Setlist['items'][number]; rawIdx: number; piece: Piece } => !!e.piece)
+    const currentPos = resolved.findIndex(e => e.rawIdx === concertLaunch.index)
+    if (currentPos < 0) return undefined
+    const current = resolved[currentPos]!
+    const { verses } = resolveSetlistVerses(current.item, current.piece.xml)
+    return {
+      piece: current.piece,
+      nav: {
+        setlistId: list.id,
+        setlistName: list.name,
+        index: currentPos,
+        total: resolved.length,
+        verses,
+        onNavigate: (nextPos: number) => {
+          const target = resolved[nextPos]
+          if (!target) return
+          if (target.piece.id) saveLastPieceId(target.piece.id)
+          setConcertLaunch({ setlistId: list.id, index: target.rawIdx })
+        },
+      },
+    }
+  }, [concertLaunch, setlists, pieceById])
+
+  if (concertContext) {
+    return (
+      <Reader
+        piece={concertContext.piece}
+        setlist={concertContext.nav}
+        initialStand
+        onStandClose={() => setConcertLaunch(undefined)}
+        updated={next => {
+          setSavedPieces(prev => prev.map(p => (p.id === next.id ? next : p)))
+          if (featured.id === next.id) setFeatured(next)
+        }}
+        back={() => setConcertLaunch(undefined)}
+      />
+    )
+  }
 
   if (opened && editablePiece(opened) && isDraft(opened.xml)) {
     return <Draft piece={opened} updated={next => { setFeatured(next); setOpened(next) }} back={() => setOpened(undefined)} />
@@ -176,11 +260,61 @@ export function VoiceCheck({ openLibrary, openHelp, alreadyAwake }: Props) {
         </div>
       </div>
 
+      {featuredSetlist && featuredSetlistResolved.length > 0 && (
+        <section className="room-section" aria-labelledby="room-concert-label">
+          <div className="room-section-head">
+            <span id="room-concert-label" className="room-section-label">
+              {featuredSetlist.date && featuredSetlist.date >= today ? 'Nächster Auftritt' : 'Auftrittsmappe'}
+            </span>
+            <button
+              type="button"
+              className="room-library-btn"
+              onClick={() => openLibrary('setlists')}
+            >
+              <span>Alle Lieder &amp; Auftritte</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="concert-card">
+            <div className="concert-meta">
+              <strong className="concert-title">{featuredSetlist.name}</strong>
+              <span className="concert-sub">
+                {featuredSetlist.date && (
+                  <>
+                    <Calendar size={14} aria-hidden="true" />
+                    <span>{formatSetlistDate(featuredSetlist.date)}</span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
+                <span>
+                  {featuredSetlistResolved.length === 1
+                    ? '1 Lied'
+                    : featuredSetlistResolved.length + ' Lieder'}
+                </span>
+              </span>
+            </div>
+            <button
+              type="button"
+              className="primary concert-launch"
+              onClick={() => {
+                const first = featuredSetlistResolved[0]!
+                saveLastSetlistId(featuredSetlist.id)
+                if (first.piece.id) saveLastPieceId(first.piece.id)
+                setConcertLaunch({ setlistId: featuredSetlist.id, index: first.rawIdx })
+              }}
+            >
+              <Maximize size={19} aria-hidden="true" />
+              <span>Direkt zum Notenständer</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       <section className="room-section" aria-labelledby="room-continue-label">
         <div className="room-section-head">
           <span id="room-continue-label" className="room-section-label">Weiterüben</span>
-          <button type="button" className="room-library-btn" aria-label="Alle Stücke in der Bibliothek" onClick={openLibrary}>
-            <span>Alle Stücke</span>
+          <button type="button" className="room-library-btn" aria-label="Alle Lieder in der Bibliothek" onClick={() => openLibrary('pieces')}>
+            <span>Alle Lieder</span>
             <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
@@ -269,7 +403,7 @@ export function VoiceCheck({ openLibrary, openHelp, alreadyAwake }: Props) {
         {!openHelp && <HelpDialog open={localHelpOpen} onOpenChange={setLocalHelpOpen} />}
       </div>
 
-      <button type="button" className="icon-button library-link" onClick={openLibrary} aria-label="Bibliothek öffnen">
+      <button type="button" className="icon-button library-link" onClick={() => openLibrary('pieces')} aria-label="Bibliothek öffnen">
         <LibraryBig />
       </button>
     </main>

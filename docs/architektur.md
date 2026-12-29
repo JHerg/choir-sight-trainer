@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.20.1`)
+# Architektur & Entwicklung (`v1.21.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -26,7 +26,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 | Bereich | Module |
 | :--- | :--- |
 | **MusicXML, Parser & Editor** | `musicXmlParser.ts`, `editor.ts`, `choirEditor.ts`, `lyricEditor.ts`, `expression.ts`, `beaming.ts`, `scoreSignature.ts`, `scoreAccess.ts`, `annotations.ts`, `scan.ts` |
-| **Strophen, Ausrollen & Mappen** | `verseFilter.ts`, `scoreUnroll.ts`, `setlists.ts`, `setlistTransfer.ts` |
+| **Strophen, Ausrollen & Mappen** | `verseFilter.ts`, `scoreUnroll.ts`, `setlists.ts`, `setlistTransfer.ts`, `libraryIndex.ts` |
 | **Wiedergabe, Audio-Plan & Theorie** | `performance.ts`, `audioExportPlan.ts`, `counting.ts`, `reading.ts`, `loopController.ts`, `practiceClock.ts`, `drillGenerator.ts`, `theoryHelpers.ts`, `pitchPipe.ts`, `staffPosition.ts` |
 | **Pitch & Bewertung** | `pitchSmoothing.ts`, `calibration.ts`, `scoringEngine.ts`, `legato.ts`, `vocalTake.ts` |
 | **Hilfe & Typen** | `helpMarkdown.ts`, `types.ts` |
@@ -53,9 +53,9 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | IndexedDB | `sheet:<uuid>` | Eigene Partitur (`Piece`: `id`, `title`, `xml`, `builtIn: false`, optional `readOnly`, `report`, `scanVoice`, `scanScope`) |
 | IndexedDB | `marks:<id>` | Nicht-destruktive Markierungen (`ScoreAnnotation[]`: `bookmark`, `breath_mark`, `pencil_note` auf Takt- (`!noteId`) oder Noten-Ebene (`noteId`), `note_stamp` mit `stamp?: NoteStampId`) |
 | IndexedDB | `choir-piece-v1:<id>` | Stück-Einstellungen (`trackId`, `voice`, `custom`-Mix, `from`, `to`, `loop`, `verses`, `transpose`, `record`) |
-| IndexedDB | `choir-setlists-v1` | Auftrittsmappen (`Setlist[]`, verknüpft über `pieceId` + `verses?: number[] \| null`) |
+| IndexedDB | `choir-setlists-v1` | Auftrittsmappen (`Setlist[]`, verknüpft über `pieceId` + `verses?: number[] \| null`, optionales ISO-Datum `date?: YYYY-MM-DD`) |
 | IndexedDB | `choir-reader-v1` | Globale Lese-/Übe-Einstellungen (`mode`, `zoom`, `bpm`, `all`, `showLyrics`, `hint`, `countMode`, `click`, `ribbon`, `live` …) |
-| IndexedDB | `choir-stand-v1` | Notenständer-Einstellungen (`scale: 70–150`, `hintSeen`, `unrollVerses`) |
+| IndexedDB | `choir-stand-v1` | Notenständer-Einstellungen (`scale: 70–160`, `hintSeen`, `unrollVerses`, `largeLyrics`) |
 | IndexedDB | `choir-print-v1` | Druck-Einstellungen (`size`, `orientation`, `unrollVerses`) |
 | IndexedDB | `choir-pitch-pipe-v1` | Anstimmen-Einstellungen (`clef`, `midi`, `mode`, `sound`) |
 | IndexedDB | `choir-practice-v1` | Einsingen-Einstellungen (`mode`, `key`, `bpm`, `prelude`, `click`, `subdivision`) |
@@ -67,6 +67,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | IndexedDB | `choir-keep-awake-v1` | Wachhalten im Probenraum (`boolean`) |
 | `localStorage` | `theme` | Synchroner Cache gegen hellen/dunklen Start-Blitzer |
 | `localStorage` | `choir-last-piece-v1` | Zuletzt geöffnetes Stück für „Weiterüben“ im Probenraum |
+| `localStorage` | `choir-last-setlist-v1` | Zuletzt geöffnete Auftrittsmappe (Fallback für die Startseiten-Auftrittskarte) |
 | `sessionStorage` | `choir-headphones` | Einmaliger Kopfhörer-Hinweis pro Sitzung |
 
 ---

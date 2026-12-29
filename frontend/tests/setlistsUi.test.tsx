@@ -169,7 +169,7 @@ describe('Auftrittsmappen UI & Strophen-Override ohne choir-piece-v1-Seiteneffek
     render(<Library back={vi.fn()} />)
     await screen.findByText('Morgenlied')
 
-    await user.click(screen.getByRole('button', { name: 'Mappen' }))
+    await user.click(screen.getByRole('button', { name: 'Auftritte' }))
     await user.click(screen.getByRole('button', { name: 'Neue Mappe' }))
     await user.type(screen.getByLabelText('Name der Auftrittsmappe'), 'Sommerfest')
     await user.click(screen.getByRole('button', { name: 'Anlegen' }))
@@ -180,8 +180,8 @@ describe('Auftrittsmappen UI & Strophen-Override ohne choir-piece-v1-Seiteneffek
     expect((screen.getByRole('button', { name: /Morgenlied.*Enthalten/ }) as HTMLButtonElement).disabled).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Schließen' }))
 
-    // Zurück zu Alle Stücke -> Löschen warnt über betroffene Mappe "Sommerfest"
-    await user.click(screen.getByRole('button', { name: 'Alle Stücke' }))
+    // Zurück zu Lieder -> Löschen warnt über betroffene Mappe "Sommerfest"
+    await user.click(screen.getByRole('button', { name: 'Lieder' }))
     await user.click(screen.getByRole('button', { name: 'Morgenlied verwalten' }))
     await user.click(screen.getByRole('button', { name: 'Löschen' }))
     expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('Sommerfest'))

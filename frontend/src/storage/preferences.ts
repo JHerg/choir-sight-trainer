@@ -53,6 +53,7 @@ export interface StandSettings {
   scale:number
   hintSeen:boolean
   unrollVerses:boolean
+  largeLyrics:boolean
 }
 
 export type PrintSize = 'compact'|'normal'|'large'|'xlarge'
@@ -76,7 +77,7 @@ export const practiceDefaults:PracticeSettings={
 export const pitchPipeDefaults:PitchPipeSettings={
   mode:'single', sound:'piano',
 }
-export const standDefaults:StandSettings={scale:100,hintSeen:false,unrollVerses:false}
+export const standDefaults:StandSettings={scale:100,hintSeen:false,unrollVerses:false,largeLyrics:false}
 export const printDefaults:PrintSettings={size:'normal',orientation:'portrait',unrollVerses:false}
 
 function fields(data:unknown):Record<string,unknown> {
@@ -136,9 +137,10 @@ function pitchPipeSettings(raw:unknown):PitchPipeSettings {
 function standSettings(raw:unknown):StandSettings {
   const d=fields(raw)
   return {
-    scale:number(d.scale,70,150,10)??standDefaults.scale,
+    scale:number(d.scale,70,160,10)??standDefaults.scale,
     hintSeen:flag(d.hintSeen,false),
     unrollVerses:flag(d.unrollVerses,false),
+    largeLyrics:flag(d.largeLyrics,false),
   }
 }
 
@@ -218,5 +220,17 @@ export function saveLastPieceId(id?:string) {
   try {
     if (id) localStorage.setItem(lastPieceKey,id)
     else localStorage.removeItem(lastPieceKey)
+  } catch { /* Ignore when storage is blocked. */ }
+}
+
+const lastSetlistKey='choir-last-setlist-v1'
+export function readLastSetlistId() {
+  try { return localStorage.getItem(lastSetlistKey)||undefined }
+  catch { return undefined }
+}
+export function saveLastSetlistId(id?:string) {
+  try {
+    if (id) localStorage.setItem(lastSetlistKey,id)
+    else localStorage.removeItem(lastSetlistKey)
   } catch { /* Ignore when storage is blocked. */ }
 }

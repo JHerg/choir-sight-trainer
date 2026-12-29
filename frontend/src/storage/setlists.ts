@@ -144,10 +144,12 @@ export async function applySetlistImport(
   let nextSetlist: Setlist
   let nextSetlists: Setlist[]
 
+  const importedDate = plan.file.setlist.date
   if (mergeMode === 'update' && plan.matchingSetlist) {
     nextSetlist = {
       id: plan.matchingSetlist.id,
       name: plan.file.setlist.name,
+      ...(importedDate ? { date: importedDate } : {}),
       updatedAt: now,
       items: mappedItems,
     }
@@ -159,7 +161,13 @@ export async function applySetlistImport(
     const name = plan.matchingSetlist
       ? copyTitle(plan.file.setlist.name, existingSetlists.map(s => s.name))
       : plan.file.setlist.name
-    nextSetlist = { id, name, updatedAt: now, items: mappedItems }
+    nextSetlist = {
+      id,
+      name,
+      ...(importedDate ? { date: importedDate } : {}),
+      updatedAt: now,
+      items: mappedItems,
+    }
     nextSetlists = [nextSetlist, ...existingSetlists]
   }
 

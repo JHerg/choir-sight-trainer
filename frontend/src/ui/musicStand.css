@@ -13,12 +13,57 @@
   -webkit-touch-callout: none;
 }
 
+/* Permanent matte top strip: piece title + clear page indicator (never Liquid Glass). */
+.stand-head {
+  position: absolute;
+  top: var(--safe-top);
+  left: var(--safe-left);
+  right: var(--safe-right);
+  z-index: 1;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent);
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.music-stand[data-large-head="true"] .stand-head {
+  height: 42px;
+  font-size: 16px;
+}
+.stand-head-title {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--font-editorial);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stand-head-page {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--text-primary);
+}
+
 .stand-surface {
   position: absolute;
   inset: 0;
   touch-action: none;
-  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 8px)
-           calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 8px);
+  padding: calc(var(--safe-top) + 42px) calc(var(--safe-right) + 8px)
+           calc(var(--safe-bottom) + 12px) calc(var(--safe-left) + 8px);
+}
+.music-stand[data-large-head="true"] .stand-surface {
+  padding-top: calc(var(--safe-top) + 44px);
 }
 .stand-frame { position: relative; height: 100%; pointer-events: none; }
 .stand-work { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
@@ -189,8 +234,13 @@
 .stand-verse-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
+}
+.stand-popover-sep {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
 }
 .stand-verse-heading {
   font-size: 13px;
