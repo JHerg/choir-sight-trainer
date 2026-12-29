@@ -19,8 +19,15 @@ const singleClefs:readonly {value:ClefType,label:string,sub:string,ariaLabel:str
   {value:'treble_8vb',label:'Violinschlüssel 8↓',sub:'klingt 1 Oktave tiefer',ariaLabel:'Violinschlüssel 8↓ · klingt 1 Oktave tiefer'},
 ]
 
-export function NewSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,disabled:boolean}) {
-  const [visible,show]=useState(false)
+export function NewSheet({open,disabled,dialogOpen,onDialogOpenChange}:{
+  open:(piece:Piece)=>Promise<void>
+  disabled:boolean
+  dialogOpen?:boolean
+  onDialogOpenChange?:(open:boolean)=>void
+}) {
+  const [internalOpen,setInternalOpen]=useState(false)
+  const controlled=dialogOpen!==undefined
+  const visible=controlled?dialogOpen:internalOpen
   const [step,go]=useState(0)
   const [title,name]=useState('')
   const [choir,setChoir]=useState(false)
@@ -33,6 +40,12 @@ export function NewSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,disa
   const [error,warn]=useState('')
   const parsedBars=/^\d+$/.test(barCountRaw.trim())?Number(barCountRaw.trim()):Number.NaN
   const barCountValid=Number.isInteger(parsedBars) && parsedBars>=MIN_INITIAL_BARS && parsedBars<=MAX_INITIAL_BARS
+  function resetForm() {
+    go(0);name('');choose(0);time('4/4');setBarCountRaw(String(DEFAULT_INITIAL_BARS));warn('');setChoir(false);setVoices(choirNames)
+  }
+  useEffect(()=>{
+    if (controlled && dialogOpen) resetForm()
+  },[controlled,dialogOpen])
   async function next() {
     if (!title.trim() || busy) return
     if (step<3) {go(step+1);return}
@@ -41,14 +54,17 @@ export function NewSheet({open,disabled}:{open:(piece:Piece)=>Promise<void>,disa
     try {
       await open({id:'sheet:'+crypto.randomUUID(),title:title.trim(),builtIn:false,
         xml:choir?createChoirSheet(title,key,meter,voices,bars):createSheet(title,clef.value,key,meter,bars)})
+      if (controlled) onDialogOpenChange?.(false)
+      else setInternalOpen(false)
     } catch {warn('Speichern fehlgeschlagen. Prüfe den freien Speicher.')}
     finally {wait(false)}
   }
   return <BottomSheet title="Neues Blatt" open={visible} onOpenChange={value=>{
     if (busy) return
-    if (value) {go(0);name('');choose(0);time('4/4');setBarCountRaw(String(DEFAULT_INITIAL_BARS));warn('');setChoir(false);setVoices(choirNames)}
-    show(value)
-  }} trigger={<button disabled={disabled} className="piece-row"><FilePlus2 size={20}/><span>Neues Blatt</span><ChevronRight size={18}/></button>}>
+    if (value) resetForm()
+    if (controlled) onDialogOpenChange?.(value)
+    else setInternalOpen(value)
+  }} trigger={controlled?undefined:<button disabled={disabled} className="piece-row"><FilePlus2 size={20}/><span>Neues Blatt</span><ChevronRight size={18}/></button>}>
     <form className="sheet-wizard" onSubmit={event=>{event.preventDefault();void next()}}>
       <h3>Schritt {step+1} von 4 · {choir && step===1?'Stimmen':steps[step]}</h3>
       {step===0 && <>

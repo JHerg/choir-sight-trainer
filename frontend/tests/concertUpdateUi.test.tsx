@@ -198,4 +198,55 @@ describe('v1.21.0 Chor- & Konzert-Update UI', () => {
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText('Weihnachts-Wiegenlied')).toBeTruthy()
   })
+
+  it('gliedert die Bibliothek in Lieder, Auftritte & Übungen mit + Lied hinzufügen-Menü, Sicherung oben rechts und Beispielstück unter Übungen', async () => {
+    const user = userEvent.setup()
+    render(<Library back={vi.fn()} />)
+
+    // Kopfzeile: Sicherung oben rechts, kein Importieren-Button mehr in der Kopfzeile
+    expect(screen.getByRole('button', { name: 'Sicherung' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'MusicXML importieren' })).toBeNull()
+
+    // 3-Reiter-Umschalter startet auf Lieder; Abend am Fluss & Suche sind bei 0 Liedern nicht sichtbar
+    expect(screen.getByRole('button', { name: 'Lieder' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Auftritte' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Übungen' })).toBeTruthy()
+    expect(screen.queryByText('Abend am Fluss')).toBeNull()
+    expect(screen.queryByLabelText('Lieder durchsuchen')).toBeNull()
+
+    // Leerer Zustand zeigt Start-Optionen + Link zu Übungen
+    expect(screen.getByText(/Noch keine eigenen Lieder/)).toBeTruthy()
+
+    // + Lied hinzufügen öffnet das Popover-Menü mit allen 4 Aktionen und schließt per Escape
+    const addBtn = screen.getByRole('button', { name: 'Lied hinzufügen' })
+    await user.click(addBtn)
+    const menu = screen.getByRole('menu', { name: 'Lied hinzufügen' })
+    expect(within(menu).getByRole('menuitem', { name: 'Neues Blatt' })).toBeTruthy()
+    expect(within(menu).getByRole('menuitem', { name: 'Noten scannen' })).toBeTruthy()
+    expect(within(menu).getByRole('menuitem', { name: 'Noten im Netz suchen' })).toBeTruthy()
+    expect(within(menu).getByRole('menuitem', { name: 'Datei importieren' })).toBeTruthy()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu', { name: 'Lied hinzufügen' })).toBeNull()
+    expect(document.activeElement).toBe(addBtn)
+
+    // Neues Blatt aus dem Menü öffnet das Assistenten-Sheet
+    await user.click(addBtn)
+    await user.click(screen.getByRole('menuitem', { name: 'Neues Blatt' }))
+    expect(await screen.findByRole('dialog', { name: 'Neues Blatt' })).toBeTruthy()
+    await user.keyboard('{Escape}')
+
+    // Link im leeren Zustand wechselt direkt zu „Übungen“ mit Tonart + Beispielstück „Abend am Fluss“
+    await user.click(screen.getByRole('button', { name: /Übungen & Beispielstück/ }))
+    expect(screen.getByRole('button', { name: 'Übungen' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('heading', { level: 2, name: 'Beispielstück' })).toBeTruthy()
+    expect(screen.getByText('Abend am Fluss')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^0[1-6]/ })).toHaveLength(6)
+
+    // Öffnen & Zurückkehren aus „Abend am Fluss“ landet wieder im Reiter „Übungen“
+    await user.click(screen.getByRole('button', { name: /Abend am Fluss/ }))
+    const backBtn = await screen.findByRole('button', { name: 'Zur Bibliothek' })
+    await user.click(backBtn)
+    expect(screen.getByRole('button', { name: 'Übungen' }).getAttribute('aria-pressed')).toBe('true')
+  })
 })

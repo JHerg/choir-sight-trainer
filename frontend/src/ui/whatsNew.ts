@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.21.1',
+    date: 'Dezember 2026',
+    title: 'Aufgeräumte Bibliothek in drei klaren Reitern',
+    items: [
+      'Die Bibliothek gliedert sich jetzt klar in drei Reiter: „Lieder“ (nur deine eigenen Stücke mit Suche und A–Z-Filter), „Auftritte“ (deine Auftrittsmappen) und „Übungen“ (Vom-Blatt-Übungen nach Tonart sowie das vierstimmige Beispielstück „Abend am Fluss“).',
+      'Unter „Lieder“ bündelt ein einziger Button „+ Lied hinzufügen“ alle vier Wege für neue Stücke (Neues Blatt, Noten scannen, Noten im Netz suchen und Datei importieren) – bei einer noch leeren Bibliothek erscheinen diese Start-Optionen direkt übersichtlich auf der Seite.',
+      'Der Knopf „Sicherung“ für die Gesamtsicherung deiner Lieder und Auftrittsmappen sitzt jetzt ruhig oben rechts in der Kopfzeile und ist aus allen drei Reitern einheitlich erreichbar.',
+    ],
+  },
+  {
     version: '1.21.0',
     date: 'Dezember 2026',
     title: 'Schneller zum Auftritt & besser lesbar am Notenpult',

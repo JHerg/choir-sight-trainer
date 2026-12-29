@@ -15,7 +15,9 @@ describe('App-Shell', () => {
     await user.click(screen.getByRole('button', { name: 'Bibliothek' }))
     expect(screen.getByText('Bibliothek').getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('heading',{level:1}).textContent).toBe('Deine Bibliothek')
-    expect(screen.getAllByRole('heading',{level:2}).map(h=>h.textContent)).toEqual(['Chorprobe','Eigene Partituren','Übungen'])
+    expect(screen.getByRole('button', { name: 'Lieder' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(screen.getByRole('button', { name: 'Übungen' }))
+    expect(screen.getByRole('heading',{level:2}).textContent).toBe('Beispielstück')
     for (const key of ['G-Dur','F-Dur','C-Dur']) {
       const option = screen.getByRole('button',{name:key})
       await user.click(option)

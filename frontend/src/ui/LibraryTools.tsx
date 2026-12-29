@@ -172,9 +172,10 @@ function SearchForm({onImport,onScore}:SearchProps) {
   </div>
 }
 
-export function SearchSheet(props:SearchProps) {
-  return <BottomSheet title="Noten im Netz suchen" trigger={
-    <button className="piece-row"><Search size={20}/><span>Noten im Netz suchen</span><ChevronRight size={18}/></button>
+export function SearchSheet({dialogOpen,onDialogOpenChange,...props}:SearchProps & {dialogOpen?:boolean,onDialogOpenChange?:(open:boolean)=>void}) {
+  const controlled=dialogOpen!==undefined
+  return <BottomSheet title="Noten im Netz suchen" open={dialogOpen} onOpenChange={onDialogOpenChange} trigger={
+    controlled?undefined:<button className="piece-row"><Search size={20}/><span>Noten im Netz suchen</span><ChevronRight size={18}/></button>
   }>
     <SearchForm {...props}/>
   </BottomSheet>
@@ -245,7 +246,7 @@ function BackupForm({onRestore,onRestoreSetlists}:RestoreProps) {
 
 export function BackupSheet(props:RestoreProps) {
   return <BottomSheet title="Bibliothekssicherung" trigger={
-    <button className="backup-trigger"><Archive size={18}/>Sicherung</button>
+    <button type="button" className="backup-trigger"><Archive size={17} aria-hidden="true"/><span>Sicherung</span></button>
   }>
     <BackupForm {...props}/>
   </BottomSheet>

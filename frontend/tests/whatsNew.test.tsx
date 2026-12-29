@@ -39,6 +39,7 @@ it('zeigt die App-Version auf der Startseite und öffnet sowie schließt „Was 
 
   await user.click(trigger)
   expect(await screen.findByRole('heading',{name:'Was ist neu?'})).toBeTruthy()
+  expect(screen.getByText('Aufgeräumte Bibliothek in drei klaren Reitern')).toBeTruthy()
   expect(screen.getByText('Schneller zum Auftritt & besser lesbar am Notenpult')).toBeTruthy()
   expect(screen.getByText('Hilfe drucken & als PDF sichern')).toBeTruthy()
   expect(screen.getByText('Bebilderte Hilfe & Schritt-für-Schritt-Rezept')).toBeTruthy()

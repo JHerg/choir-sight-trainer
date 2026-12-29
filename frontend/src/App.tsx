@@ -20,7 +20,7 @@ type Page = (typeof pages)[number]['title']
 
 export default function App() {
   const [page, setPage] = useState<Page>('Probenraum')
-  const [libraryTab, setLibraryTab] = useState<'pieces' | 'setlists'>('pieces')
+  const [libraryTab, setLibraryTab] = useState<'pieces' | 'setlists' | 'exercises'>('pieces')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [initialTheme]=useState(cachedTheme)
@@ -48,7 +48,10 @@ export default function App() {
     <nav aria-label="Hauptnavigation" style={navStyle}>
       {pages.map(({ title, icon: Icon }) => (
         <button key={title} aria-current={page === title ? 'page' : undefined}
-          onClick={() => setPage(title)}>
+          onClick={() => {
+            if (title === 'Bibliothek') setLibraryTab('pieces')
+            setPage(title)
+          }}>
           <Icon size={21} />{title}
         </button>
       ))}

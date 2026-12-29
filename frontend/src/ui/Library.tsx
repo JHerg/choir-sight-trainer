@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ChevronRight, Copy, Ellipsis, FileMusic, Import, Lock, Pencil, Search, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Copy, Ellipsis, FileMusic, FilePlus2, Import, Lock, Pencil, Plus, ScanLine, Search, Trash2, X } from 'lucide-react'
 import { entries, get, set } from 'idb-keyval'
 import catalog from '../exercises.json'
 import { decodeScore, maxScoreBytes, readEnsemble, type Ensemble } from '../core/musicXmlParser'
@@ -41,7 +41,9 @@ interface PendingImport {
   hasSettings:boolean
 }
 
-export function Library({ back, initialTab = 'pieces' }: { back: () => void; initialTab?: 'pieces' | 'setlists' }) {
+export type LibraryTab = 'pieces' | 'setlists' | 'exercises'
+
+export function Library({ back, initialTab = 'pieces' }: { back: () => void; initialTab?: LibraryTab }) {
   const filter=usePreference(libraryStore,'C' as const)
   const key=filter.value
   const [selected, select] = useState<Piece>()
@@ -49,12 +51,16 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
   const [readerNotice, setReaderNotice] = useState('')
   const [saved, setSaved] = useState<Piece[]>([])
   const [setlists, setSetlists] = useState<Setlist[]>([])
-  const [tab, setTab] = useState<'pieces' | 'setlists'>(initialTab)
+  const [tab, setTab] = useState<LibraryTab>(initialTab)
   const [activeSetlistId, setActiveSetlistId] = useState<string>()
   const [setlistPlay, setSetlistPlay] = useState<{ setlistId: string; index: number; initialStand?: boolean }>()
   const [searchQuery, setSearchQuery] = useState('')
   const [activeLetter, setActiveLetter] = useState<IndexBucket | null>(null)
   const [azOpen, setAzOpen] = useState(false)
+  const [addMenuOpen, setAddMenuOpen] = useState(false)
+  const [addSheet, setAddSheet] = useState<'new' | 'scan' | 'search'>()
+  const addMenuRef = useRef<HTMLDivElement>(null)
+  const addBtnRef = useRef<HTMLButtonElement>(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [menuPiece, setMenuPiece] = useState<Piece>()
@@ -80,6 +86,28 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
     }).catch(() => {})
     return () => { closed = true }
   }, [])
+
+  useEffect(() => {
+    if (!addMenuOpen) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setAddMenuOpen(false)
+        addBtnRef.current?.focus()
+      }
+    }
+    function onPointerDown(event: PointerEvent) {
+      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) {
+        setAddMenuOpen(false)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [addMenuOpen])
 
   const allSetlistPieces = useMemo(() => sortPiecesAlphabetically([...saved, demoPiece]), [saved])
   const availableLetters = useMemo(() => availableIndexLetters(saved), [saved])
@@ -193,6 +221,7 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
   async function openScan(piece:Piece, scanned=true) {
     try { await set(piece.id!,piece) }
     catch { throw Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.') }
+    setAddSheet(undefined)
     setMessage('')
     setSaved(previous=>[piece,...previous])
     openPiece(piece,scanned)
@@ -285,9 +314,10 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
       <div className="library-head">
         <button className="icon-button" aria-label="Zum Probenraum" onClick={back}><ArrowLeft /></button>
         <h1 className="font-editorial">Deine Bibliothek</h1>
-        <button className="import" aria-label="MusicXML importieren" disabled={loading} onClick={pickScore}>
-          <Import size={20} /><span>Importieren</span>
-        </button>
+        <BackupSheet
+          onRestore={pieces => setSaved(items => [...pieces, ...items])}
+          onRestoreSetlists={() => void readSetlists().then(setSetlists).catch(() => {})}
+        />
         <input ref={file} type="file" hidden accept={musicAccept()} onChange={event => {
           const picked = event.target.files?.[0]
           event.target.value = ''
@@ -295,13 +325,23 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
         }} />
       </div>
       {(loading || message) && <p role="status">{loading ? 'Partitur wird geöffnet …' : message}</p>}
-      <div className="library-segment" role="group" aria-label="Bibliotheksansicht"
-        style={{ '--pill-index': tab === 'pieces' ? 0 : 1 } as CSSProperties}>
-        <button type="button" aria-pressed={tab === 'pieces'} onClick={() => setTab('pieces')}>
+      <div
+        className="library-segment"
+        role="group"
+        aria-label="Bibliotheksansicht"
+        style={{
+          '--pill-count': 3,
+          '--pill-index': tab === 'pieces' ? 0 : tab === 'setlists' ? 1 : 2,
+        } as CSSProperties}
+      >
+        <button type="button" aria-pressed={tab === 'pieces'} onClick={() => { setAddMenuOpen(false); setTab('pieces') }}>
           Lieder
         </button>
-        <button type="button" aria-pressed={tab === 'setlists'} onClick={() => setTab('setlists')}>
+        <button type="button" aria-pressed={tab === 'setlists'} onClick={() => { setAddMenuOpen(false); setTab('setlists') }}>
           Auftritte
+        </button>
+        <button type="button" aria-pressed={tab === 'exercises'} onClick={() => { setAddMenuOpen(false); setTab('exercises') }}>
+          Übungen
         </button>
       </div>
       {tab === 'setlists' ? (
@@ -323,107 +363,223 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
           }}
           onOpenFromSetlist={openFromSetlist}
         />
-      ) : <>
-      <h2 className="font-editorial">Chorprobe</h2>
-      <button className="piece-row" disabled={loading} onClick={()=>openPiece(demoPiece)}>
-        <FileMusic size={20}/><span>Abend am Fluss · SATB</span><ChevronRight size={18}/>
-      </button>
-      <div className="owned-heading">
-        <h2 className="font-editorial">Eigene Partituren</h2>
-        <BackupSheet onRestore={pieces=>setSaved(items=>[...pieces,...items])}
-          onRestoreSetlists={()=>void readSetlists().then(setSetlists).catch(()=>{})}/>
-      </div>
-      <NewSheet disabled={loading} open={piece=>openScan(piece,false)}/>
-      <ScanSheet open={openScan} disabled={loading} onImport={pickScore}/>
-      <SearchSheet onImport={pickScore} onScore={file=>open(file,true)}/>
-      {!saved.length && <p>Über „Importieren“ öffnest du .mxl-, .musicxml- oder .xml-Dateien.</p>}
-      {saved.length > 0 && (
-        <div className="library-filter">
-          <div className="library-filter-row">
-            <div className="library-search-box">
-              <Search size={18} className="library-search-icon" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Lieder durchsuchen"
-                placeholder="Lied suchen …"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="icon-button library-search-clear"
-                  aria-label="Suche leeren"
-                  onClick={() => setSearchQuery('')}
-                >
-                  <X size={18} />
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              className="library-az-toggle"
-              aria-expanded={azOpen}
-              aria-pressed={azOpen || activeLetter !== null}
-              aria-label={activeLetter ? `Buchstabenfilter A–Z, aktiv ${activeLetter}` : 'Buchstabenfilter A–Z'}
-              onClick={() => setAzOpen(open => !open)}
-            >
-              <span>A–Z{activeLetter ? ` · ${activeLetter}` : ''}</span>
+      ) : tab === 'exercises' ? (
+        <section className="library-exercises" aria-label="Übungen und Beispielstück">
+          <div className="key-choice" role="group" aria-label="Tonart">
+            {keys.map(k => (
+              <button key={k} type="button" aria-pressed={key === k} disabled={loading} onClick={() => filter.save(k)}>
+                {k}-Dur
+              </button>
+            ))}
+          </div>
+          <div className="exercise-list">
+            {catalog.filter(item => item.key === key).map(item => (
+              <button type="button" className="piece-row" key={item.file} disabled={loading} onClick={() => void open(item)}>
+                <span className="level">0{item.level}</span>
+                <span>{item.title}</span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <div className="example-piece-section">
+            <h2 className="font-editorial">Beispielstück</h2>
+            <p className="example-piece-sub">Zum Ausprobieren · 4-stimmig (SATB)</p>
+            <button type="button" className="piece-row example-piece-row" disabled={loading} onClick={() => openPiece(demoPiece)}>
+              <FileMusic size={20} aria-hidden="true" />
+              <span className="example-piece-copy">
+                <strong>Abend am Fluss</strong>
+                <small>4-stimmiger Chorsatz (SATB)</small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
             </button>
           </div>
-          {azOpen && (
-            <div className="az-grid" role="group" aria-label="Nach Anfangsbuchstaben filtern">
+        </section>
+      ) : (
+        <section className="library-pieces" aria-label="Eigene Lieder">
+          <div className="library-actions">
+            <div className="library-add-wrap" ref={addMenuRef}>
               <button
+                ref={addBtnRef}
                 type="button"
-                className="az-tile az-all"
-                aria-pressed={activeLetter === null}
-                onClick={() => setActiveLetter(null)}
+                className="setlist-pill-action primary-subtle library-add-btn"
+                disabled={loading}
+                aria-haspopup="menu"
+                aria-expanded={addMenuOpen}
+                aria-controls="library-add-menu"
+                onClick={() => setAddMenuOpen(v => !v)}
               >
-                Alle
+                <Plus size={18} aria-hidden="true" />
+                <span>Lied hinzufügen</span>
               </button>
-              {ALPHABET_BUCKETS.map(bucket => {
-                const hasItems = availableLetters.has(bucket)
-                const active = activeLetter === bucket
-                return (
-                  <button
-                    key={bucket}
-                    type="button"
-                    className="az-tile"
-                    disabled={!hasItems && !active}
-                    aria-pressed={active}
-                    onClick={() => setActiveLetter(prev => (prev === bucket ? null : bucket))}
-                  >
-                    {bucket}
+              {addMenuOpen && (
+                <div id="library-add-menu" className="library-add-menu" role="menu" aria-label="Lied hinzufügen">
+                  <button type="button" role="menuitem" disabled={loading} onClick={() => { setAddMenuOpen(false); setAddSheet('new') }}>
+                    <FilePlus2 size={19} aria-hidden="true" />
+                    <span>Neues Blatt</span>
                   </button>
-                )
-              })}
+                  <button type="button" role="menuitem" disabled={loading} onClick={() => { setAddMenuOpen(false); setAddSheet('scan') }}>
+                    <ScanLine size={19} aria-hidden="true" />
+                    <span>Noten scannen</span>
+                  </button>
+                  <button type="button" role="menuitem" disabled={loading} onClick={() => { setAddMenuOpen(false); setAddSheet('search') }}>
+                    <Search size={19} aria-hidden="true" />
+                    <span>Noten im Netz suchen</span>
+                  </button>
+                  <button type="button" role="menuitem" disabled={loading} onClick={() => { setAddMenuOpen(false); pickScore() }}>
+                    <Import size={19} aria-hidden="true" />
+                    <span>Datei importieren</span>
+                  </button>
+                </div>
+              )}
             </div>
+          </div>
+
+          {saved.length === 0 ? (
+            <div className="library-empty-state">
+              <p className="library-empty-lead">
+                Noch keine eigenen Lieder. Lege dein erstes Blatt an, scanne Noten oder importiere eine MusicXML-Datei.
+              </p>
+              <div className="library-start-list">
+                <button type="button" className="piece-row" disabled={loading} onClick={() => setAddSheet('new')}>
+                  <FilePlus2 size={20} aria-hidden="true" /><span>Neues Blatt</span><ChevronRight size={18} aria-hidden="true" />
+                </button>
+                <button type="button" className="piece-row" disabled={loading} onClick={() => setAddSheet('scan')}>
+                  <ScanLine size={20} aria-hidden="true" /><span>Noten scannen</span><ChevronRight size={18} aria-hidden="true" />
+                </button>
+                <button type="button" className="piece-row" disabled={loading} onClick={pickScore}>
+                  <Import size={20} aria-hidden="true" /><span>Datei importieren</span><ChevronRight size={18} aria-hidden="true" />
+                </button>
+                <button type="button" className="piece-row" disabled={loading} onClick={() => setAddSheet('search')}>
+                  <Search size={20} aria-hidden="true" /><span>Noten im Netz suchen</span><ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <button type="button" className="library-try-link" onClick={() => setTab('exercises')}>
+                <span>Erst einmal ausprobieren? Zu Übungen &amp; Beispielstück</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="library-filter">
+                <div className="library-filter-row">
+                  <div className="library-search-box">
+                    <Search size={18} className="library-search-icon" aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Lieder durchsuchen"
+                      placeholder="Lied suchen …"
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        className="icon-button library-search-clear"
+                        aria-label="Suche leeren"
+                        onClick={() => setSearchQuery('')}
+                      >
+                        <X size={18} />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="library-az-toggle"
+                    aria-expanded={azOpen}
+                    aria-pressed={azOpen || activeLetter !== null}
+                    aria-label={activeLetter ? `Buchstabenfilter A–Z, aktiv ${activeLetter}` : 'Buchstabenfilter A–Z'}
+                    onClick={() => setAzOpen(open => !open)}
+                  >
+                    <span>A–Z{activeLetter ? ` · ${activeLetter}` : ''}</span>
+                  </button>
+                </div>
+                {azOpen && (
+                  <div className="az-grid" role="group" aria-label="Nach Anfangsbuchstaben filtern">
+                    <button
+                      type="button"
+                      className="az-tile az-all"
+                      aria-pressed={activeLetter === null}
+                      onClick={() => setActiveLetter(null)}
+                    >
+                      Alle
+                    </button>
+                    {ALPHABET_BUCKETS.map(bucket => {
+                      const hasItems = availableLetters.has(bucket)
+                      const active = activeLetter === bucket
+                      return (
+                        <button
+                          key={bucket}
+                          type="button"
+                          className="az-tile"
+                          disabled={!hasItems && !active}
+                          aria-pressed={active}
+                          onClick={() => setActiveLetter(prev => (prev === bucket ? null : bucket))}
+                        >
+                          {bucket}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+              {filteredSaved.length === 0 && (
+                <div className="library-empty-filter" role="status">
+                  <p>Keine Lieder für diese Auswahl gefunden.</p>
+                  <button
+                    type="button"
+                    className="library-reset-filter"
+                    onClick={() => { setSearchQuery(''); setActiveLetter(null) }}
+                  >
+                    Filter zurücksetzen
+                  </button>
+                </div>
+              )}
+              {filteredSaved.map(item => (
+                <div className="own-row" key={item.id}>
+                  <button className="piece-row" disabled={loading} onClick={() => openPiece(item)}>
+                    <FileMusic size={20} /><span>{item.title}</span>
+                    {item.readOnly && <Lock size={15} className="piece-lock" aria-label="Schreibgeschützt" />}
+                    <ChevronRight size={18} />
+                  </button>
+                  {ownPiece(item) && (
+                    <button
+                      className="icon-button"
+                      disabled={loading}
+                      aria-label={item.title + ' verwalten'}
+                      onClick={() => { setMenuPiece(item); setRenaming(false); setRenameValue(item.title); setRenameError('') }}
+                    >
+                      <Ellipsis size={19} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </>
           )}
-        </div>
+        </section>
       )}
-      {saved.length > 0 && filteredSaved.length === 0 && (
-        <div className="library-empty-filter" role="status">
-          <p>Keine Lieder für diese Auswahl gefunden.</p>
-          <button
-            type="button"
-            className="library-reset-filter"
-            onClick={() => { setSearchQuery(''); setActiveLetter(null) }}
-          >
-            Filter zurücksetzen
-          </button>
-        </div>
-      )}
-      {filteredSaved.map(item => <div className="own-row" key={item.id}>
-        <button className="piece-row" disabled={loading} onClick={() => openPiece(item)}>
-        <FileMusic size={20} /><span>{item.title}</span>
-        {item.readOnly && <Lock size={15} className="piece-lock" aria-label="Schreibgeschützt"/>}
-        <ChevronRight size={18} />
-        </button>
-        {ownPiece(item) && <button className="icon-button" disabled={loading} aria-label={item.title+' verwalten'}
-          onClick={()=>{setMenuPiece(item);setRenaming(false);setRenameValue(item.title);setRenameError('')}}>
-          <Ellipsis size={19}/>
-        </button>}
-      </div>)}
+      <NewSheet
+        disabled={loading}
+        dialogOpen={addSheet === 'new'}
+        onDialogOpenChange={open => { if (!open) setAddSheet(undefined) }}
+        open={piece => openScan(piece, false)}
+      />
+      <ScanSheet
+        disabled={loading}
+        dialogOpen={addSheet === 'scan'}
+        onDialogOpenChange={open => { if (!open) setAddSheet(undefined) }}
+        open={openScan}
+        onImport={() => { setAddSheet(undefined); pickScore() }}
+      />
+      <SearchSheet
+        dialogOpen={addSheet === 'search'}
+        onDialogOpenChange={open => { if (!open) setAddSheet(undefined) }}
+        onImport={() => { setAddSheet(undefined); pickScore() }}
+        onScore={async picked => {
+          const ok = await open(picked, true)
+          if (ok) setAddSheet(undefined)
+          return ok
+        }}
+      />
       <BottomSheet title={renaming?'Partitur umbenennen':menuPiece?.title??''}
         open={!!menuPiece} onOpenChange={open=>{if(!open && !loading) closeMenu()}}>
         {menuPiece && (renaming ? (
@@ -477,19 +633,6 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
           </button>
         </div>}
       </BottomSheet>
-      <h2 className="font-editorial">Übungen</h2>
-      <div className="key-choice" role="group" aria-label="Tonart">
-        {keys.map(k => <button key={k} aria-pressed={key === k} disabled={loading}
-          onClick={() => filter.save(k)}>{k}-Dur</button>)}
-      </div>
-      {catalog.filter(item => item.key === key).map(item =>
-        <button className="piece-row" key={item.file} disabled={loading} onClick={() => void open(item)}>
-          <span className="level">0{item.level}</span>
-          <span>{item.title}</span>
-          <ChevronRight size={18} />
-        </button>
-      )}
-      </>}
     </main>
   )
 }

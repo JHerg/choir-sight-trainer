@@ -35,11 +35,11 @@ Tippe im **Probenraum** oben rechts neben *„Dein Probenraum“* auf deine Stim
 
 ### 3. Erstes Stück oder geteilte Chormappe öffnen
 
-Tippe unten (auf dem Tablet oben) auf **Bibliothek**:
+Tippe unten (auf dem Tablet oben) auf **Bibliothek** (mit den drei Reitern **Lieder**, **Auftritte** und **Übungen**):
 
-- **Sofort ausprobieren:** Tippe unter *Chorprobe* auf **Abend am Fluss · SATB** – oder starte das Stück direkt im Probenraum über **Üben**.
+- **Sofort ausprobieren:** Wechsle auf **Übungen** und tippe unter *Beispielstück* auf **Abend am Fluss** – oder starte das Stück direkt im Probenraum über **Üben**.
 - **Geteilte Chormappe öffnen (`.chorraum-mappe.json`):** Hat deine Chorleitung eine Mappe per Messenger, Mail oder AirDrop geschickt, speichere die Datei auf deinem Gerät, wechsle in der Bibliothek auf **Auftritte → Mappe importieren** und wähle sie aus. Alle Stücke, Reihenfolge, Auftrittsdatum und gewählten Strophen sind sofort da.
-- **Eigenes Blatt anlegen:** Über **Neues Blatt** legst du direkt in Chorraum ein leeres Blatt (einstimmig inkl. `Violinschlüssel 8↓` oder SATB) mit frei wählbarer Taktzahl an – ganz ohne externes Notensatzprogramm.
+- **Eigenes Lied anlegen oder importieren:** Tippe unter **Lieder** auf **+ Lied hinzufügen** für **Neues Blatt** (einstimmig inkl. `Violinschlüssel 8↓` oder SATB, frei wählbare Taktzahl), **Noten scannen**, **Noten im Netz suchen** oder **Datei importieren**.
 
 ### 4. Üben oder am Notenpult blättern
 

@@ -29,17 +29,15 @@ Der **Probenraum** ist deine Startseite. Oben wählst du deine **Stimmlage** (`B
 
 ## 2. Bibliothek & Auftrittsmappen
 
-In der **Bibliothek** wechselst du oben zwischen **Lieder** (alphabetisch sortiertes Liederregister mit Suchfeld und aufklappbarem **`A–Z`**-Buchstabenraster) und **Auftritte** (chronologisch geordnet nach optionalem Auftrittsdatum: *Kommende Auftritte* zuerst, darunter *Vergangene Auftritte* und *Ohne Termin*).
+In der **Bibliothek** wechselst du oben zwischen drei klaren Reitern: **Lieder** (dein alphabetisch sortiertes Liederregister mit Suchfeld und aufklappbarem **`A–Z`**-Buchstabenraster), **Auftritte** (chronologisch geordnet nach optionalem Auftrittsdatum: *Kommende Auftritte* zuerst, darunter *Vergangene Auftritte* und *Ohne Termin*, jeweils mit eigenem Direkt-Button **Notenständer** auf nicht-leeren Mappen-Karten) und **Übungen** (Vom-Blatt-Übungen nach Tonart sowie das vierstimmige Beispielstück). Oben rechts in der Kopfzeile steht aus allen drei Reitern einheitlich **Sicherung** bereit.
 
-### Eigene Stücke, Demo & Übungen
+### Eigene Lieder, Beispielstück & Übungen
 
-- **Chorprobe:** Das vierstimmige Beispielstück *Abend am Fluss · SATB* steht jederzeit zum Ausprobieren bereit.
-- **Importieren:** Über **Importieren** oben rechts lädst du eigene MusicXML-Dateien (`.xml`, `.musicxml` oder komprimierte `.mxl` bis 5 MB).
+- **+ Lied hinzufügen (im Reiter „Lieder“):** Der zentrale Button bündelt **Neues Blatt**, **Noten scannen**, **Noten im Netz suchen** (Bach-Choral-Katalog sowie kostenlose Werkseiten über Wikidata wie CPDL und IMSLP) und **Datei importieren** (`.xml`, `.musicxml` oder komprimierte `.mxl` bis 5 MB). Bei 0 eigenen Liedern stehen diese Start-Optionen zusätzlich direkt auf der Seite bereit.
 - **Neue Fassung erkennen:** Importierst du eine überarbeitete Datei mit demselben Stücktitel, fragt Chorraum, ob du das bestehende Stück **ersetzen** möchtest (deine Bleistift-Stempel, Kurz-Notizen, Lesezeichen und Mixer-Einstellungen bleiben dabei erhalten – fällt eine markierte Note weg, wird ihre Kurz-Notiz sicher als Taktnotiz bewahrt) oder **als neues Stück anlegen** willst.
-- **Noten im Netz suchen:** Durchsucht den Bach-Choral-Katalog direkt und findet über Wikidata kostenlose Werkseiten (CPDL, IMSLP).
 - **Stück verwalten (`···`):** Rechts neben jedem eigenen Stück öffnet `···` die Aktionen **Umbenennen**, **Duplizieren** (erzeugt eine unabhängige, bearbeitbare Kopie) und **Löschen** (warnt vorab, falls das Stück in einer Mappe liegt).
 - **Schreibschutz (Übe-Fassung für den Chor):** Beim **Teilen** oder **MusicXML exportieren** einer eigenen bearbeitbaren Partitur wählst du zwischen **Bearbeitbar** (Standard) und **Schreibgeschützt**. In einer schreibgeschützten Datei (`🔒`) sind Noten und Text vor versehentlichem Ändern geschützt; eigene Bleistift-Notizen, Lesezeichen, Mixer-Einstellungen, Strophenwahl, Notenständer und Druck bleiben vollständig nutzbar. Über **Duplizieren** entsteht bei Bedarf wieder eine bearbeitbare Kopie.
-- **Übungen:** 18 aufbauende Vom-Blatt-Übungen in C-, G- und F-Dur (Stufen 01–06).
+- **Übungen & Beispielstück (im Reiter „Übungen“):** Oben wählst du aus 18 aufbauenden Vom-Blatt-Übungen in C-, G- und F-Dur (Stufen 01–06); klar abgesetzt darunter steht das vierstimmige **Beispielstück** *Abend am Fluss (SATB)* jederzeit zum Ausprobieren bereit.
 
 ### Auftrittsmappen (Setlists)
 

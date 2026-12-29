@@ -69,7 +69,25 @@
 }
 .owned-heading h2 { margin: 0; }
 .backup-trigger, .scan-command button { color: var(--accent-primary); }
-.backup-trigger { padding-inline: 8px; font-size: 15px; }
+.backup-trigger {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  gap: 7px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-primary);
+  font-size: 14.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .backup-trigger:hover {
+    border-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-subtle));
+    background: color-mix(in srgb, var(--accent-primary) 5%, var(--bg-surface));
+  }
+}
 .file-action, .library-backup .primary {
   width: 100%; padding: 12px 16px; margin: 16px 0 0;
   border-radius: 24px; min-width: 0;
@@ -260,6 +278,171 @@
   color: var(--accent-primary);
   font-size: 15px;
   font-weight: 600;
+}
+
+/* --- v1.21.1: Aufgeräumte 3-Reiter-Bibliothek --- */
+.library-pieces, .library-exercises {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.library-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.library-add-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.library-add-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  min-width: min(260px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--glass-heading-bg);
+  -webkit-backdrop-filter: var(--glass-blur-sheet);
+  backdrop-filter: var(--glass-blur-sheet);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+.library-add-menu [role="menuitem"] {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  gap: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.library-add-menu [role="menuitem"] svg {
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+@media (hover: hover) {
+  .library-add-menu [role="menuitem"]:hover {
+    background: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .library-add-menu {
+    background: var(--bg-canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .library-add-menu {
+    background: var(--bg-canvas);
+  }
+}
+
+.library-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 18px 16px 14px;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+.library-empty-lead {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.library-start-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+.library-start-list .piece-row {
+  min-height: 54px;
+  padding: 8px 14px;
+  font-size: 16.5px;
+}
+.library-start-list .piece-row:last-child {
+  border-bottom: 0;
+}
+.library-try-link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 4px 6px;
+  gap: 4px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--accent-primary);
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+}
+@media (hover: hover) {
+  .library-try-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.library-exercises .key-choice {
+  margin: 4px 0 8px;
+}
+.example-piece-section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+.example-piece-section h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.example-piece-sub {
+  margin: 4px 0 10px;
+  font-size: 14.5px;
+  color: var(--text-secondary);
+}
+.example-piece-row {
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  padding: 12px 14px;
+}
+.example-piece-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.example-piece-copy strong {
+  font-family: var(--font-editorial);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.example-piece-copy small {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+@media (max-width: 700px) {
+  .library-head { gap: 8px; }
+  .library-head h1 { font-size: clamp(23px, 6.8vw, 30px); }
 }
 
 @media (max-width: 380px) {

@@ -222,8 +222,13 @@ it('öffnet nach vier Schritten ein gespeichertes Blatt und merkt sich den Schl�
   vi.mocked(set).mockImplementation(async(k,v)=>{values.set(k,v)})
   vi.mocked(get).mockImplementation(async k=>values.get(k) as never)
   const user=userEvent.setup()
-  const start=async()=>{
-    await user.click(btn('Neues Blatt'))
+  const start=async(fromMenu=false)=>{
+    if (fromMenu) {
+      await user.click(btn('Lied hinzufügen'))
+      await user.click(screen.getByRole('menuitem',{name:'Neues Blatt'}))
+    } else {
+      await user.click(btn('Neues Blatt'))
+    }
     expect(btn('Weiter').hasAttribute('disabled')).toBe(true)
     await user.type(screen.getByLabelText('Titel'),'Morgenlied')
     await user.click(btn('Weiter'))
@@ -245,7 +250,7 @@ it('öffnet nach vier Schritten ein gespeichertes Blatt und merkt sich den Schl�
   await user.click(btn('Fertig'))
   await screen.findByText('Morgenlied')
   expect(setMany).toHaveBeenCalled()
-  await start()
+  await start(true)
   expect(btn('Bassschlüssel tief').getAttribute('aria-pressed')).toBe('true')
 })
 it('setzt und verschiebt auf Linie und Zwischenraum, hört vor und schaltet H/B samt Vorzeichen um',async()=>{

@@ -122,19 +122,22 @@ interface ScanProps {
   onImport?:()=>void
   open:(piece:Piece)=>Promise<void>
   disabled:boolean
+  dialogOpen?:boolean
+  onDialogOpenChange?:(open:boolean)=>void
 }
 
 export function ScanSheet(props:ScanProps) {
   const action=props.existing?'Seiten ergänzen':'Noten scannen'
-  const trigger=<button className="piece-row" disabled={props.disabled}><ScanLine size={20}/><span>{action}</span><ChevronRight size={18}/></button>
-  if (import.meta.env.PROD) return <BottomSheet title={action} trigger={trigger}>
+  const controlled=props.dialogOpen!==undefined
+  const trigger=controlled?undefined:<button className="piece-row" disabled={props.disabled}><ScanLine size={20}/><span>{action}</span><ChevronRight size={18}/></button>
+  if (import.meta.env.PROD) return <BottomSheet title={action} open={props.dialogOpen} onOpenChange={props.onDialogOpenChange} trigger={trigger}>
     <p>{scanHint}</p>
     {props.onImport && <ScanGuide onImport={props.onImport}/>}
   </BottomSheet>
   return <LocalScan {...props} action={action} trigger={trigger}/>
 }
 
-function LocalScan({open,existing,action,trigger}:ScanProps & {action:string,trigger:React.ReactElement}) {
+function LocalScan({open,existing,action,trigger,dialogOpen,onDialogOpenChange}:ScanProps & {action:string,trigger?:React.ReactElement}) {
   const [pages,setPages] = useState<ScanPage[]>([])
   const [profile,setProfile] = useState<SingingVoice>('bass')
   const [voice,setVoice] = useState<SingingVoice>()
@@ -192,9 +195,15 @@ function LocalScan({open,existing,action,trigger}:ScanProps & {action:string,tri
     })
   }
 
-  return <BottomSheet onOpenChange={visible=>{
+  useEffect(()=>{
+    if (dialogOpen && !existing) void readVoice().then(saved=>setProfile(saved?.voice??'bass')).catch(()=>{})
+    if (dialogOpen===false) request.current?.abort()
+  },[dialogOpen,existing])
+
+  return <BottomSheet open={dialogOpen} onOpenChange={visible=>{
     if (!visible) request.current?.abort()
     else if (!existing) void readVoice().then(saved=>setProfile(saved?.voice??'bass')).catch(()=>{})
+    onDialogOpenChange?.(visible)
   }} title={editing===undefined?action:'Seite '+(editing+1)+' zuschneiden'}
     trigger={trigger}>
     <fieldset className="scan" disabled={!!status}>

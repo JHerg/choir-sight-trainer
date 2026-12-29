@@ -63,6 +63,7 @@ describe('Lokale Einstellungen',()=>{
     vi.mocked(get).mockReturnValueOnce(pending.promise)
     const user=userEvent.setup()
     render(<Library back={vi.fn()}/>)
+    await user.click(screen.getByRole('button',{name:'Übungen'}))
     await user.click(screen.getByText('G-Dur'))
     pending.resolve('F')
     await pending.promise
@@ -139,9 +140,11 @@ describe('Lokale Einstellungen',()=>{
   it('stellt die Bibliotheksfilter wieder her',async()=>{
     const user=userEvent.setup()
     const view=render(<Library back={vi.fn()}/>)
+    await user.click(screen.getByRole('button',{name:'Übungen'}))
     await user.click(await screen.findByText('F-Dur'))
     view.unmount()
     render(<Library back={vi.fn()}/>)
+    await user.click(screen.getByRole('button',{name:'Übungen'}))
     await waitFor(()=>expect(screen.getByText('F-Dur').getAttribute('aria-pressed')).toBe('true'))
   })
   it('verwendet bei alten Partituren den bestehenden IndexedDB-Schlüssel auch bei gleichem Titel',async()=>{
