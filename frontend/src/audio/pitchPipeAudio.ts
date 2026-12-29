@@ -55,15 +55,15 @@ export class PitchPipeAudio {
     }
   }
 
-  private playPipeTone(context: AudioContext, midi: number, duration: number, polyphony: number) {
-    const now = context.currentTime
+  private playPipeTone(context: AudioContext, midi: number, duration: number, polyphony: number, startTime = context.currentTime) {
+    const start = Math.max(context.currentTime, startTime)
     const freq = 440 * 2 ** ((midi - 69) / 12)
     const master = context.createGain()
-    const peak = polyphony > 1 ? 0.13 : 0.2
-    master.gain.setValueAtTime(0.0001, now)
-    master.gain.linearRampToValueAtTime(peak, now + 0.03)
-    master.gain.setValueAtTime(peak * 0.9, now + Math.max(0.08, duration - 0.45))
-    master.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+    const peak = polyphony > 1 ? Math.min(0.14, 0.3 / Math.sqrt(polyphony)) : 0.2
+    master.gain.setValueAtTime(0.0001, start)
+    master.gain.linearRampToValueAtTime(peak, start + 0.03)
+    master.gain.setValueAtTime(peak * 0.9, start + Math.max(0.08, duration - 0.45))
+    master.gain.exponentialRampToValueAtTime(0.0001, start + duration)
     master.connect(context.destination)
 
     // Warm vocal pitch-pipe timbre: clear fundamental + gentle octave & soft fifth overtone.
@@ -73,11 +73,11 @@ export class PitchPipeAudio {
       const osc = context.createOscillator()
       const partGain = context.createGain()
       osc.type = 'sine'
-      osc.frequency.setValueAtTime(freq * mult, now)
-      partGain.gain.setValueAtTime(level, now)
+      osc.frequency.setValueAtTime(freq * mult, start)
+      partGain.gain.setValueAtTime(level, start)
       osc.connect(partGain).connect(master)
-      osc.start(now)
-      osc.stop(now + duration + 0.04)
+      osc.start(start)
+      osc.stop(start + duration + 0.04)
       oscs.push(osc)
     }
 
@@ -90,19 +90,47 @@ export class PitchPipeAudio {
     }
   }
 
-  private triggerSingle(context: AudioContext, midi: number, sound: PitchPipeSound, duration: number, polyphony: number) {
+  private triggerSingle(context: AudioContext, midi: number, sound: PitchPipeSound, duration: number, polyphony: number, startTime = context.currentTime) {
+    const start = Math.max(context.currentTime, startTime)
     if (sound === 'piano') {
       this.preloadPiano(context)
       if (this.pianoReady && this.piano) {
         try {
-          this.piano.start({ note: midi, time: context.currentTime, duration, velocity: polyphony > 1 ? 76 : 84 })
+          this.piano.start({ note: midi, time: start, duration, velocity: polyphony > 1 ? 74 : 84 })
           return
         } catch {
           // Fall back cleanly to the pitch-pipe synthesizer.
         }
       }
     }
-    this.playPipeTone(context, midi, duration, polyphony)
+    this.playPipeTone(context, midi, duration, polyphony, start)
+  }
+
+  // Plays chord tones either simultaneously or fanned from lowest to highest, strictly on AudioContext.currentTime.
+  async playChord(midis: number[], style: 'simultaneous' | 'arpeggio', sound: PitchPipeSound = 'piano'): Promise<number> {
+    if (!midis.length) return 0
+    this.stop()
+    const run = ++this.token
+    const context = this.ensureContext()
+    if (sound === 'piano') this.preloadPiano(context)
+    if (context.state !== 'running') {
+      await context.resume()
+    }
+    if (run !== this.token || context.state !== 'running') return 0
+
+    const stepSec = style === 'simultaneous' ? 0 : 0.22
+    const baseTime = context.currentTime + 0.015
+    const polyphony = midis.length
+    const holdSec = style === 'simultaneous' ? 1.9 : 1.75
+    const totalSec = (polyphony - 1) * stepSec + holdSec
+
+    midis.forEach((midi, i) => {
+      const offset = i * stepSec
+      const duration = Math.max(1.0, totalSec - offset)
+      this.triggerSingle(context, midi, sound, duration, polyphony, baseTime + offset)
+    })
+
+    return Math.round(totalSec * 1000)
   }
 
   // Plays a single tone or broken arpeggio (triad). Returns total playback duration in ms.

@@ -26,11 +26,14 @@ import { ScanReport } from './ScanSheet'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
 import { ScoreView } from './ScoreView'
+import { clampReaderBpm } from '../core/conductorTools'
 import { activeCounts, hasCompoundSixEight } from '../core/counting'
 import { defaultStrictness, type Assessment, type Report, type Strictness } from '../core/scoringEngine'
 import { AssessmentSheet } from './AssessmentSheet'
+import { TapTempoBox } from './ConductorControls'
 import { PitchRibbon, type TracePoint } from './PitchRibbon'
 import type { Piece } from './Library'
+import { useConductorTools } from './useConductorTools'
 import { useScreenWakeLock } from './useScreenWakeLock'
 import './reader.css'
 
@@ -102,6 +105,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
   const global=usePreference(readerStore,readerDefaults)
   const local=usePreference(localStore,pieceDefaults)
   const rating=usePreference(strictnessStore,defaultStrictness)
+  const {enabled:conductorTools}=useConductorTools()
   const [profile,setProfile]=useState<VoiceSettings>()
   const [audition,setAudition] = useState(!!preview)
   const mode = audition ? 'listen' : global.value.mode
@@ -403,6 +407,10 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
       <PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
+        scoreTracks={friction?undefined:score.tracks}
+        currentMeasure={shown?.measure ?? entryPoint}
+        hasSixEight={hasCompoundSixEight(score.bars)}
+        onApplyBpm={nextBpm=>global.change({bpm:clampReaderBpm(nextBpm)})}
         activeTrackLabel={choir?selected.label:undefined}
         availableVerses={availableVerses}
         isSetlistOverride={!!setlist}
@@ -585,10 +593,17 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
             </>}
             {!wait && <div className="tempo-row">
               <span>Tempo</span>
-              <button className="icon-button" aria-label="Langsamer" disabled={bpm<=40} onClick={() => global.change({bpm:bpm-4})}><Minus size={18}/></button>
+              <button className="icon-button" aria-label="Langsamer" disabled={bpm<=40} onClick={() => global.change({bpm:Math.max(40,bpm-4)})}><Minus size={18}/></button>
               <output>{bpm} BPM</output>
-              <button className="icon-button" aria-label="Schneller" disabled={bpm>=160} onClick={() => global.change({bpm:bpm+4})}><Plus size={18}/></button>
+              <button className="icon-button" aria-label="Schneller" disabled={bpm>=160} onClick={() => global.change({bpm:Math.min(160,bpm+4)})}><Plus size={18}/></button>
             </div>}
+            {conductorTools && !wait && !friction && (
+              <TapTempoBox
+                hasSixEight={hasCompoundSixEight(score.bars)}
+                onApplyBpm={nextBpm => global.change({ bpm: clampReaderBpm(nextBpm) })}
+                compact
+              />
+            )}
             {!rhythmOnly && mode!=='listen' && <Switch label="Live-Notensystem" value={live} change={live=>global.change({live})}/>}
             {saveError && <p role="status">Die Auswahl gilt nur für diese Sitzung.</p>}
             <button className="restore-options" onClick={restore}>Standard wiederherstellen</button>

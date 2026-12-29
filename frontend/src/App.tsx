@@ -8,6 +8,7 @@ import { useScreenWakeLock } from './ui/useScreenWakeLock'
 import { useStandLayout } from './ui/useStandLayout'
 import { awakeStore, cachedTheme, themeStore } from './storage/preferences'
 import { usePreference } from './ui/usePreference'
+import { useConductorTools } from './ui/useConductorTools'
 import { usePwaUpdate } from './ui/usePwaUpdate'
 import { UpdateBanner } from './ui/UpdateBanner'
 
@@ -26,6 +27,7 @@ export default function App() {
   const [initialTheme]=useState(cachedTheme)
   const {value:theme,save:setTheme}=usePreference(themeStore,initialTheme)
   const {value:keepAwake,save:setKeepAwake}=usePreference(awakeStore,false)
+  const {enabled:conductorTools,setEnabled:setConductorTools}=useConductorTools()
   const stand = useStandLayout()
   const pwaUpdate = usePwaUpdate()
   const inRoom = page === 'Probenraum'
@@ -80,6 +82,14 @@ export default function App() {
         <span className="switch" />
       </button>
       {unavailable && <p role="status">Das Gerät kann das Display gerade nicht wach halten.</p>}
+      <button type="button" className="wake-row wake-row-rich" role="switch" aria-checked={conductorTools}
+        onClick={() => setConductorTools(!conductorTools)}>
+        <span className="wake-row-copy">
+          <span className="wake-row-title">Chorleitungs-Werkzeuge</span>
+          <span className="wake-row-sub">Zusätzliche Hilfen für die Probenleitung (Stimmumfang, Anfangsakkord, Tempo tippen) – zum normalen Mitsingen nicht nötig.</span>
+        </span>
+        <span className="switch" />
+      </button>
       <button type="button" className="wake-row" onClick={() => { setSettingsOpen(false); setHelpOpen(true) }}>
         <span>Hilfe &amp; Handbuch</span>
         <ChevronRight size={18} aria-hidden="true" />

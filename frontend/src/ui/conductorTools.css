@@ -1,0 +1,367 @@
+/* Opt-in conductor tools: ambitus check, chord audition, and tap-tempo. */
+
+.conductor-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.conductor-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.ambitus-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.ambitus-summary-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ambitus-summary strong {
+  font-size: 16px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ambitus-summary-span {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ambitus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ambitus-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.ambitus-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ambitus-card-head strong {
+  font-size: 16px;
+  color: var(--text-primary);
+}
+.ambitus-range {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ambitus-range small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.ambitus-empty {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.ambitus-guidance {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-left: 3px solid var(--border-subtle);
+}
+.ambitus-guidance[data-status="comfortable"] {
+  border-left-color: var(--feedback-good);
+}
+.ambitus-guidance[data-status="high"],
+.ambitus-guidance[data-status="low"],
+.ambitus-guidance[data-status="wide"] {
+  border-left-color: var(--feedback-warn);
+  color: var(--text-primary);
+}
+
+.ambitus-leaps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ambitus-leaps-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ambitus-leap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ambitus-leap-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 14px;
+  text-align: left;
+  touch-action: manipulation;
+}
+.ambitus-leap-bar {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ambitus-leap-pitches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ambitus-leap-interval {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: right;
+}
+.ambitus-quiet {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* Chord audition & tap-tempo blocks (used in Reader sheet, Mixer, and MusicStand popover) */
+.conductor-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.conductor-box-compact {
+  padding: 8px 10px;
+}
+.conductor-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.conductor-box-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.conductor-bpm-readout {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.conductor-empty,
+.conductor-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.conductor-chord-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.conductor-play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--accent-primary);
+  color: var(--bg-canvas);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.conductor-play-btn.conductor-play-secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+.conductor-play-btn:disabled {
+  opacity: 0.45;
+}
+.conductor-play-btn[data-playing="true"] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+}
+
+.conductor-tone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.conductor-tone-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+  touch-action: manipulation;
+}
+.conductor-tone-chip[data-playing="true"] {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface));
+}
+.conductor-tone-voice {
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+.conductor-tone-pitch {
+  font-weight: 500;
+}
+
+.conductor-tap-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.conductor-tap-btn {
+  flex: 1 1 0%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--accent-primary);
+  color: var(--bg-canvas);
+  font-size: 15px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.conductor-reset-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  touch-action: manipulation;
+}
+.conductor-reset-btn:disabled {
+  opacity: 0.45;
+}
+
+.conductor-apply-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.conductor-apply-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary);
+  color: var(--accent-primary);
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.conductor-apply-btn:disabled {
+  opacity: 0.45;
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+.conductor-applied-note {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--feedback-good);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.conductor-section-label {
+  margin: 8px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.stand-conductor-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .conductor-tap-btn[data-pulse="0"],
+  .conductor-tap-btn[data-pulse="1"] {
+    transition: transform 90ms var(--ease-quiet), filter 120ms ease;
+  }
+  .conductor-tap-btn:active {
+    transform: scale(0.975);
+  }
+}

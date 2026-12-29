@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.24.0',
+    date: 'Dezember 2026',
+    title: 'Optionale Chorleitungs-Werkzeuge (auf Wunsch einschaltbar)',
+    items: [
+      'Neu und optional einschaltbar für die Probenleitung – für normale Chormitglieder ändert sich nichts: In den Einstellungen (oben rechts) lässt sich jetzt der Schalter „Chorleitungs-Werkzeuge“ aktivieren (standardmäßig aus).',
+      'Stimmumfang prüfen (im Stück-Menü „Mehr“): Zeigt je Stimme den tiefsten und höchsten klingenden Ton, die Spannweite, einen unverbindlichen Chor-Richtwert sowie große oder heikle Intervallsprünge mit direktem Sprung zum Takt.',
+      'Anfangsakkord & Tempo tippen (im Stück-Menü „Mehr“, im Mixer und im Notenständer-Menü „Ansicht“): Spielt auf Tipp den ersten klingenden Akkord oder den Akkord des aktuellen Takts zusammen, nacheinander oder stimmweise an und ermittelt das Tempo einfach durch Mit-Tippen.',
+    ],
+  },
+  {
     version: '1.23.1',
     date: 'Dezember 2026',
     title: 'Einfache Notenständer-Anleitung direkt in der App',

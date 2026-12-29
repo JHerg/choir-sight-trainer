@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Bookmark, ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, SkipBack, SkipForward, Sun, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { hasCompoundSixEight, type Bar, type CountMode } from '../core/counting'
-import { readEnsemble } from '../core/musicXmlParser'
+import { readEnsemble, type ChoirTrack } from '../core/musicXmlParser'
 import {
   canUnrollScore,
   countScoreMeasures,
@@ -15,7 +15,9 @@ import {
 import type { ScoreAnnotation } from '../core/types'
 import { formatVerseSummary, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import { standDefaults, standStore } from '../storage/preferences'
+import { ChordAuditionBox, TapTempoBox } from './ConductorControls'
 import { layoutPages, type ScorePage } from './scorePages'
+import { useConductorTools } from './useConductorTools'
 import { usePreference } from './usePreference'
 import { useScreenWakeLock } from './useScreenWakeLock'
 import './musicStand.css'
@@ -86,6 +88,7 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
   const renderRef=useRef<AbortController>(undefined)
   const debounceRef=useRef<number>(undefined)
   const standPref=usePreference(standStore,standDefaults)
+  const {enabled:conductorTools}=useConductorTools()
   const scale=standPref.value.scale
   const largeLyrics=standPref.value.largeLyrics
   const allMeasureNumbers=standPref.value.allMeasureNumbers
@@ -169,6 +172,23 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
     ()=>showCounts ? hasCompoundSixEight(countBars) : (rendered.xml.includes('<beats>6</beats>') && rendered.xml.includes('<beat-type>8</beat-type>')),
     [showCounts,countBars,rendered.xml],
   )
+  const conductorTracks=useMemo<ChoirTrack[]|null>(()=>{
+    if (!conductorTools || !hud || !verseOpen) return null
+    try {
+      const parsed=readEnsemble(sourceXml ?? rendered.xml,{
+        all:true,
+        layout:soLayout,
+        transpose:soTranspose,
+        voice:soVoice,
+        octave:soOctave,
+        scan:soScan,
+        showLyrics:false,
+      })
+      return parsed.tracks
+    } catch {
+      return null
+    }
+  },[conductorTools,hud,verseOpen,sourceXml,rendered.xml,soLayout,soTranspose,soVoice,soOctave,soScan])
   useEffect(()=>{ if (!hud) setVerseOpen(false) },[hud])
   useEffect(()=>{ if (!verseOpen) { setJumpInput(''); setJumpError('') } },[verseOpen])
   const maxMeasure=useMemo(()=>{
@@ -394,10 +414,18 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
           to=event.shiftKey?curIdx-1:curIdx+1
           break
         }
-        case 'ArrowRight': case 'PageDown': to=curIdx+1;break
-        case 'ArrowLeft': case 'PageUp': to=curIdx-1;break
-        case 'Home': to=0;break
-        case 'End': to=curPages.length-1;break
+        case 'ArrowRight': case 'PageDown':
+          if (targetEl?.closest('.stand-verse-popover')) return
+          to=curIdx+1;break
+        case 'ArrowLeft': case 'PageUp':
+          if (targetEl?.closest('.stand-verse-popover')) return
+          to=curIdx-1;break
+        case 'Home':
+          if (targetEl?.closest('.stand-verse-popover')) return
+          to=0;break
+        case 'End':
+          if (targetEl?.closest('.stand-verse-popover')) return
+          to=curPages.length-1;break
         default:return
       }
       if (!curPages.length || to<0 || to>=curPages.length || to===curIdx) return
@@ -604,6 +632,19 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
               </form>
               {jumpError && <p className="stand-jump-error" role="alert">{jumpError}</p>}
             </div>
+            {conductorTools && (
+              <div className="stand-conductor-box stand-popover-sep" role="group" aria-label="Chorleitung">
+                <span className="stand-verse-heading">Chorleitung</span>
+                {conductorTracks && conductorTracks.length > 0 && (
+                  <ChordAuditionBox
+                    tracks={conductorTracks}
+                    currentMeasure={rendered.measureMap ? originalMeasureFromUnrolled(rendered.measureMap, measure) : measure}
+                    compact
+                  />
+                )}
+                <TapTempoBox hasSixEight={hasSixEight} compact />
+              </div>
+            )}
           </div>
         )}
         <div className="stand-bar" data-open={hud}

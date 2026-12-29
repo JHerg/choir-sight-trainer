@@ -1,16 +1,19 @@
 import { useState } from 'react'
-import { Bookmark, Download, Ellipsis, FileAudio, Lock, Maximize, Music, Pencil, Printer, Share2, Stamp, Trash2 } from 'lucide-react'
+import { Activity, Bookmark, Download, Ellipsis, FileAudio, Lock, Maximize, Music, Pencil, Printer, Share2, Stamp, Trash2, Volume2 } from 'lucide-react'
 import { isValidStampId, parseNoteId, stampById } from '../core/annotations'
 import type { LoopRange } from '../core/choirEditor'
+import type { ChoirTrack } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import { editablePiece, ownPiece, type Piece } from '../storage/pieces'
 import { AudioExportForm, type AudioExportConfig } from './AudioExportForm'
 import { BottomSheet } from './BottomSheet'
+import { AmbitusPanel, ChordAuditionBox, TapTempoBox } from './ConductorControls'
 import { ScanSheet } from './ScanSheet'
 import { PrintOptions, type PrintSelection } from './PrintOptions'
 import { ScoreSignatureForm } from './ScoreSignatureForm'
 import { MusicStand, type StandEnsembleOptions, type StandSetlistNav } from './MusicStand'
 import { download, musicFile, shareOrDownload } from './libraryFiles'
+import { useConductorTools } from './useConductorTools'
 import './editor.css'
 
 type Mark = ScoreAnnotation
@@ -36,20 +39,22 @@ function menuMarkLabel(mark: Mark) {
   return mark.label
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,togglePencil,save,jump,disabled,selection,standOptions,xml,tracks,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride,initialStand=false,onStandClose}:Tools & {
-  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean,initialStand?:boolean,onStandClose?:()=>void
+export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,togglePencil,save,jump,disabled,selection,standOptions,xml,tracks,scoreTracks,currentMeasure,hasSixEight,onApplyBpm,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride,initialStand=false,onStandClose}:Tools & {
+  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],scoreTracks?:ChoirTrack[],currentMeasure?:number,hasSixEight?:boolean,onApplyBpm?:(bpm:number)=>void,activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean,initialStand?:boolean,onStandClose?:()=>void
 }) {
+  const {enabled:conductorTools}=useConductorTools()
   const [open,setOpen]=useState(false)
   const [stand,setStand]=useState(initialStand)
   const [printing,setPrinting]=useState(false)
   const [configuring,setConfiguring]=useState(false)
   const [exportingAudio,setExportingAudio]=useState(false)
+  const [conductorView,setConductorView]=useState<'ambitus'|'chord'>()
   const [exportMode,setExportMode]=useState<'share'|'download'>()
   const [error,setError]=useState('')
   const own=ownPiece(piece)
   const editable=editablePiece(piece)
   const shareable=!piece.builtIn
-  function close() {setPrinting(false);setConfiguring(false);setExportingAudio(false);setExportMode(undefined);setError('');setOpen(false)}
+  function close() {setPrinting(false);setConfiguring(false);setExportingAudio(false);setConductorView(undefined);setExportMode(undefined);setError('');setOpen(false)}
   function runExport(mode:'share'|'download',readOnly?:boolean) {
     const file=musicFile(piece,readOnly===undefined?undefined:{readOnly})
     setExportMode(undefined)
@@ -62,7 +67,7 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,
       .then(()=>setOpen(false))
       .catch(()=>setError('Die Datei konnte nicht gespeichert werden.'))
   }
-  const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportingAudio?'Audio exportieren':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
+  const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportingAudio?'Audio exportieren':conductorView==='ambitus'?'Stimmumfang prüfen':conductorView==='chord'?'Anfangsakkord & Tempo':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
   return <>
     {stand && !editing && <MusicStand title={piece.title} xml={xml} sourceXml={piece.xml} standOptions={standOptions} marks={marks} tracks={tracks}
       availableVerses={availableVerses} verses={selection.verses} showLyrics={selection.showLyrics!==false}
@@ -77,6 +82,16 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,
       trackLabel={activeTrackLabel} choir={!!activeTrackLabel} onCancel={()=>setConfiguring(false)}
       onApply={async nextXml=>{await save({...piece,xml:nextXml},marks);close()}}/>:
     exportingAudio && !editing && audioExport?<AudioExportForm config={audioExport} onCancel={()=>setExportingAudio(false)}/>:
+    conductorTools && conductorView==='ambitus' && !editing && scoreTracks?.length?<AmbitusPanel
+      tracks={scoreTracks}
+      onJump={m=>{jump(m);close()}}
+      onBack={()=>setConductorView(undefined)}
+    />:
+    conductorTools && conductorView==='chord' && !editing && scoreTracks?.length?<div className="conductor-sheet">
+      <ChordAuditionBox tracks={scoreTracks} currentMeasure={currentMeasure} onBeforePlay={audioExport?.stopPlayback}/>
+      <TapTempoBox hasSixEight={hasSixEight} onApplyBpm={onApplyBpm}/>
+      <button type="button" className="export-back" onClick={()=>setConductorView(undefined)}>Zurück</button>
+    </div>:
     exportMode?<div className="piece-menu export-choice">
       <p>Wähle die Fassung für die Weitergabe:</p>
       <button className="export-option" onClick={()=>runExport(exportMode,false)}>
@@ -101,6 +116,15 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,
       {!editing && audioExport && <button className="piece-row" onClick={()=>{togglePencil?.(false);setExportingAudio(true)}}>
         <FileAudio size={20}/><span>Audio exportieren</span>
       </button>}
+      {conductorTools && !editing && !!scoreTracks?.length && <>
+        <h3 className="conductor-section-label">Chorleitung</h3>
+        <button className="piece-row" onClick={()=>{togglePencil?.(false);setConductorView('ambitus')}}>
+          <Activity size={20}/><span>Stimmumfang prüfen</span>
+        </button>
+        <button className="piece-row" onClick={()=>{togglePencil?.(false);setConductorView('chord')}}>
+          <Volume2 size={20}/><span>Anfangsakkord &amp; Tempo</span>
+        </button>
+      </>}
       {legacyScan ? <p>Für Korrekturen und weitere Seiten bitte dieses ältere Stück neu scannen. Der Export enthält den ursprünglichen Scan.</p> :
       editable ? <>
         {!editing && togglePencil && <button className="piece-row" aria-pressed={pencilMode} onClick={()=>{togglePencil(!pencilMode);setOpen(false)}}>

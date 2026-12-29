@@ -349,3 +349,15 @@ Nach dem 2. Haus folgen oft noch eine durchkomponierte 3. Strophe und ein Schlus
 | `!` | **Achtung** (heikle Stelle, Sprung oder Vorzeichen) |
 | `*` | **Betonung** (Akzent / wichtige Silbe) |
 | `◎` | **Dirigat** (Blick zur Chorleitung) |
+
+---
+
+## 11. Für Chorleitung (optional)
+
+Standardmäßig bleibt Chorraum für alle Chormitglieder so ruhig und schlicht wie gewohnt. Wenn du eine Probe oder ein Einsingen leitest, kannst du unter **Einstellungen** (Schieberegler-Symbol oben rechts) den optionalen Schalter **Chorleitungs-Werkzeuge** einschalten. Solange er aus ist, siehst du keinerlei zusätzliche Einträge.
+
+Bei eingeschalteten **Chorleitungs-Werkzeugen** stehen drei Hilfen bereit:
+
+- **Stimmumfang prüfen** (in der Partitur unter **Mehr → Chorleitung**): Zeigt für jede Stimme den tiefsten und höchsten klingenden Ton (inkl. aktiver Transposition), die Spannweite, einen unverbindlichen Chor-Richtwert sowie große oder heikle Sprünge (Tritonus und ab kleiner Sexte) mit Taktnummer. Ein Tipp auf einen Sprung springt direkt in den betroffenen Takt.
+- **Anfangsakkord anspielen** (in der Partitur unter **Mehr → Anfangsakkord & Tempo** sowie im Notenständer unter **Ansicht → Chorleitung**): Extrahiert die klingenden Töne am Stückanfang oder im aktuellen Takt (sortiert von tief nach hoch) und spielt auf ausdrücklichen Tipp alle Stimmen zusammen (**Akkord**), aufgefächert von unten nach oben (**Nacheinander**) oder einzeln pro Stimme an.
+- **Tempo tippen** (im Notenständer unter **Ansicht → Chorleitung**, im Stück-Menü **Mehr → Anfangsakkord & Tempo** sowie im **Mixer**): Ein paar Tipps im Puls auf **Tempo tippen** berechnen ein stabiles Tempo (inkl. Hinweis im 6/8-Takt). In der Partituransicht übernimmt **Tempo übernehmen** den Wert direkt fürs Üben.

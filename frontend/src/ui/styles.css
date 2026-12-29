@@ -437,6 +437,25 @@ p {
   text-align: left;
   padding-block: 16px;
 }
+.wake-row-rich {
+  align-items: flex-start;
+  gap: 14px;
+}
+.wake-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.wake-row-title {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.wake-row-sub {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
 
 .switch {
   flex: 0 0 48px;

@@ -114,7 +114,7 @@ function readerSettings(raw:unknown):ReaderSettings {
     hint:option(d.hint,['off','numbers_1_7','solfege_do_re_mi','auto_fade_hints'])??base.hint,
     countMode:option(d.countMode,['off','quarter','eighth'])??base.countMode,
     zoom:number(d.zoom,.75,1.5,.125)??base.zoom,
-    bpm:number(d.bpm,40,160,4)??base.bpm,
+    bpm:number(d.bpm,40,160)??base.bpm,
     target:number(d.target,40,160)??base.target,
     ramp:flag(d.ramp),all:flag(d.all),fade:flag(d.fade),beatVisible:flag(d.beatVisible,true),
     click:flag(d.click,true),subdivision:flag(d.subdivision),accompany:flag(d.accompany),
@@ -222,6 +222,20 @@ export function cachedTheme() {
 }
 export const themeStore=store('choir-theme-v1',value=>option(value,['light','dark'])??cachedTheme())
 export const awakeStore=store('choir-keep-awake-v1',value=>flag(value))
+
+const conductorListeners = new Set<(enabled: boolean) => void>()
+const rawConductorStore = store('choir-conductor-tools-v1', value => flag(value, false))
+export const conductorToolsStore = {
+  read: rawConductorStore.read,
+  async save(enabled: boolean) {
+    for (const listener of conductorListeners) listener(enabled)
+    await rawConductorStore.save(enabled)
+  },
+}
+export function subscribeConductorTools(listener: (enabled: boolean) => void) {
+  conductorListeners.add(listener)
+  return () => { conductorListeners.delete(listener) }
+}
 
 const lastPieceKey='choir-last-piece-v1'
 export function readLastPieceId() {

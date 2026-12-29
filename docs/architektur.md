@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.23.1`)
+# Architektur & Entwicklung (`v1.24.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -27,7 +27,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 | :--- | :--- |
 | **MusicXML, Parser & Editor** | `musicXmlParser.ts`, `editor.ts`, `choirEditor.ts`, `lyricEditor.ts`, `expression.ts`, `beaming.ts`, `scoreSignature.ts`, `scoreAccess.ts`, `annotations.ts`, `scan.ts` |
 | **Strophen, Ausrollen & Mappen** | `verseFilter.ts`, `scoreUnroll.ts`, `setlists.ts`, `setlistTransfer.ts`, `libraryIndex.ts` |
-| **Wiedergabe, Audio-Plan & Theorie** | `performance.ts`, `audioExportPlan.ts`, `counting.ts`, `reading.ts`, `loopController.ts`, `practiceClock.ts`, `drillGenerator.ts`, `theoryHelpers.ts`, `pitchPipe.ts`, `staffPosition.ts` |
+| **Wiedergabe, Audio-Plan & Theorie** | `performance.ts`, `audioExportPlan.ts`, `counting.ts`, `reading.ts`, `loopController.ts`, `practiceClock.ts`, `drillGenerator.ts`, `theoryHelpers.ts`, `pitchPipe.ts`, `staffPosition.ts`, `conductorTools.ts` |
 | **Pitch & Bewertung** | `pitchSmoothing.ts`, `calibration.ts`, `scoringEngine.ts`, `legato.ts`, `vocalTake.ts` |
 | **Hilfe & Typen** | `helpMarkdown.ts`, `types.ts` |
 
@@ -39,7 +39,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 
 ### UI & Storage (`frontend/src/ui/`, `frontend/src/storage/`)
 
-- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `BarClefSheet.tsx` & `BarRangeSheet.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `NewSheet.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx` & `helpImages.ts`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
+- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `ConductorControls.tsx` & `useConductorTools.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `BarClefSheet.tsx` & `BarRangeSheet.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `NewSheet.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx` & `helpImages.ts`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
 - **Storage:** `pieces.ts`, `preferences.ts`, `setlists.ts`, `libraryBackup.ts`, `voiceProfile.ts`, `scoringSettings.ts`.
 
 ---
@@ -65,6 +65,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | IndexedDB | `choir-scoring-strictness-v1` | Bewertungsstrenge (`relaxed` / `choir` / `precise`) |
 | IndexedDB | `choir-theme-v1` | Farbschema (`light` / `dark`) |
 | IndexedDB | `choir-keep-awake-v1` | Wachhalten im Probenraum (`boolean`) |
+| IndexedDB | `choir-conductor-tools-v1` | Opt-in-Schalter „Chorleitungs-Werkzeuge“ (`boolean`, Standard `false`) |
 | `localStorage` | `theme` | Synchroner Cache gegen hellen/dunklen Start-Blitzer |
 | `localStorage` | `choir-last-piece-v1` | Zuletzt geöffnetes Stück für „Weiterüben“ im Probenraum |
 | `localStorage` | `choir-last-setlist-v1` | Zuletzt geöffnete Auftrittsmappe (Fallback für die Startseiten-Auftrittskarte) |
@@ -148,6 +149,6 @@ Im Ordner `frontend/`:
 - **Workflow:** `.github/workflows/deploy-pages.yml` läuft bei jedem Push auf `main` mit Node 24 (`npm ci`, TypeScript, Vitest, Build) und veröffentlicht ausschließlich `frontend/dist/`.
 - **Release-Checkliste:**
   1. `version` in `frontend/package.json` und obersten Eintrag in `frontend/src/ui/whatsNew.ts` synchron halten (wird per `whatsNew.test.tsx` geprüft).
-  2. Nutzer- und Entwickler-Doku (`README.md`, `docs/notenstaender.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md`, `docs/architektur.md`) synchron auf den neuen Stand (`v1.23.1`) bringen (fließt direkt in die Offline-In-App-Hilfe ein).
+  2. Nutzer- und Entwickler-Doku (`README.md`, `docs/notenstaender.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md`, `docs/architektur.md`) synchron auf den neuen Stand (`v1.24.0`) bringen (fließt direkt in die Offline-In-App-Hilfe ein).
   3. Core-Reinheit (`frontend/src/core/`) und `0` `as any` / `@ts-ignore` / `@ts-expect-error` sicherstellen.
   4. `npm test` und `npm run build` grün, danach sauberer Commit & Push auf `origin/main`.
