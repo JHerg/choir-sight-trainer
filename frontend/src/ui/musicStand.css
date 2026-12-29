@@ -219,6 +219,10 @@
   bottom: calc(80px + var(--safe-bottom));
   width: max-content;
   max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right));
+  max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -230,6 +234,14 @@
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+.stand-counting-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stand-count-detail {
+  padding-top: 4px;
 }
 .stand-verse-row {
   display: flex;
@@ -327,9 +339,11 @@
   .music-stand:has(.stand-hint) .stand-page { bottom: 132px; }
   .stand-verse-popover {
     bottom: calc(122px + var(--safe-bottom));
+    max-height: calc(100dvh - 178px - var(--safe-top) - var(--safe-bottom));
   }
   .music-stand:has(.stand-setlist) .stand-verse-popover {
     bottom: calc(170px + var(--safe-bottom));
+    max-height: calc(100dvh - 226px - var(--safe-top) - var(--safe-bottom));
   }
   .stand-verse-row {
     justify-content: center;

@@ -50,7 +50,7 @@ In jeder geöffneten Partitur hast du alle wichtigen Wege sofort griffbereit:
 
 - **Üben (Partituransicht):** Wähle **Im Takt** (das Klavier spielt ohne Mikrofon vor) oder **Warten** (der Marker wartet auf deinen gesungenen Ton). Über **Mixer** stellst du deine Stimme lauter, wählst einen Takt-Bereich oder verlangsamst das Tempo.
 - **Bleistift & Stempel:** Tippe oben rechts auf **Mehr → Bleistift & Stempel** (bzw. **Bleistift & Lesezeichen**), tippe auf eine Note und setze Chor-Stempel (`↑`, `↓`, `V`, `—`, `//`, `!`, `*`, `◎`) oder eine kurze Notiz. Alles erscheint automatisch im Notenständer und beim Drucken.
-- **Notenständer (Probe & Auftritt):** Tippe oben rechts auf **Mehr → Notenständer**.
+- **Notenständer (Probe & Auftritt):** Tippe oben rechts auf **Mehr → Notenständer** (über **Ansicht** in der Leiste passen Notengröße, Liedtext sowie optionale Taktnummern & Zählzeiten — auch im `6/8`-Takt — mit einem Tipp).
 
 ![Die drei Tipp-Zonen im Notenständer: linker Rand zurück, Mitte Leiste, rechter Rand weiter](./bilder/schema-notenstaender-zonen.svg)
 *Einfach merken: links und rechts am Rand blätterst du, ein Tipp in die Mitte zeigt oder versteckt die Steuerleiste.*

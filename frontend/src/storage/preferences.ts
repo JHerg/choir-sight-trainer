@@ -49,11 +49,15 @@ export interface PieceSettings {
   record:boolean
 }
 
+export type StandCountGranularity = 'coarse'|'all'
 export interface StandSettings {
   scale:number
   hintSeen:boolean
   unrollVerses:boolean
   largeLyrics:boolean
+  allMeasureNumbers:boolean
+  showCounts:boolean
+  countGranularity:StandCountGranularity
 }
 
 export type PrintSize = 'compact'|'normal'|'large'|'xlarge'
@@ -77,7 +81,10 @@ export const practiceDefaults:PracticeSettings={
 export const pitchPipeDefaults:PitchPipeSettings={
   mode:'single', sound:'piano',
 }
-export const standDefaults:StandSettings={scale:100,hintSeen:false,unrollVerses:false,largeLyrics:false}
+export const standDefaults:StandSettings={
+  scale:100,hintSeen:false,unrollVerses:false,largeLyrics:false,
+  allMeasureNumbers:false,showCounts:false,countGranularity:'coarse',
+}
 export const printDefaults:PrintSettings={size:'normal',orientation:'portrait',unrollVerses:false}
 
 function fields(data:unknown):Record<string,unknown> {
@@ -141,6 +148,9 @@ function standSettings(raw:unknown):StandSettings {
     hintSeen:flag(d.hintSeen,false),
     unrollVerses:flag(d.unrollVerses,false),
     largeLyrics:flag(d.largeLyrics,false),
+    allMeasureNumbers:flag(d.allMeasureNumbers,false),
+    showCounts:flag(d.showCounts,false),
+    countGranularity:option(d.countGranularity,['coarse','all'])??standDefaults.countGranularity,
   }
 }
 

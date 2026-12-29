@@ -3,7 +3,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import type { ClefTrainingMode, SingingOctaveMode, TargetNote, VoiceTrack, ClefType } from './types'
 import type { SingingVoice } from './pitchSmoothing'
 import type { HintMode } from './reading'
-import type { Bar } from './counting'
+import type { Bar, TimeSignature } from './counting'
 import { filterPartMeasures, listScoreVerses, normalizeVerses } from './verseFilter'
 
 export const maxScoreBytes = 5 * 1024 * 1024
@@ -196,6 +196,7 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
   }
   const effectiveOctave = hasMidScoreClefChange ? 'strict' : settings.octave
   let divisions = 1, position = 0, cursor = 0, tonic = 0, fifths = 0, lower = false, clefShift = 0
+  let timeSig: TimeSignature = { beats: 4, beatType: 4 }
   let voice = ''
   let openEnding: 1 | 2 | undefined
   const activeSlurs = new Set<string>()
@@ -206,7 +207,7 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
     if (backup >= 0) measure.splice(backup)
     if (settings.layout) lower = arrange(measure,index,settings.layout)
     const start=position
-    const barInfo: Bar = { start:start/rate, beats:0, entries:[], staff:settings.layout==='combined_grand_staff' && lower ? 1 : 0 }
+    const barInfo: Bar = { start:start/rate, beats:0, entries:[], staff:settings.layout==='combined_grand_staff' && lower ? 1 : 0, time: { ...timeSig } }
     const enteringEnding = openEnding
     const visible: Element[] = []
     let directions:Element[]=[]
@@ -222,6 +223,16 @@ export function readMusicXml(source: string, settings: Settings = {}, allowRests
         }
         if (text(attributes,'divisions')) divisions = Number(text(attributes,'divisions'))
         if (!Number.isFinite(divisions) || divisions <= 0) throw Error(invalid)
+        const timeEl = children(attributes,'time')
+        if (timeEl.length) {
+          const rawBeats = text(timeEl,'beats')
+          const num = rawBeats ? rawBeats.split('+').reduce((sum, part) => sum + Number(part), 0) : Number.NaN
+          const den = Number(text(timeEl,'beat-type'))
+          if (Number.isInteger(num) && num > 0 && Number.isInteger(den) && den > 0) {
+            timeSig = { beats: num, beatType: den }
+            barInfo.time = { ...timeSig }
+          }
+        }
         const writtenClef = children(attributes,'clef')
         const sign = text(writtenClef,'sign')
         if (!settings.layout && sign) {

@@ -385,7 +385,7 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       close(true)
     } catch(e) {warn(e instanceof Error?e.message:'Speichern fehlgeschlagen.'); wait(false)}
   }
-  const undoButton=<button disabled={!history.current.length} onClick={undo}><Undo2 size={17}/>Rückgängig</button>
+  const canUndo = draft !== undefined || history.current.length > 0
   return <main className="reader composer" ref={editor} aria-label="Noten bearbeiten">
     <div className="bar-head">
       <button aria-label="Schließen" disabled={busy} onClick={()=>{
@@ -400,6 +400,18 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
       <button aria-label={last?'Takt hinzufügen':'Nächster Takt'} disabled={busy||(last&&!canAppend)} onClick={()=>navigate(1)}>
         {last&&canAppend?<Plus size={22}/>:<ArrowRight size={20}/>}
       </button>
+      {editing && (
+        <button
+          type="button"
+          className="bar-undo"
+          aria-label="Rückgängig"
+          title="Rückgängig"
+          disabled={busy || !canUndo}
+          onClick={undo}
+        >
+          <Undo2 size={19}/>
+        </button>
+      )}
       {editable && !choir && notes && <label className="bar-menu" title="Takt"><Ellipsis size={19}/>
         <select aria-label="Takt" value="" disabled={busy} onChange={e=>{
           const action=e.target.value
@@ -557,11 +569,10 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             }))}>Triole</button>
             <button disabled={!item||!room||!!group} onClick={()=>insert(index+1,pitch??null)}><Plus size={17}/>Einfügen</button>
             <button disabled={!item} onClick={()=>update({remove:true})}><Delete size={17}/>Löschen</button>
-            {undoButton}
           </div>
         </div>}
         {tab==='Vortrag' && editable && <ExpressionPanel key={track+':'+measure+':'+index}
-          signs={signs} at={cursor} pitched={!!pitch} undo={undoButton}
+          signs={signs} at={cursor} pitched={!!pitch}
           apply={(kind,target)=>{
             const addingSamePitchSlur=kind==='slur' && !signs.slur && (target??1)===1 && signs.samePitchNext
             if (change(()=>({xml:changeExpression(xml,cursor,kind,target)})) && addingSamePitchSlur) {
@@ -571,10 +582,10 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
         {textMode && (current?<LyricPanel input={input} verse={state.verse} verses={verses}
           position={track+':'+measure+':'+current.at.index} value={word} present={!!current.syllable}
           previous={position>0} next={position<entries.length-1}
-          change={v=>{notify('');type(v)}} move={move} copy={choir?copyText:undefined} canUndo={draft!==undefined||!!history.current.length} undo={undo}
+          change={v=>{notify('');type(v)}} move={move} copy={choir?copyText:undefined}
           choose={verse=>textChange({verse,added:verses.includes(verse)?state.added:[...state.added,verse]})}
           clear={()=>textChange({verse:'1',added:state.added.filter(v=>v!==state.verse)},undefined,undefined,true)}/>
-          :<div className="empty-lyrics">{undoButton}</div>)}
+          :null)}
         {tab==='Notizen' && <div className="bar-rows bar-notes">
           <input aria-label="Text der Markierung" placeholder="Refrain, leiser singen …" enterKeyHint="done"
             onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
@@ -584,7 +595,6 @@ export function BarEditor({at,loop,piece,tracks,marks,editing,edit,save,close,sh
             <button onClick={()=>annotate('bookmark')}><Bookmark size={16}/>Lesezeichen</button>
           </div>
           <div className="bar-note-actions">
-            {undoButton}
             <button aria-label="Taktnotiz löschen" disabled={!hasBarNote} onClick={removeBarNotes}>
               <Trash2 size={17}/>Notiz löschen
             </button>

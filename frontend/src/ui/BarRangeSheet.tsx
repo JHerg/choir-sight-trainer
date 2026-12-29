@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { copyBarRange, pasteBarRange } from '../core/choirEditor'
+import { useMemo, useState } from 'react'
+import { copyBarRange, inspectBarRangeContent, pasteBarRange } from '../core/choirEditor'
 
 export interface BarRangeApplyResult {
   xml: string
@@ -31,7 +31,7 @@ export function BarRangeSheet({ xml, track, trackLabel, choir, measure, barCount
   const [fromRaw, setFromRaw] = useState(String(measure))
   const [toRaw, setToRaw] = useState(String(measure))
   const [targetRaw, setTargetRaw] = useState(String(measure))
-  const [mode, setMode] = useState<'overwrite' | 'insert_after'>('insert_after')
+  const [userMode, setUserMode] = useState<'overwrite' | 'insert_after' | null>(null)
   const [withoutLyrics, setWithoutLyrics] = useState(false)
   const [error, setError] = useState('')
 
@@ -51,14 +51,28 @@ export function BarRangeSheet({ xml, track, trackLabel, choir, measure, barCount
   }
 
   const count = validationError ? 0 : to - from + 1
-  const rangeLabel = from === to ? `Takt ${from}` : `Takte ${from}–${to}`
-  const countLabel = count === 1 ? '1 Takt' : `${count} Takte`
-  const extendsEnd = !validationError && mode === 'overwrite' && target + count - 1 > barCount
+  const targetContent = useMemo(() => {
+    if (validationError || count <= 0) return { hasNotesOrLyrics: false, occupiedMeasures: [] as number[] }
+    return inspectBarRangeContent(xml, track, target, Math.min(barCount, target + count - 1))
+  }, [xml, track, target, count, barCount, validationError])
+
+  const autoMode: 'overwrite' | 'insert_after' = targetContent.hasNotesOrLyrics ? 'insert_after' : 'overwrite'
+  const mode: 'overwrite' | 'insert_after' = userMode ?? autoMode
+
+  const endTarget = target + count - 1
+  const extendsEnd = !validationError && mode === 'overwrite' && endTarget > barCount
+  const totalAfter = validationError
+    ? barCount
+    : mode === 'insert_after'
+      ? barCount + count
+      : Math.max(barCount, endTarget)
+  const targetRangeLabel = count === 1 ? `Takt ${target}` : `Takte ${target}–${endTarget}`
   const previewText = validationError
     ? ''
     : mode === 'insert_after'
-      ? `${countLabel} (${rangeLabel}) nach Takt ${target} neu einfügen`
-      : `${countLabel} (${rangeLabel}) ab Takt ${target} überschreiben`
+      ? `Fügt ab Takt ${target + 1} neu ein (Gesamt: ${totalAfter} Takte)`
+      : `Überschreibt ${targetRangeLabel}` + (extendsEnd ? ` (Gesamt: ${totalAfter} Takte)` : '')
+  const overwriteWarning = !validationError && mode === 'overwrite' && targetContent.hasNotesOrLyrics
 
   function submit() {
     if (validationError) return
@@ -111,7 +125,7 @@ export function BarRangeSheet({ xml, track, trackLabel, choir, measure, barCount
           <button
             type="button"
             aria-pressed={mode === 'insert_after'}
-            onClick={() => { setMode('insert_after'); setError('') }}
+            onClick={() => { setUserMode('insert_after'); setError('') }}
           >
             <span>Nach Takt {Number.isInteger(target) ? target : '…'} neu einfügen</span>
             <small>schiebt Folgetakte weiter</small>
@@ -119,7 +133,7 @@ export function BarRangeSheet({ xml, track, trackLabel, choir, measure, barCount
           <button
             type="button"
             aria-pressed={mode === 'overwrite'}
-            onClick={() => { setMode('overwrite'); setError('') }}
+            onClick={() => { setUserMode('overwrite'); setError('') }}
           >
             <span>Ab Takt {Number.isInteger(target) ? target : '…'} überschreiben</span>
             <small>ersetzt bestehende Takte</small>
@@ -152,11 +166,16 @@ export function BarRangeSheet({ xml, track, trackLabel, choir, measure, barCount
       </button>
 
       {previewText && (
-        <p className="range-preview-box" role="status">
+        <div className="range-preview-box" role="status">
           <strong>{previewText}</strong>
           {withoutLyrics ? ' · ohne Liedtext' : ''}
           {choir && (mode === 'insert_after' || extendsEnd) ? ' · andere Stimmen erhalten Ganztaktpausen.' : ''}
-        </p>
+          {overwriteWarning && (
+            <span className="range-preview-warn">
+              Achtung: Mindestens ein Takt enthält bereits Noten oder Text.
+            </span>
+          )}
+        </div>
       )}
 
       {(validationError || error) && (

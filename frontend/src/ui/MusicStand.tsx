@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, SkipBack, SkipForward, Sun, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { hasCompoundSixEight, type Bar, type CountMode } from '../core/counting'
 import { readEnsemble } from '../core/musicXmlParser'
 import {
   canUnrollScore,
@@ -73,10 +74,18 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
   const standPref=usePreference(standStore,standDefaults)
   const scale=standPref.value.scale
   const largeLyrics=standPref.value.largeLyrics
+  const allMeasureNumbers=standPref.value.allMeasureNumbers
+  const showCounts=standPref.value.showCounts
+  const countGranularity=standPref.value.countGranularity
+  const countMode:CountMode=showCounts?(countGranularity==='all'?'eighth':'quarter'):'off'
   const scaleRef=useRef(scale)
   scaleRef.current=scale
   const largeLyricsRef=useRef(largeLyrics)
   largeLyricsRef.current=largeLyrics
+  const allMeasureNumbersRef=useRef(allMeasureNumbers)
+  allMeasureNumbersRef.current=allMeasureNumbers
+  const countModeRef=useRef(countMode)
+  countModeRef.current=countMode
   const [pages,setPages]=useState<ScorePage[]>([])
   const [failed,setFailed]=useState(false)
   const [hud,setHud]=useState(false)
@@ -101,10 +110,10 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
   const soHints=standOptions?.hints
   const soScan=standOptions?.scan
   const rendered=useMemo(()=>{
-    if (!unrollActive || !sourceXml) return {xml,marks,measureMap:undefined as number[]|undefined}
+    if (!unrollActive || !sourceXml) return {xml,marks,measureMap:undefined as number[]|undefined,bars:undefined as Bar[]|undefined}
     try {
       const res=unrollScoreXml(sourceXml,canFilterVerses?activeVerses:null)
-      if (!res.unrolled) return {xml,marks,measureMap:undefined as number[]|undefined}
+      if (!res.unrolled) return {xml,marks,measureMap:undefined as number[]|undefined,bars:undefined as Bar[]|undefined}
       const ensemble=readEnsemble(res.xml,{
         active:soActive,
         all:soAll,
@@ -121,11 +130,28 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
         xml:ensemble.xml,
         marks:mapAnnotationsToUnrolled(marks,res.measureMap),
         measureMap:res.measureMap,
+        bars:ensemble.bars,
       }
     } catch {
-      return {xml,marks,measureMap:undefined as number[]|undefined}
+      return {xml,marks,measureMap:undefined as number[]|undefined,bars:undefined as Bar[]|undefined}
     }
   },[unrollActive,sourceXml,canFilterVerses,activeVerses,soActive,soAll,soLayout,soTranspose,soVoice,soOctave,soHints,soScan,showLyrics,xml,marks])
+  const countBars=useMemo<Bar[]>(()=>{
+    if (!showCounts) return []
+    if (rendered.bars) return rendered.bars.map(b=>({...b,staff:0}))
+    try {
+      const parsed=readEnsemble(rendered.xml,{all:tracks.length>1,showLyrics:false})
+      return parsed.bars.map(b=>({...b,staff:0}))
+    } catch {
+      return []
+    }
+  },[showCounts,rendered.bars,rendered.xml,tracks.length])
+  const countBarsRef=useRef(countBars)
+  countBarsRef.current=countBars
+  const hasSixEight=useMemo(
+    ()=>showCounts ? hasCompoundSixEight(countBars) : (rendered.xml.includes('<beats>6</beats>') && rendered.xml.includes('<beat-type>8</beat-type>')),
+    [showCounts,countBars,rendered.xml],
+  )
   useEffect(()=>{ if (!hud) setVerseOpen(false) },[hud])
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
@@ -191,7 +217,15 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
     }
   },[])
 
-  const runLayout=useCallback((width:number,height:number,nextScale:number,nextLargeLyrics:boolean)=>{
+  const runLayout=useCallback((
+    width:number,
+    height:number,
+    nextScale:number,
+    nextLargeLyrics:boolean,
+    nextAllMeasureNumbers:boolean,
+    nextCountMode:CountMode,
+    nextCountBars:Bar[],
+  )=>{
     const host=work.current
     if (!host || !width || !height) return
     renderRef.current?.abort()
@@ -205,7 +239,12 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
     const baseZoom=Math.min(1.35,Math.max(minZoom,width/810),height/(125*tracks.length))
     const zoom=Math.min(2.0,Math.max(.45,Number((baseZoom*nextScale/100).toFixed(3))))
     setFailed(false)
-    void layoutPages(host,rendered.xml,{width,height,zoom,ink,ensemble:tracks.length>1,compact,largeLyrics:nextLargeLyrics,annotations:{marks:rendered.marks,tracks}},signal)
+    const counts=nextCountMode!=='off' && nextCountBars.length ? {mode:nextCountMode,bars:nextCountBars} : undefined
+    void layoutPages(host,rendered.xml,{
+      width,height,zoom,ink,ensemble:tracks.length>1,compact,
+      largeLyrics:nextLargeLyrics,allMeasureNumbers:nextAllMeasureNumbers,counts,
+      annotations:{marks:rendered.marks,tracks},
+    },signal)
       .then(nextPages=>{if (!signal.aborted) setPages(nextPages)})
       .catch(()=>{if (!signal.aborted) {setFailed(true);setHud(true)}})
   },[rendered.xml,rendered.marks,tracks])
@@ -220,7 +259,7 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
         window.clearTimeout(debounceRef.current)
         debounceRef.current=undefined
       }
-      runLayout(width,height,scaleRef.current,largeLyricsRef.current)
+      runLayout(width,height,scaleRef.current,largeLyricsRef.current,allMeasureNumbersRef.current,countModeRef.current,countBarsRef.current)
     })
     observer.observe(frame.current!)
     return ()=>{
@@ -230,19 +269,25 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
     }
   },[runLayout])
 
-  const appliedRef=useRef({scale,largeLyrics})
+  const appliedRef=useRef({scale,largeLyrics,allMeasureNumbers,countMode,countBars})
   useEffect(()=>{
-    if (appliedRef.current.scale===scale && appliedRef.current.largeLyrics===largeLyrics) return
-    appliedRef.current={scale,largeLyrics}
+    if (
+      appliedRef.current.scale===scale &&
+      appliedRef.current.largeLyrics===largeLyrics &&
+      appliedRef.current.allMeasureNumbers===allMeasureNumbers &&
+      appliedRef.current.countMode===countMode &&
+      appliedRef.current.countBars===countBars
+    ) return
+    appliedRef.current={scale,largeLyrics,allMeasureNumbers,countMode,countBars}
     const vp=viewportRef.current
     if (!vp) return
     if (debounceRef.current!==undefined) window.clearTimeout(debounceRef.current)
     renderRef.current?.abort()
     debounceRef.current=window.setTimeout(()=>{
       debounceRef.current=undefined
-      runLayout(vp.width,vp.height,scale,largeLyrics)
+      runLayout(vp.width,vp.height,scale,largeLyrics,allMeasureNumbers,countMode,countBars)
     },50)
-  },[scale,largeLyrics,runLayout])
+  },[scale,largeLyrics,allMeasureNumbers,countMode,countBars,runLayout])
 
   useLayoutEffect(()=>{
     if (current) paper.current!.replaceChildren(current.svg)
@@ -333,7 +378,7 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
   const sizePreset=activeSizePreset(scale)
   const hasLyricsInScore=showLyrics && rendered.xml.includes('<lyric')
   const popoverBtnText=canFilterVerses?formatVerseSummary(activeVerses):canVoltaUnroll?'1./2.':'Ansicht'
-  const popoverActive=activeVerses!==null || unrollActive || scale!==100 || (hasLyricsInScore && largeLyrics)
+  const popoverActive=activeVerses!==null || unrollActive || scale!==100 || (hasLyricsInScore && largeLyrics) || allMeasureNumbers || showCounts
 
   return <Dialog.Root open>
     <Dialog.Portal>
@@ -389,6 +434,39 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
                 </div>
               </div>
             )}
+            <div className="stand-counting-box stand-popover-sep">
+              <button type="button" className="stand-unroll-row" role="switch"
+                aria-checked={allMeasureNumbers}
+                onClick={()=>{dismissHint();standPref.change({allMeasureNumbers:!allMeasureNumbers})}}>
+                <span>Taktnummern</span>
+                <span className="switch"/>
+              </button>
+              <button type="button" className="stand-unroll-row" role="switch"
+                aria-checked={showCounts}
+                onClick={()=>{dismissHint();standPref.change({showCounts:!showCounts})}}>
+                <span>Zählzeiten</span>
+                <span className="switch"/>
+              </button>
+              {showCounts && (
+                <div className="stand-count-detail">
+                  <div className="stand-verse-row">
+                    <span className="stand-verse-heading">
+                      Zählung{hasSixEight ? ' · 6/8: 2er-Puls / 1–6' : ''}
+                    </span>
+                    <div className="verse-pills" role="group" aria-label="Zählzeiten-Auflösung">
+                      <button type="button" aria-pressed={countGranularity==='coarse'}
+                        onClick={()=>{dismissHint();standPref.change({countGranularity:'coarse'})}}>
+                        Grob
+                      </button>
+                      <button type="button" aria-pressed={countGranularity==='all'}
+                        onClick={()=>{dismissHint();standPref.change({countGranularity:'all'})}}>
+                        Alle
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
             {canFilterVerses && availableVerses && onChangeVerses && (
               <div className="stand-verse-row stand-popover-sep">
                 <span className="stand-verse-heading">

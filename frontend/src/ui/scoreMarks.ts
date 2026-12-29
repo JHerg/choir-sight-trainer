@@ -12,13 +12,32 @@ export function markFirstMeasureNumber(host:HTMLElement, color:string) {
   const first=host.querySelector<SVGGElement>('#osmd-m0-0')
   const stave=first?.querySelector<SVGGraphicsElement>('.vf-stave')?.getBBox()
   if (!first || !stave) return
+  const svgOwner=first.ownerSVGElement
+  // Match OSMD's own rendered measure-number typography (upright serif, same size) so 1 matches 2, 3, 4, 5.
+  let refText:SVGTextElement|undefined
+  if (svgOwner) {
+    for (const el of svgOwner.querySelectorAll<SVGTextElement>('text')) {
+      if (el.closest('.vf-stavenote, .vf-stave, .osmd-lyrics, .pencil-mark, .count-label')) continue
+      const txt=(el.textContent??'').trim()
+      if (!/^\d+$/.test(txt)) continue
+      const b=el.getBBox()
+      // Avoid duplicating if OSMD already drew measure number 1 above measure 0.
+      if (txt==='1' && Math.abs(b.x-stave.x)<28 && b.y<stave.y && b.y>stave.y-40) return
+      if (!refText && Number(txt)>=2 && b.height>6 && b.height<22) refText=el
+    }
+  }
   const label=document.createElementNS('http://www.w3.org/2000/svg','text')
   label.setAttribute('class','measure-number-1')
   label.setAttribute('x',String(stave.x+2))
   label.setAttribute('y',String(stave.y-10))
   label.setAttribute('fill',color)
-  label.setAttribute('font-size','13')
-  label.setAttribute('font-style','italic')
+  label.setAttribute('font-size',refText?.getAttribute('font-size')||'13')
+  const refFamily=refText?.getAttribute('font-family')
+  if (refFamily) label.setAttribute('font-family',refFamily)
+  const refWeight=refText?.getAttribute('font-weight')
+  if (refWeight) label.setAttribute('font-weight',refWeight)
+  const refStyle=refText?.getAttribute('font-style')
+  if (refStyle && refStyle!=='normal') label.setAttribute('font-style',refStyle)
   label.textContent='1'
   first.append(label)
 }
@@ -76,6 +95,17 @@ export function markScore(host: HTMLElement, bars: Bar[], counts: CountMode, rep
     })
   }
   const results = new Map(report?.notes.map(note => [note.noteId,note.status]))
+  interface PendingCountBar {
+    top: SVGGraphicsElement
+    stave: DOMRect
+    anchors: Array<{ beat: number; x: number }>
+    grid: ReturnType<typeof countGrid>
+    sysKey: string
+  }
+  const pendingCounts: PendingCountBar[] = []
+  const systemCountY = new Map<string, number>()
+  const svgKeyMap = new Map<SVGSVGElement, number>()
+
   bars.forEach((bar,index) => {
     const group = host.querySelector<SVGGElement>('#osmd-m'+index+'-'+bar.staff)
     if (!group) return
@@ -93,14 +123,54 @@ export function markScore(host: HTMLElement, bars: Bar[], counts: CountMode, rep
       return {beat,x:box ? box.x+box.width/2 : 0}
     })
     if (!anchors.length || counts==='off') return
+    // Skip collapsed multi-measure rests so the large rest counter (e.g. "6") stays completely unobstructed.
+    const isMultiMeasureRest =
+      !!group.querySelector('.vf-multimeasurerest, .vf-multirest') ||
+      (symbols.length === 0 && index + 1 < bars.length && !host.querySelector('#osmd-m'+(index+1)+'-0'))
+    if (isMultiMeasureRest) return
     const top = host.querySelector<SVGGraphicsElement>('#osmd-m'+index+'-0')
     const stave = top?.querySelector<SVGGraphicsElement>('.vf-stave')?.getBBox()
     if (!stave || !top) return
     const end = stave.x + stave.width - 6
-    const y = Math.min(stave.y-24,...Array.from(top.querySelectorAll<SVGGraphicsElement>('.vf-note'),n=>n.getBBox().y-8))
+    let y = Math.min(stave.y-24,...Array.from(top.querySelectorAll<SVGGraphicsElement>('.vf-note'),n=>n.getBBox().y-8))
+    // Keep count labels above Volta brackets, tuplets, and measure numbers in this bar.
+    top.querySelectorAll<SVGGraphicsElement>('.vf-volta, .vf-tuplet, .measure-number-1').forEach(el => {
+      const b = el.getBBox()
+      if (b.height > 0 && b.y < stave.y) y = Math.min(y, b.y - 7)
+    })
+    const svgOwner = top.ownerSVGElement
+    if (svgOwner) {
+      svgOwner.querySelectorAll<SVGGraphicsElement>('.vf-volta, text').forEach(el => {
+        if (el.closest('.vf-stavenote, .vf-stave, .osmd-lyrics, .pencil-mark, .count-label')) return
+        if (el.classList.contains('count-label') || el.classList.contains('pencil-mark')) return
+        const b = el.getBBox()
+        if (b.width <= 0 || b.height <= 0 || b.height > 44) return
+        if (b.x + b.width >= stave.x - 4 && b.x <= stave.x + stave.width + 4 && b.y + b.height <= stave.y + 2 && b.y >= stave.y - 54) {
+          y = Math.min(y, b.y - 6)
+        }
+      })
+    }
     // Interpolate inside held notes and rests, keeping every actual onset at its printed position.
     anchors.push({beat:bar.beats,x:end})
-    const grid = countGrid([{start:0,beats:bar.beats}],counts)
+    const grid = countGrid([{start:0,beats:bar.beats,time:bar.time}],counts)
+    let pageId = 0
+    if (svgOwner) {
+      const existing = svgKeyMap.get(svgOwner)
+      if (existing !== undefined) pageId = existing
+      else {
+        pageId = svgKeyMap.size + 1
+        svgKeyMap.set(svgOwner, pageId)
+      }
+    }
+    const sysKey = pageId + ':' + Math.round(stave.y / 16)
+    systemCountY.set(sysKey, Math.min(systemCountY.get(sysKey) ?? Infinity, y))
+    pendingCounts.push({ top, stave, anchors, grid, sysKey })
+  })
+
+  // Render every system's count labels on one shared calm horizontal baseline.
+  for (const { top, stave, anchors, grid, sysKey } of pendingCounts) {
+    const end = stave.x + stave.width - 6
+    const y = systemCountY.get(sysKey) ?? (stave.y - 24)
     let segment = 0, previous = stave.x
     grid.forEach((pulse,i) => {
       while (anchors[segment+1]!.beat <= pulse.beat) segment++
@@ -114,12 +184,13 @@ export function markScore(host: HTMLElement, bars: Bar[], counts: CountMode, rep
       label.setAttribute('x',String(x))
       label.setAttribute('y',String(y))
       label.setAttribute('text-anchor','middle')
+      label.setAttribute('font-size','12')
       label.setAttribute('font-weight',pulse.accent?'700':'400')
       label.setAttribute('fill',pulse.accent?'var(--accent-primary)':'var(--text-secondary)')
       label.textContent = pulse.label
       top.appendChild(label)
     })
-  })
+  }
 }
 
 export interface PencilRenderOptions {
@@ -149,12 +220,13 @@ export function markPencil(
     let list = svgObstacles.get(svgEl)
     if (!list) {
       list = []
-      // Collect boxed rehearsal marks (e.g. "1. Strophe") or overhead labels (inside or outside measures).
+      // Collect boxed rehearsal marks (e.g. "1. Strophe"), count labels, or overhead labels.
       svgEl.querySelectorAll<SVGGraphicsElement>('rect, text').forEach(el => {
-        if (el.closest('.vf-stavenote, .vf-stave, .osmd-lyrics, .pencil-mark, .edit-area, .pencil-focus, .scan-mark, .count-label')) return
-        if (el.classList.contains('pencil-mark') || el.classList.contains('edit-area') || el.classList.contains('pencil-focus') || el.classList.contains('measure-number-1') || el.classList.contains('count-label')) return
+        if (el.closest('.vf-stavenote, .vf-stave, .osmd-lyrics, .pencil-mark, .edit-area, .pencil-focus, .scan-mark')) return
+        if (el.classList.contains('pencil-mark') || el.classList.contains('edit-area') || el.classList.contains('pencil-focus') || el.classList.contains('measure-number-1')) return
         const b = el.getBBox()
-        if (b.width > 14 && b.height > 8 && b.width < 260 && b.height < 48) {
+        const isCount = el.classList.contains('count-label')
+        if ((isCount && b.width > 2 && b.height > 4) || (b.width > 14 && b.height > 8 && b.width < 260 && b.height < 48)) {
           list!.push(b)
         }
       })

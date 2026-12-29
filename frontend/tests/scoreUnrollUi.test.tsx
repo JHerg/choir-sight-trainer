@@ -85,7 +85,15 @@ describe('Getrennte Persistenz für Strophen-Ausrollen (choir-stand-v1 vs. choir
     // Legacy-Einträge ohne unrollVerses -> Default false
     db.set('choir-stand-v1', { scale: 110, hintSeen: true })
     db.set('choir-print-v1', { size: 'compact', orientation: 'portrait' })
-    expect(await standStore.read()).toEqual({ scale: 110, hintSeen: true, unrollVerses: false, largeLyrics: false })
+    expect(await standStore.read()).toEqual({
+      scale: 110,
+      hintSeen: true,
+      unrollVerses: false,
+      largeLyrics: false,
+      allMeasureNumbers: false,
+      showCounts: false,
+      countGranularity: 'coarse',
+    })
     expect(await printStore.read()).toEqual({ size: 'compact', orientation: 'portrait', unrollVerses: false })
 
     // Stand einschalten lässt Print unberührt

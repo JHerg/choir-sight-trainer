@@ -7,6 +7,16 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.22.0',
+    date: 'Dezember 2026',
+    title: 'Optionale Zählhilfe am Notenpult & klarerer Editor',
+    items: [
+      'Im Notenständer kannst du unter „Ansicht“ jetzt auf Wunsch alle Taktnummern und ruhige Zählzeiten (wahlweise „Grob“ oder „Alle“) einblenden – beide sind standardmäßig aus, bleiben auf deinem Gerät gespeichert und zählen auch im 6/8-Takt musikalisch richtig (2er-Puls oder 1–6).',
+      'Beim Kopieren ganzer Taktbereiche im Editor erkennt Chorraum leere Zieltakte automatisch als „Überschreiben“, respektiert deine manuelle Moduswahl und zeigt vor dem Einfügen eine eindeutige Vorschau samt Hinweis, falls ein Zieltakt schon Noten enthält.',
+      'Rückgängig sitzt im Fokus-Editor jetzt direkt gut erreichbar oben in der Kopfzeile neben der Taktanzeige statt versteckt ganz unten.',
+    ],
+  },
+  {
     version: '1.21.1',
     date: 'Dezember 2026',
     title: 'Aufgeräumte Bibliothek in drei klaren Reitern',

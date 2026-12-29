@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.21.1`)
+# Architektur & Entwicklung (`v1.22.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -55,7 +55,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | IndexedDB | `choir-piece-v1:<id>` | Stück-Einstellungen (`trackId`, `voice`, `custom`-Mix, `from`, `to`, `loop`, `verses`, `transpose`, `record`) |
 | IndexedDB | `choir-setlists-v1` | Auftrittsmappen (`Setlist[]`, verknüpft über `pieceId` + `verses?: number[] \| null`, optionales ISO-Datum `date?: YYYY-MM-DD`) |
 | IndexedDB | `choir-reader-v1` | Globale Lese-/Übe-Einstellungen (`mode`, `zoom`, `bpm`, `all`, `showLyrics`, `hint`, `countMode`, `click`, `ribbon`, `live` …) |
-| IndexedDB | `choir-stand-v1` | Notenständer-Einstellungen (`scale: 70–160`, `hintSeen`, `unrollVerses`, `largeLyrics`) |
+| IndexedDB | `choir-stand-v1` | Notenständer-Einstellungen (`scale: 70–160`, `hintSeen`, `unrollVerses`, `largeLyrics`, `allMeasureNumbers`, `showCounts`, `countGranularity: 'coarse' \| 'all'`) |
 | IndexedDB | `choir-print-v1` | Druck-Einstellungen (`size`, `orientation`, `unrollVerses`) |
 | IndexedDB | `choir-pitch-pipe-v1` | Anstimmen-Einstellungen (`clef`, `midi`, `mode`, `sound`) |
 | IndexedDB | `choir-practice-v1` | Einsingen-Einstellungen (`mode`, `key`, `bpm`, `prelude`, `click`, `subdivision`) |

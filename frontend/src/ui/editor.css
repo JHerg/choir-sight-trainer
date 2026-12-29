@@ -134,6 +134,11 @@
   font-size: 14px; color: var(--text-secondary); text-align: left; line-height: 1.4;
 }
 .range-preview-box strong { color: var(--text-primary); font-weight: 600; }
+.range-preview-warn {
+  display: block; margin-top: 6px; padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--feedback-warn); font-weight: 600; font-size: 13.5px;
+}
 .wizard-options.meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .meters button { font: 24px var(--font-editorial); }
 .key-preview { height: min(134px, 25dvh); justify-self: center; color: var(--accent-primary); }
@@ -166,6 +171,11 @@
   position: relative; font-weight: 600;
 }
 .bar-menu { background: var(--bg-surface); color: var(--text-secondary); }
+.bar-undo {
+  flex: 0 0 44px; height: 44px; border-radius: 50%;
+  background: var(--bg-surface); color: var(--text-primary);
+}
+.bar-undo:disabled { color: var(--text-secondary); }
 .voice-strip button[aria-pressed=true] { color: var(--bg-canvas); background: var(--accent-primary); }
 .voice-strip select, .bar-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .voice-strip label:focus-within, .bar-menu:focus-within { outline: 2px solid var(--accent-primary); outline-offset: -3px; }
@@ -233,7 +243,7 @@
   text-align: center; text-wrap: balance;
 }
 .bar-rows .bar-pitch { grid-template-columns: minmax(44px,1fr) minmax(72px,1.7fr) repeat(4, minmax(44px,1fr)); }
-.bar-rows .bar-actions { grid-template-columns: .8fr 1fr 1fr 1.2fr; }
+.bar-rows .bar-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .bar-actions button[aria-pressed=true]:disabled { opacity: 1; }
 @media (max-width: 425px) {
   .bar-actions button svg, .bar-note-actions button svg { display: none; }
@@ -267,11 +277,11 @@
   .focus-stage { padding-inline: 6px; }
 }
 @media (max-width: 440px) {
-  .bar-head:has(.bar-menu) { gap: 2px; }
-  .bar-head:has(.bar-menu) > div { min-width: 84px; }
-  .bar-head:has(.bar-menu) h1 { font-size: 21px; }
-  .bar-head:has(.bar-menu) span { font-size: 12px; }
-  .bar-head:has(.bar-menu) .bar-save { padding-inline: 10px; }
+  .bar-head:has(.bar-menu), .bar-head:has(.bar-undo) { gap: 2px; padding-inline: 4px; }
+  .bar-head:has(.bar-menu) > div, .bar-head:has(.bar-undo) > div { min-width: 72px; }
+  .bar-head:has(.bar-menu) h1, .bar-head:has(.bar-undo) h1 { font-size: 19px; line-height: 1.15; }
+  .bar-head:has(.bar-menu) span, .bar-head:has(.bar-undo) span { font-size: 11.5px; }
+  .bar-head:has(.bar-menu) .bar-save, .bar-head:has(.bar-undo) .bar-save { padding-inline: 10px; font-size: 14px; }
 }
 @media (max-width: 359px) {
   .bar-dock { padding-inline: 4px; }

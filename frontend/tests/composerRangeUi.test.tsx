@@ -129,7 +129,7 @@ describe('BarEditor: Schlüsselwechsel ab Takt X, Takt-Bereich & Lazy barPreview
     await user.type(fromInput, '1')
     expect(toInput.value).toBe('2')
     await user.click(screen.getByRole('switch', { name: 'Ohne Liedtext kopieren' }))
-    expect(screen.getByRole('status').textContent).toContain('2 Takte (Takte 1–2) nach Takt 2 neu einfügen')
+    expect(screen.getByRole('status').textContent).toContain('Fügt ab Takt 3 neu ein (Gesamt: 6 Takte)')
     await user.click(screen.getByRole('button', { name: 'Einfügen' }))
 
     // Erst jetzt Takt vorhören klicken -> barPreviewPlan wird genau 1x lazy aufgerufen!

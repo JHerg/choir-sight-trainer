@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { dynamics, type expressionAt, type Dynamic, type Expression } from '../core/expression'
 import type { Selection } from '../core/editor'
 
@@ -7,10 +7,9 @@ interface Props {
   at:Selection
   pitched:boolean
   apply:(kind:Expression,target?:number)=>void
-  undo:ReactNode
 }
 
-export function ExpressionPanel({signs,at,pitched,apply,undo}:Props) {
+export function ExpressionPanel({signs,at,pitched,apply}:Props) {
   const [target,setTarget]=useState(1)
   const end=signs.wedge?signs.end:signs.slur?signs.slurEnd:target
   const hintText=signs.ending1MissingRepeat
@@ -68,6 +67,5 @@ export function ExpressionPanel({signs,at,pitched,apply,undo}:Props) {
           <option value={i+1} key={label}>{i?label:'Folgenote'}</option>)}
       </select>
     </div>
-    {undo}
   </div>
 }

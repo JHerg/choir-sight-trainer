@@ -862,3 +862,47 @@ export function clearBarNoteMarks(marks:ScoreAnnotation[],track:string,measure:n
 }
 
 export const clearBarBreathMarks=clearBarNoteMarks
+
+/**
+ * Inspects whether any measure in [from..to] (1-based, inclusive) for the given track
+ * already contains sounding notes or lyrics (ignoring auto-generated fill rests and empty rests).
+ */
+export function inspectBarRangeContent(
+  xml: string,
+  track: string,
+  from: number,
+  to: number,
+): { hasNotesOrLyrics: boolean; occupiedMeasures: number[] } {
+  const occupiedMeasures: number[] = []
+  try {
+    const root = parse(xml)
+    const score = children(root, 'score-partwise')
+    const lane = lanes(score, track).find(l => l.id === track)
+    if (!lane) return { hasNotesOrLyrics: false, occupiedMeasures }
+    const parts = score.filter(n => n.part)
+    const part = parts[lane.partIndex]
+    if (!part) return { hasNotesOrLyrics: false, occupiedMeasures }
+    const bars = measures(part)
+    const start = Math.max(1, Math.floor(from))
+    const end = Math.min(bars.length, Math.floor(to))
+    for (let m = start; m <= end; m++) {
+      const row = children([bars[m - 1]!], 'measure')
+      let occupied = false
+      for (const node of row) {
+        if (!node.note || automaticRest(node)) continue
+        const body = children([node], 'note')
+        const v = text(body, 'voice') || '1'
+        const s = text(body, 'staff') || '1'
+        if (v !== lane.voice || s !== lane.staff) continue
+        if (body.some(c => c.pitch || c.lyric)) {
+          occupied = true
+          break
+        }
+      }
+      if (occupied) occupiedMeasures.push(m)
+    }
+  } catch {
+    return { hasNotesOrLyrics: false, occupiedMeasures: [] }
+  }
+  return { hasNotesOrLyrics: occupiedMeasures.length > 0, occupiedMeasures }
+}

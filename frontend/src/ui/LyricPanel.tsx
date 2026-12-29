@@ -1,5 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react'
-import { ArrowLeft, ArrowRight, Copy, Delete, KeyboardOff, Plus, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Copy, Delete, KeyboardOff, Plus } from 'lucide-react'
 import type { Delimiter } from '../core/lyricEditor'
 
 interface Props {
@@ -11,17 +11,15 @@ interface Props {
   present:boolean
   previous:boolean
   next:boolean
-  canUndo:boolean
   change:(value:string)=>void
   move:(direction:number,delimiter?:Delimiter,value?:string)=>void
   choose:(verse:string)=>void
   clear:()=>void
-  undo:()=>void
   copy?:()=>void
 }
 
-export function LyricPanel({input,verse,verses,position,value,present,previous,next,canUndo,
-  change,move,choose,clear,undo,copy}:Props) {
+export function LyricPanel({input,verse,verses,position,value,present,previous,next,
+  change,move,choose,clear,copy}:Props) {
   useLayoutEffect(()=>{
     // Keep the same input mounted across bar changes, also on iOS.
     if (input.current===document.activeElement) input.current?.select()
@@ -78,7 +76,6 @@ export function LyricPanel({input,verse,verses,position,value,present,previous,n
       <button aria-label="Weiter" disabled={!next} onClick={()=>move(1)}><span>Weiter</span><ArrowRight size={17}/></button>
       <button aria-label="Silbe löschen" disabled={!present&&!value} onClick={()=>move(0,undefined,'')}><Delete size={18}/><span>Silbe löschen</span></button>
       {copy && <button title="Text auf alle Stimmen kopieren" aria-label="Text auf alle Stimmen kopieren" onClick={copy}><Copy size={17}/><span>Kopieren</span></button>}
-      <button aria-label="Rückgängig" disabled={!canUndo} onClick={undo}><Undo2 size={18}/><span>Rückgängig</span></button>
     </div>
     <button className="keyboard-close" aria-label="Tastatur schließen" onClick={()=>input.current?.blur()}><KeyboardOff size={20}/></button>
   </div>

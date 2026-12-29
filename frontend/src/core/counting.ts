@@ -1,5 +1,9 @@
 export type CountMode = 'off' | 'quarter' | 'eighth'
 export type VoltaNumber = 1 | 2
+export interface TimeSignature {
+  beats: number
+  beatType: number
+}
 export interface BarEnding {
   number: VoltaNumber
   start?: boolean
@@ -13,6 +17,7 @@ export interface Bar {
   complexEnding?:boolean
   pauses?:{at:number,extra:number}[]
   writtenBeats?:number
+  time?:TimeSignature
   start: number
   beats: number
   entries: { beat: number, id: string }[]
@@ -24,13 +29,58 @@ export function activeCounts(mode: CountMode, fade: boolean, run: number) {
   return fade && run > 1 ? 'off' : mode
 }
 
-export function countGrid(bars: Pick<Bar,'start'|'beats'|'pauses'|'writtenBeats'>[], mode: CountMode) {
+export function hasCompoundSixEight(bars: readonly Pick<Bar, 'time'>[]): boolean {
+  return bars.some(bar => bar.time?.beats === 6 && bar.time?.beatType === 8)
+}
+
+export function countGrid(bars: Pick<Bar,'start'|'beats'|'pauses'|'writtenBeats'|'time'>[], mode: CountMode) {
   const pulses: Pulse[] = []
   if (mode === 'off') return pulses
   for (const bar of bars) {
-    for (let b = 0; b < (bar.writtenBeats??bar.beats) - 1e-6; b += mode === 'eighth' ? 0.5 : 1) {
-      const delay=bar.pauses?.reduce((sum,h)=>sum+(h.at<=b+1e-7?h.extra:0),0)??0
-      pulses.push({ beat:bar.start + b + delay, label:Number.isInteger(b) ? String(b+1) : '+', accent:b===0 })
+    const limit = bar.writtenBeats ?? bar.beats
+    if (!(limit > 1e-6)) continue
+    const num = bar.time?.beats ?? 4
+    const den = bar.time?.beatType ?? 4
+    const compoundEighth = den === 8 && num >= 3 && num % 3 === 0
+    const isEighthDen = den === 8
+    const isHalfDen = den === 2
+
+    let step: number
+    let labelAt: (idx: number) => string
+    if (compoundEighth) {
+      if (mode === 'quarter') {
+        step = 1.5
+        labelAt = idx => String(idx + 1)
+      } else {
+        step = 0.5
+        labelAt = idx => String(idx + 1)
+      }
+    } else if (isEighthDen) {
+      step = 0.5
+      labelAt = idx => String(idx + 1)
+    } else if (isHalfDen) {
+      if (mode === 'quarter') {
+        step = 2
+        labelAt = idx => String(idx + 1)
+      } else {
+        step = 1
+        labelAt = idx => (idx % 2 === 0 ? String(idx / 2 + 1) : '+')
+      }
+    } else {
+      if (mode === 'quarter') {
+        step = 1
+        labelAt = idx => String(idx + 1)
+      } else {
+        step = 0.5
+        labelAt = idx => (idx % 2 === 0 ? String(idx / 2 + 1) : '+')
+      }
+    }
+
+    for (let idx = 0; ; idx++) {
+      const b = idx * step
+      if (b >= limit - 1e-6) break
+      const delay = bar.pauses?.reduce((sum, h) => sum + (h.at <= b + 1e-7 ? h.extra : 0), 0) ?? 0
+      pulses.push({ beat: bar.start + b + delay, label: labelAt(idx), accent: idx === 0 })
     }
   }
   return pulses
