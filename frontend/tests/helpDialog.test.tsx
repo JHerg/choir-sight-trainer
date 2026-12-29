@@ -14,8 +14,8 @@ afterEach(() => {
   cleanup()
 })
 
-describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
-  it('öffnet Hilfe aus der Fußzeile, wechselt per Querverweis ins Handbuch, nutzt das Kapitelverzeichnis und schließt per Escape', async () => {
+describe('In-App-Hilfe (Notenständer, Schnelleinstieg & Handbuch)', () => {
+  it('öffnet Hilfe standardmäßig mit Notenständer-Anleitung, wechselt zu Schnelleinstieg & Handbuch, nutzt das Kapitelverzeichnis und schließt per Escape', async () => {
     const user = userEvent.setup()
     const scrollIntoView = vi.fn()
     HTMLElement.prototype.scrollIntoView = scrollIntoView
@@ -28,22 +28,28 @@ describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
     const initialPrint = screen.getByRole('button', { name: 'Drucken oder als PDF sichern' })
     expect((initialPrint as HTMLButtonElement).disabled).toBe(true)
 
-    // Schnelleinstieg geladen inkl. Bildern, Bildunterschriften und Tipp-Kasten
-    expect(await screen.findByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Schnelleinstieg' }).getAttribute('aria-pressed')).toBe('true')
-    const quickFigures = document.querySelectorAll('.help-figure')
-    expect(quickFigures.length).toBeGreaterThanOrEqual(4)
-    const firstImg = quickFigures[0]?.querySelector('img')
+    // Einfache Anleitung „Notenständer & Auftritt“ ist als erster Eintrag sofort offen
+    expect(await screen.findByRole('heading', { level: 1, name: /Notenständer & Auftritt/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Notenständer' }).getAttribute('aria-pressed')).toBe('true')
+    const standFigures = document.querySelectorAll('.help-figure')
+    expect(standFigures.length).toBeGreaterThanOrEqual(8)
+    const firstImg = standFigures[0]?.querySelector('img')
     expect(firstImg?.getAttribute('loading')).toBe('lazy')
     expect(firstImg?.getAttribute('decoding')).toBe('async')
-    expect(quickFigures[0]?.querySelector('figcaption')?.textContent?.trim().length).toBeGreaterThan(10)
+    expect(standFigures[0]?.querySelector('figcaption')?.textContent?.trim().length).toBeGreaterThan(10)
     expect(document.querySelector('blockquote[data-tone="tip"]')).toBeTruthy()
+
+    // Wechsel zum Schnelleinstieg
+    await user.click(screen.getByRole('button', { name: 'Schnelleinstieg' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Schnelleinstieg' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelectorAll('.help-figure').length).toBeGreaterThanOrEqual(4)
 
     // Querverweis "./handbuch.md" schaltet direkt auf den Handbuch-Tab um
     await user.click(screen.getByRole('button', { name: /ausführlichen Handbuch/i }))
     expect(await screen.findByRole('heading', { level: 1, name: /Das Handbuch/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Handbuch' }).getAttribute('aria-pressed')).toBe('true')
-    expect(document.querySelectorAll('.help-figure').length).toBeGreaterThanOrEqual(7)
+    expect(document.querySelectorAll('.help-figure').length).toBeGreaterThanOrEqual(14)
     expect(document.querySelector('blockquote[data-tone="warn"]')).toBeTruthy()
 
     // Aufklappbares Kapitelverzeichnis öffnen und zu Kapitel 9 & 10 springen -> schließt <details> wieder
@@ -73,13 +79,13 @@ describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
     expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: /Hilfe & Handbuch/i }))
-    expect(await screen.findByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: /Notenständer & Auftritt/i })).toBeTruthy()
     // Einstellungen-Sheet wurde vorher sauber geschlossen
     expect(screen.queryByRole('heading', { name: 'Einstellungen' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Hilfe schließen' }))
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeNull()
+      expect(screen.queryByRole('heading', { level: 1, name: /Notenständer & Auftritt/i })).toBeNull()
     })
   })
 
@@ -99,14 +105,14 @@ describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
 
     const view = render(<VoiceCheck openLibrary={vi.fn()} alreadyAwake={false} />)
     await user.click(screen.getByRole('button', { name: 'Hilfe und Handbuch öffnen' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /Schnelleinstieg/i })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: /Notenständer & Auftritt/i })).toBeTruthy()
 
     const printBtn = screen.getByRole('button', { name: 'Drucken oder als PDF sichern' })
     expect((printBtn as HTMLButtonElement).disabled).toBe(false)
 
     // Lazy images start as lazy -> become eager when print is triggered
     const imgs = [...document.querySelectorAll<HTMLImageElement>('.help-article img')]
-    expect(imgs.length).toBeGreaterThanOrEqual(4)
+    expect(imgs.length).toBeGreaterThanOrEqual(8)
     for (const img of imgs) {
       Object.defineProperty(img, 'complete', { value: true, configurable: true })
       Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true })
@@ -116,7 +122,7 @@ describe('In-App-Hilfe (Schnelleinstieg & Handbuch)', () => {
     await user.click(printBtn)
     await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
     expect(seenPrintMode).toBe('help')
-    expect(seenTitle).toBe('Chorraum – Schnelleinstieg')
+    expect(seenTitle).toBe('Chorraum – Notenständer & Auftritt')
     expect(imgs.every(img => img.loading === 'eager')).toBe(true)
 
     // afterprint restores data-print-mode & document.title cleanly

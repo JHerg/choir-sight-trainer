@@ -3,13 +3,15 @@
 Willkommen in **Chorraum** – deinem ruhigen Probenraum und digitalen Notenpult.  
 Du brauchst **kein Benutzerkonto**, alle Noten und Einstellungen bleiben **ausschließlich auf deinem Gerät**, und nach dem ersten Öffnen funktioniert alles **auch ohne Internet**. Probier einfach in Ruhe aus – du kannst nichts kaputtmachen.
 
+> **Tipp:** Du möchtest einfach nur beim Auftritt mitsingen, groß lesen und sicher umblättern? Dann lies am besten unsere besonders einfache, ruhige Schritt-für-Schritt-Anleitung [Notenständer & Auftritt](./notenstaender.md) (in der App-Hilfe ganz links im ersten Reiter **Notenständer**).
+
 ---
 
 ## Was möchtest du tun?
 
-- **Einfach kurz ausprobieren:** Starte direkt auf der Startseite *Abend am Fluss* über **Üben** (mehr dazu in [Partitur & Üben](./handbuch.md#3-partitur-ueben)).
-- **Eine geteilte Chormappe öffnen:** Lade die `.chorraum-mappe.json`-Datei unter **Bibliothek → Auftritte** (mehr dazu in [Auftrittsmappen](./handbuch.md#2-bibliothek-auftrittsmappen)). Sobald eine Mappe da ist, startet sie auf der Startseite mit einem Tipp über **Direkt zum Notenständer**.
-- **Am Tablet oder Handy blättern:** Öffne in jedem Stück **Mehr → Notenständer** (mehr dazu in [Notenständer](./handbuch.md#4-notenstaender-probe-auftritt)).
+- **Direkt beim Auftritt lesen & blättern:** Folge der einfachen Anleitung [Notenständer & Auftritt](./notenstaender.md) – oder starte auf der Startseite mit einem Tipp auf **Direkt zum Notenständer**.
+- **Eine geteilte Chormappe öffnen:** Lade die Auftritts-Datei (`.chorraum-mappe.json`) unter **Bibliothek → Auftritte → Mappe importieren**. Vor dem Speichern zeigt Chorraum eine klare Vorschau mit Titel, Datum und Liedliste (mehr dazu in [Auftrittsmappen](./handbuch.md#2-bibliothek-auftrittsmappen)).
+- **Einfach kurz ausprobieren:** Starte direkt auf der Startseite *Abend am Fluss* über **Üben** oder wechsle unter **Bibliothek → Übungen** zum vierstimmigen Beispielstück (mehr dazu in [Partitur & Üben](./handbuch.md#3-partitur-ueben)).
 - **Schnell einen Ton vorgeben oder einsingen:** Nutze auf der Startseite **Anstimmen**, **Einsingen** oder **Ton prüfen** (mehr dazu in [Probenraum & Werkzeuge](./handbuch.md#1-probenraum-werkzeuge)).
 - **Ein eigenes Chorstück direkt abtippen:** Folge Schritt für Schritt dem [Praxis-Rezept im Handbuch](./handbuch.md#9-praxis-rezept-ein-mehrseitiges-chorstueck-direkt-in-chorraum-abtippen).
 
@@ -17,46 +19,49 @@ Du brauchst **kein Benutzerkonto**, alle Noten und Einstellungen bleiben **aussc
 
 ## In 3 Minuten startklar
 
-### 1. App öffnen & auf den Home-Bildschirm legen
+### 1. App öffnen & auf den Startbildschirm legen
 
-Öffne [https://jherg.github.io/choir-sight-trainer/](https://jherg.github.io/choir-sight-trainer/) im Browser. Damit Chorraum wie eine eigene App startet (ohne Browser-Leiste und jederzeit offline):
+Öffne [https://jherg.github.io/choir-sight-trainer/](https://jherg.github.io/choir-sight-trainer/) im Browser. Damit Chorraum wie eine eigene App startet (ohne Adresszeile und jederzeit offline):
 
 - **iPhone & iPad (Safari):** Tippe auf das **Teilen-Symbol** → **Zum Home-Bildschirm** → **Hinzufügen**.
 - **Android (Chrome):** Tippe oben rechts auf **⋮** → **App installieren** (oder **Zum Startbildschirm hinzufügen**).
 
-> **Tipp:** Öffne die App einmal kurz mit Internetverbindung. Danach stehen alle Klänge, Übungen, deine Noten und sogar diese Hilfe auch ohne Netz im Probenraum bereit. Über das **Drucken-Symbol oben rechts** in der Hilfe kannst du diesen Schnelleinstieg jederzeit als PDF sichern und in deiner Chorgruppe teilen.
+> **Tipp:** Öffne die App einmal kurz mit Internetverbindung. Danach stehen alle Klänge, Übungen, deine Noten und diese Hilfe auch ohne Netz im Probenraum bereit. Über das **Drucken-Symbol oben rechts** in der Hilfe kannst du jede Anleitung direkt als PDF sichern und in deiner Chorgruppe teilen.
 
-### 2. Deine Stimmlage einstellen
+### 2. Stimmlage einstellen & direkt starten
 
-Tippe im **Probenraum** oben rechts neben *„Dein Probenraum“* auf deine Stimmlage (z. B. **Bass ▾**) und wähle **Bass**, **Tenor**, **Alt** oder **Sopran**. Starttöne, Schlüssel und Stimm-Erkennung passen sich automatisch daran an.
+Tippe im **Probenraum** oben neben *„Dein Probenraum“* auf deine Stimmlage (z. B. **Bass ▾**) und wähle **Bass**, **Tenor**, **Alt** oder **Sopran**. Sobald eine Auftrittsmappe vorhanden ist, führt der große Knopf **Direkt zum Notenständer** (**①**) mit einem einzigen Tipp direkt zu Lied 1.
 
-![Startseite Dein Probenraum mit Stimmlage, Weiterüben und den drei Werkzeugen](./bilder/probenraum.webp)
-*Dein Probenraum: Oben wählst du deine Stimmlage, darunter warten dein aktuelles Stück und die drei Werkzeuge Anstimmen, Einsingen und Ton prüfen.*
+![Startseite Dein Probenraum mit Stimmlage, Auftrittskarte Direkt zum Notenständer und den drei Werkzeugen](./bilder/probenraum.webp)
+*Dein Probenraum: Ganz oben startet ① **Direkt zum Notenständer** deinen nächsten Auftritt, ② **Alle Lieder & Auftritte** öffnet deine Bibliothek, und unten warten die drei Werkzeuge Anstimmen, Einsingen und Ton prüfen.*
 
-### 3. Erstes Stück oder geteilte Chormappe öffnen
+### 3. Lieder, Auftritte & Übungen in der Bibliothek
 
-Tippe unten (auf dem Tablet oben) auf **Bibliothek** (mit den drei Reitern **Lieder**, **Auftritte** und **Übungen**):
+Tippe auf **Bibliothek** mit ihren drei klaren Reitern **Lieder**, **Auftritte** und **Übungen** (oben rechts steht überall **Sicherung** bereit):
 
-- **Sofort ausprobieren:** Wechsle auf **Übungen** und tippe unter *Beispielstück* auf **Abend am Fluss** – oder starte das Stück direkt im Probenraum über **Üben**.
-- **Geteilte Chormappe öffnen (`.chorraum-mappe.json`):** Hat deine Chorleitung eine Mappe per Messenger, Mail oder AirDrop geschickt, speichere die Datei auf deinem Gerät, wechsle in der Bibliothek auf **Auftritte → Mappe importieren** und wähle sie aus. Alle Stücke, Reihenfolge, Auftrittsdatum und gewählten Strophen sind sofort da.
-- **Eigenes Lied anlegen oder importieren:** Tippe unter **Lieder** auf **+ Lied hinzufügen** für **Neues Blatt** (einstimmig inkl. `Violinschlüssel 8↓` oder SATB, frei wählbare Taktzahl), **Noten scannen**, **Noten im Netz suchen** oder **Datei importieren**.
+- **Auftritte:** Kommende Auftritte stehen ganz oben, jeweils mit eigenem **Notenständer**-Knopf (**①**) auf der Karte und in der geöffneten Mappe. Über **Mappe importieren** (**②**) übernimmst du eine geteilte Auftritts-Datei erst nach ruhiger Vorschau.
+- **Lieder:** Deine eigenen Lieder stehen alphabetisch sortiert mit Suchfeld, großem **`A–Z`**-Raster und **+ Lied hinzufügen** (**Neues Blatt**, **Noten scannen**, **Noten im Netz suchen**, **Datei importieren**).
+- **Übungen:** 18 kurze Übungen nach Tonart sowie ganz unten das vierstimmige Beispielstück **Abend am Fluss**.
+
+![Reiter Auftritte mit kommenden und vergangenen Auftritten, direktem Notenständer-Knopf, Mappe importieren und Sicherung](./bilder/auftritte-uebersicht.webp)
+*In der Bibliothek unter **Auftritte**: ① öffnet die Mappe direkt im Notenständer, ② lädt eine geteilte Auftritts-Datei und ③ sichert deine gesamte Bibliothek.*
 
 ### 4. Üben oder am Notenpult blättern
 
 In jeder geöffneten Partitur hast du alle wichtigen Wege sofort griffbereit:
 
 ![Partituransicht von Abend am Fluss mit Warten, Im Takt, Singen und Mixer](./bilder/partitur-ueben.webp)
-*Die Partituransicht: Unten wählst du zwischen Warten (folgt deiner Stimme) und Im Takt (spielt ohne Mikrofon vor) oder öffnest den Stimmen-Mixer.*
+*Die Partituransicht: Unten wählst du zwischen **Warten** (folgt deiner Stimme) und **Im Takt** (spielt ohne Mikrofon vor) oder öffnest den **Mixer** (mit einheitlichen Zählzeiten Aus / Grob / Alle).*
 
 - **Üben (Partituransicht):** Wähle **Im Takt** (das Klavier spielt ohne Mikrofon vor) oder **Warten** (der Marker wartet auf deinen gesungenen Ton). Über **Mixer** stellst du deine Stimme lauter, wählst einen Takt-Bereich oder verlangsamst das Tempo.
 - **Bleistift & Stempel:** Tippe oben rechts auf **Mehr → Bleistift & Stempel** (bzw. **Bleistift & Lesezeichen**), tippe auf eine Note und setze Chor-Stempel (`↑`, `↓`, `V`, `—`, `//`, `!`, `*`, `◎`) oder eine kurze Notiz. Alles erscheint automatisch im Notenständer und beim Drucken.
-- **Notenständer (Probe & Auftritt):** Tippe oben rechts auf **Mehr → Notenständer** (über **Ansicht** in der Leiste passen Notengröße, Liedtext sowie optionale Taktnummern & Zählzeiten — auch im `6/8`-Takt — mit einem Tipp).
+- **Notenständer (Probe & Auftritt):** Öffne den Notenständer direkt von der Startseite, von einer Auftrittskarte oder über **Mehr → Notenständer**. Über **Ansicht** (bzw. **Alle**) passen Notengröße (**Normal / Groß / Sehr groß**), **Liedtext: Groß**, **Taktnummern**, **Zählzeiten**, **Strophen hintereinander** und der direkte Sprung **Zu Takt / Lesezeichen** mit einem Tipp.
 
 ![Die drei Tipp-Zonen im Notenständer: linker Rand zurück, Mitte Leiste, rechter Rand weiter](./bilder/schema-notenstaender-zonen.svg)
-*Einfach merken: links und rechts am Rand blätterst du, ein Tipp in die Mitte zeigt oder versteckt die Steuerleiste.*
+*Einfach merken: links und rechts am Rand blätterst du (oder per Tastatur und Bluetooth-Fußpedal), ein Tipp in die Mitte zeigt oder versteckt die untere Bedienleiste.*
 
-![Notenständer mit geöffneter Steuerleiste, Mappen-Wechsler, Notengröße und Strophen-Button](./bilder/notenstaender.webp)
-*Der Notenständer auf dem Tablet: ruhiges Notenpapier mit Steuerleiste für Größe (− 100 % +), Mappen-Wechsler (1/2), Strophen/Ausrollen und Wachhalten.*
+![Notenständer auf dem Tablet mit dauerhafter Kopfzeile, Seitenzahl und geöffneter unterer Bedienleiste](./bilder/notenstaender.webp)
+*Der Notenständer auf dem Tablet: ① dauerhafte Kopfzeile mit Seitenzahl, ② Blättern, ③ Mappen-Wechsler (`1/4`), ④ Menü **Ansicht** / **Alle** und ⑤ **Wachhalten**.*
 
 ### 5. Drei kleine Helfer im Probenraum
 

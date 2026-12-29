@@ -1,12 +1,15 @@
 # Chorraum – Das Handbuch
 
-Dieses Handbuch erklärt alle Funktionen von **Chorraum** nach typischen Situationen in Probe, Auftritt und zu Hause. Für die ersten drei Minuten genügt der [Schnelleinstieg](./schnelleinstieg.md); wenn du ein eigenes mehrseitiges Chorstück direkt in Chorraum abtippen möchtest, springe gern direkt zum [Praxis-Rezept in Kapitel 9](#9-praxis-rezept-ein-mehrseitiges-chorstueck-direkt-in-chorraum-abtippen).
+Dieses Handbuch erklärt alle Funktionen von **Chorraum** nach typischen Situationen in Probe, Auftritt und zu Hause. Suchst du eine besonders einfache, direkt ausdruckbare Anleitung nur fürs Lesen und Blättern im Konzert, nutze [Notenständer & Auftritt](./notenstaender.md); für die ersten drei Minuten genügt der [Schnelleinstieg](./schnelleinstieg.md); wenn du ein eigenes mehrseitiges Chorstück direkt in Chorraum abtippen möchtest, springe gern direkt zum [Praxis-Rezept in Kapitel 9](#9-praxis-rezept-ein-mehrseitiges-chorstueck-direkt-in-chorraum-abtippen).
 
 ---
 
 ## 1. Probenraum & Werkzeuge
 
-Der **Probenraum** ist deine Startseite. Oben wählst du deine **Stimmlage** (`Bass`, `Tenor`, `Alt`, `Sopran`). Sobald mindestens eine nicht-leere Auftrittsmappe existiert, erscheint ganz oben die **Auftrittskarte** für deinen nächsten Termin (oder die zuletzt geöffnete Mappe) mit einem großen Button **Direkt zum Notenständer**, der mit einem einzigen Tipp direkt bei Lied 1 startet. Darunter findest du **Weiterüben** (dein zuletzt geöffnetes Stück bzw. das Beispielstück *Abend am Fluss*) und drei gleichberechtigte **Werkzeuge**:
+Der **Probenraum** ist deine Startseite. Oben wählst du deine **Stimmlage** (`Bass`, `Tenor`, `Alt`, `Sopran`). Sobald mindestens eine nicht-leere Auftrittsmappe existiert, erscheint ganz oben die **Auftrittskarte** für deinen nächsten Termin (oder die zuletzt geöffnete Mappe) mit einem großen Button **Direkt zum Notenständer** (**①**), der mit einem einzigen Tipp direkt bei Lied 1 startet, sowie dem Link **Alle Lieder & Auftritte** (**②**). Darunter findest du **Weiterüben** (dein zuletzt geöffnetes Stück bzw. das Beispielstück *Abend am Fluss*) und drei gleichberechtigte **Werkzeuge**:
+
+![Startseite Dein Probenraum mit Stimmlage, Auftrittskarte Direkt zum Notenständer und den drei Werkzeugen](./bilder/probenraum.webp)
+*Die Startseite auf dem Tablet: ① startet deinen nächsten Auftritt direkt im Notenständer, ② öffnet alle Lieder und Auftritte.*
 
 ### Anstimmen (Stimmpfeife & Klaviatur)
 
@@ -29,7 +32,10 @@ Der **Probenraum** ist deine Startseite. Oben wählst du deine **Stimmlage** (`B
 
 ## 2. Bibliothek & Auftrittsmappen
 
-In der **Bibliothek** wechselst du oben zwischen drei klaren Reitern: **Lieder** (dein alphabetisch sortiertes Liederregister mit Suchfeld und aufklappbarem **`A–Z`**-Buchstabenraster), **Auftritte** (chronologisch geordnet nach optionalem Auftrittsdatum: *Kommende Auftritte* zuerst, darunter *Vergangene Auftritte* und *Ohne Termin*, jeweils mit eigenem Direkt-Button **Notenständer** auf nicht-leeren Mappen-Karten) und **Übungen** (Vom-Blatt-Übungen nach Tonart sowie das vierstimmige Beispielstück). Oben rechts in der Kopfzeile steht aus allen drei Reitern einheitlich **Sicherung** bereit.
+In der **Bibliothek** wechselst du oben zwischen drei klaren Reitern: **Lieder** (dein alphabetisch sortiertes Liederregister mit Suchfeld und aufklappbarem **`A–Z`**-Buchstabenraster), **Auftritte** (chronologisch geordnet nach optionalem Auftrittsdatum: *Kommende Auftritte* zuerst, darunter *Vergangene Auftritte* und *Ohne Termin*, jeweils mit eigenem Direkt-Button **Notenständer** auf nicht-leeren Mappen-Karten und in der geöffneten Mappen-Detailansicht) und **Übungen** (Vom-Blatt-Übungen nach Tonart sowie das vierstimmige Beispielstück). Oben rechts in der Kopfzeile steht aus allen drei Reitern einheitlich **Sicherung** bereit.
+
+![Reiter Lieder in der Bibliothek mit Suchfeld, offenem Buchstaben-Raster A bis Z, Lied hinzufügen und Sicherung](./bilder/lieder-bibliothek.webp)
+*Im Reiter **Lieder** findest du alle eigenen Stücke alphabetisch sortiert – inklusive Suchfeld, aktivem **A–Z**-Raster und dem gebündelten Menü **+ Lied hinzufügen**.*
 
 ### Eigene Lieder, Beispielstück & Übungen
 
@@ -39,9 +45,18 @@ In der **Bibliothek** wechselst du oben zwischen drei klaren Reitern: **Lieder**
 - **Schreibschutz (Übe-Fassung für den Chor):** Beim **Teilen** oder **MusicXML exportieren** einer eigenen bearbeitbaren Partitur wählst du zwischen **Bearbeitbar** (Standard) und **Schreibgeschützt**. In einer schreibgeschützten Datei (`🔒`) sind Noten und Text vor versehentlichem Ändern geschützt; eigene Bleistift-Notizen, Lesezeichen, Mixer-Einstellungen, Strophenwahl, Notenständer und Druck bleiben vollständig nutzbar. Über **Duplizieren** entsteht bei Bedarf wieder eine bearbeitbare Kopie.
 - **Übungen & Beispielstück (im Reiter „Übungen“):** Oben wählst du aus 18 aufbauenden Vom-Blatt-Übungen in C-, G- und F-Dur (Stufen 01–06); klar abgesetzt darunter steht das vierstimmige **Beispielstück** *Abend am Fluss (SATB)* jederzeit zum Ausprobieren bereit.
 
+![Reiter Übungen mit Tonartwahl, sechs Übungen und dem vierstimmigen Beispielstück Abend am Fluss](./bilder/uebungen-reiter.webp)
+*Unter **Übungen** stehen 18 Vom-Blatt-Übungen nach Tonart und darunter das vierstimmige Beispielstück **Abend am Fluss**.*
+
 ### Auftrittsmappen (Setlists)
 
 Auftrittsmappen verknüpfen Stücke aus deiner Bibliothek in fester Reihenfolge für Proben, Gottesdienste oder Konzerte – ohne doppelte Kopien anzulegen.
+
+![Reiter Auftritte mit kommenden und vergangenen Auftritten, Knopf Notenständer, Mappe importieren und Sicherung](./bilder/auftritte-uebersicht.webp)
+*Im Reiter **Auftritte**: ① öffnet die Mappe direkt bei Lied 1 im Notenständer, ② lädt eine geteilte Auftritts-Datei und ③ öffnet die Bibliothekssicherung.*
+
+![Geöffnete Detailansicht der Auftrittsmappe Weihnachtskonzert mit eigenem Notenständer-Knopf und Teilen](./bilder/mappe-detail.webp)
+*In jeder geöffneten, nicht-leeren Mappe führt ① **Notenständer** direkt ins erste Lied (inkl. Mappen-Wechsler und Strophenwahl); ② **Teilen** exportiert die Mappe als einzelne Datei.*
 
 1. Tippe im Reiter **Auftritte** auf **Neue Mappe**, vergib einen Namen (z. B. *Weihnachtskonzert*) und wähle auf Wunsch direkt ein **Auftrittsdatum** (lässt sich später jederzeit über `··· → Name & Datum bearbeiten` ändern).
 2. Tippe auf **+ Stück**, um Lieder aus deiner Bibliothek (auch *Abend am Fluss*) hinzuzufügen. Bereits enthaltene Stücke sind markiert.
@@ -50,10 +65,13 @@ Auftrittsmappen verknüpfen Stücke aus deiner Bibliothek in fester Reihenfolge 
 
 ### Mappen im Chor teilen & importieren
 
-- **Teilen:** Tippe in der Mappe auf **Teilen**. Chorraum erstellt eine einzelne `.chorraum-mappe.json`-Datei mit allen enthaltenen Noten, der Reihenfolge und der Strophenwahl. **Deine persönlichen Bleistift-Notizen, Lesezeichen, Zoom-, Stimm- und Mixer-Einstellungen werden niemals mitgeteilt.**
-- **Importieren:** Unter **Auftritte → Mappe importieren** öffnest du eine geteilte `.chorraum-mappe.json`-Datei (inkl. Auftrittsdatum, falls eingetragen). Vor dem Übernehmen zeigt die Vorschau exakt, welche Stücke neu sind, welche unverändert verknüpft werden und wo es Abweichungen gibt:
+- **Teilen:** Tippe in der Mappe auf **Teilen**. Chorraum erstellt eine einzelne `.chorraum-mappe.json`-Datei mit allen enthaltenen Noten, dem optionalen Auftrittsdatum, der Reihenfolge und der Strophenwahl. **Deine persönlichen Bleistift-Notizen, Lesezeichen, Zoom-, Stimm- und Mixer-Einstellungen werden niemals mitgeteilt.**
+- **Importieren mit Vorschau:** Unter **Auftritte → Mappe importieren** öffnest du eine geteilte `.chorraum-mappe.json`-Datei. Vor dem Speichern erscheint das Vorschau-Fenster **Auftrittsmappe hinzufügen** mit Mappen-Titel, formatiertem Auftrittsdatum, klarer Liedanzahl, kompletter scrollbarer Liedliste (**①**) sowie der Aufschlüsselung, welche Lieder neu sind, bereits vorhanden sind oder geändert wurden. Erst mit **Mappe hinzufügen** (**②**) wird gespeichert; **Abbrechen** (**③**) oder `Escape` verwerfen den Import folgenlos.
   - Bei **gleicher Mappe** wählst du zwischen **Bestehende aktualisieren** und **Als neue Mappe**.
   - Bei **geänderten Stücken** entscheidest du je Stück zwischen **Bestehendes behalten** (Standard), **Aktualisieren** (ersetzt die Noten und behält deine Markierungen) oder **Als Kopie**.
+
+![Vorschau-Fenster Auftrittsmappe hinzufügen mit Titel, Datum, Liedliste, Mappe hinzufügen und Abbrechen](./bilder/mappe-import-vorschau.webp)
+*Die Import-Vorschau zeigt vor dem Speichern ① alle enthaltenen Lieder samt Status; erst ② **Mappe hinzufügen** übernimmt die Mappe, ③ **Abbrechen** schließt ohne Änderung.*
 
 ---
 
@@ -84,8 +102,11 @@ Tippe unten rechts auf **Mixer**:
 
 - **SATB-Stimmen mischen:** Wähle unter **Meine Stimme** deine Linie, blende optional **Alle Stimmen zeigen** ein und passe über **Stimmen mischen** Lautstärke, **Solo**, **Stumm** und Klang (*Klavier*, *Cello*, *Fläche*) oder die Presets (*Solo lernen*, *Fokus-Probe*, *Stütze leise*, *Chor-Karaoke*) an – auch live während der Wiedergabe.
 - **Takt-Bereich & Wiederholen:** Wähle **Von Takt** und **Bis Takt** sowie auf Wunsch **Abschnitt wiederholen** (`↻`). Ein eingeschränkter Abschnitt läuft geradlinig von Start- bis Endtakt; im ganzen Stück bleiben Wiederholungszeichen inklusive **1. und 2. Haus** aktiv. Oben in der Statuszeile erscheint eine kleine Pille (z. B. `Takte 4–8 · ↻`), über deren `×` du Bereich und Schleife mit einem Tipp zurücksetzt.
-- **Transposition, Text & Lernhilfen:** Verschiebe die Partitur um bis zu ±6 Halbtöne, blende **Text anzeigen** oder einzelne **Strophen** ein/aus, aktiviere **Stufen** (`1–7` oder `Do–Re–Mi`), **Zählzeiten** (`Grob`/`Alle`) und das **Tempo** (`40–160 BPM`).
+- **Transposition, Text & Lernhilfen:** Verschiebe die Partitur um bis zu ±6 Halbtöne, blende **Text anzeigen** oder einzelne **Strophen** ein/aus, aktiviere **Stufen** (`1–7` oder `Do–Re–Mi`), **Zählzeiten** (einheitlich **Aus** / **Grob** / **Alle** – bei `6/8`-Stücken mit dem Hinweis `6/8: 2er-Puls / 1–6`) und das **Tempo** (`40–160 BPM`).
 - **Audio exportieren (WAV):** Über **Mehr → Audio exportieren** erstellst du direkt aus deinen aktuellen Mixer-, Tempo-, Transpositions- und Bereichs-Einstellungen eine fertige Übe-Audiodatei (*Kompakt* für Messenger oder *Hoch* in Stereo) zum Offline-Hören oder Teilen im Chor.
+
+![Stimmen-Mixer mit der Zählzeiten-Auswahl Grob und dem 6/8-Hinweis 2er-Puls oder 1 bis 6](./bilder/reader-mixer-zaehlzeiten.webp)
+*Im Stimmen-Mixer nutzt die Zählzeiten-Auswahl dieselbe klare Beschriftung **Aus / Grob / Alle** wie im Notenständer – bei `6/8`-Stücken inklusive Hinweis auf 2er-Puls bzw. `1–6`.*
 
 ---
 
@@ -96,17 +117,35 @@ Tippe in der Partitur oben rechts auf **Mehr → Notenständer**. Der Notenstän
 ![Die drei Tipp-Zonen im Notenständer: linker Rand zurück, Mitte Leiste, rechter Rand weiter](./bilder/schema-notenstaender-zonen.svg)
 *Die drei Tipp-Zonen im Notenständer: linker Rand zurück, Mitte Steuerleiste, rechter Rand weiter.*
 
-![Notenständer mit geöffneter Steuerleiste, Mappen-Wechsler, Notengröße und Strophen-Button](./bilder/notenstaender.webp)
-*Geöffnete Steuerleiste im Notenständer: alle wichtigen Bedienelemente sitzen ruhig in einer Zeile am unteren Rand.*
+![Notenständer auf dem Tablet mit dauerhafter Kopfzeile, Seitenzahl und geöffneter Steuerleiste](./bilder/notenstaender.webp)
+*Geöffnete Steuerleiste im Notenständer: ① dauerhafte Kopfzeile mit Seitenzahl, ② Blättern, ③ Mappen-Wechsler (`1/4`), ④ Menü **Ansicht** / **Alle** und ⑤ **Wachhalten** – alles ruhig in einer Zeile.*
 
-- **Blättern:** Tippe auf den **rechten Rand** (nächste Seite) oder **linken Rand** (vorherige Seite), wische horizontal oder nutze Pfeiltasten / Bluetooth-Blätterpedale (`Leertaste`, `Pfeil links/rechts`, `Bild auf/ab`).
-- **Steuerleiste ein- und ausblenden:** Tippe in die **Mitte** des Bildschirms.
+- **Blättern (Finger, Tastatur & Bluetooth-Fußpedal):** Tippe auf den **rechten Rand** (oder wische nach links) für die nächste Seite, auf den **linken Rand** (oder wische nach rechts) für die vorherige Seite. Per Tastatur und Bluetooth-Fußpedal blätterst du zuverlässig mit `→`, `Bild ↓` oder `Leertaste` vorwärts und mit `←`, `Bild ↑` oder `Umschalt + Leertaste` rückwärts. Tasten in Eingabefeldern oder auf fokussierten Schaltern/Menüs werden geschützt ignoriert; am Anfang und Ende eines Liedes bleibt das Blatt bewusst stehen, damit ein Fußpedal auf der Bühne nie versehentlich ins nächste Lied springt.
+- **Steuerleiste ein- und ausblenden:** Tippe in die **Mitte** des Bildschirms (oder `Tab`).
 - **Dauerhafte Kopfzeile:** Ganz oben stehen jederzeit gut lesbar der Stücktitel und bei mehrseitigen Stücken die klare Seitenangabe (z. B. `Seite 1 von 2`) – auch wenn die Steuerleiste unten ausgeblendet ist.
-- **Notengröße, Liedtext & optionale Zählhilfe:** Tippe in der Leiste auf **Ansicht** (bzw. **Alle** / **1./2.**), um für alle Stücke bequem zwischen **Normal**, **Groß** und **Sehr groß** sowie bei Bedarf **Liedtext: Groß** umzuschalten (oder justiere fein über `− | 100 % | +` von `70 %` bis `160 %`). Darunter findest du auf Wunsch die beiden standardmäßig ausgeschalteten Zählhilfen **Taktnummern** (für jeden Takt) und **Zählzeiten** (ruhige statische Zählung wahlweise **Grob** oder **Alle** – auch für `6/8`-Takte mit 2er-Puls bzw. `1–6`). Der aktuelle Takt bleibt verankert, die Seitenzahl oben passt sich automatisch an und alle Einstellungen bleiben dauerhaft auf deinem Gerät gespeichert.
-- **Mappen-Wechsler (`‹ 1/2 ›`):** Hast du das Stück aus einer Auftrittsmappe geöffnet, springst du direkt in der Notenständer-Leiste zum vorherigen oder nächsten Stück, ohne den Notenständer zu verlassen.
+- **Notengröße & Liedtext:** Tippe in der Leiste auf **Ansicht** (bzw. **Alle** / **1./2.**), um für alle Stücke bequem zwischen **Normal**, **Groß** und **Sehr groß** sowie bei Bedarf **Liedtext: Groß** umzuschalten (oder justiere fein über `− | 100 % | +` von `70 %` bis `160 %`). Der aktuelle Takt bleibt verankert, die Seitenzahl oben passt sich automatisch an und alle Einstellungen bleiben dauerhaft auf deinem Gerät gespeichert.
+
+![Direkter Größenvergleich zwischen Normal mit 100 Prozent links und Sehr groß mit 150 Prozent plus Liedtext Groß rechts](./bilder/notenstaender-groessenvergleich.webp)
+*Direkter Vergleich am Tablet: links **Normal (100 %)**, rechts **Sehr groß (150 %) + Liedtext: Groß** – mit automatischem Zeilenumbruch statt bloßem Hineinzoomen.*
+
+- **Optionale Zählhilfe (Taktnummern & Zählzeiten):** Im Menü **Ansicht** findest du die beiden standardmäßig ausgeschalteten Schalter **Taktnummern** (nummeriert einheitlich jeden Takt `1, 2, 3, 4 …`) und **Zählzeiten** (ruhige, pro Systemzeile waagerecht ausgerichtete Zählung, wahlweise **Grob** oder **Alle** – auch musikalisch richtig für `6/8` mit 2er-Puls bzw. `1–6`). Zusammengefasste Mehrtaktpausen bleiben dabei komplett frei, sodass die große Pausen-Ziffer jederzeit klar lesbar ist.
+
+![Notenständer mit aktivierten Taktnummern 1 bis 5, waagerecht ausgerichteten Zählzeiten und freier 6-taktiger Mehrtaktpause](./bilder/zaehlhilfe-notenstaender.webp)
+*Aktive Zählhilfe im Notenständer: einheitliche Taktnummern `1–5`, auf einer waagerechten Linie ausgerichtete Zählzeiten und eine komplett freie Mehrtaktpause (`6`).*
+
+- **Direkt zu Takt oder Lesezeichen springen:** Ganz unten im Menü **Ansicht** listet **Zu Takt / Lesezeichen** alle gesetzten Lesezeichen des Stücks als direkt tippbare Tasten (auch für ausgerollte Takte angepasst) sowie ein Zahlenfeld mit **Zu Takt** (`Enter` funktioniert ebenfalls). Nach dem Sprung schließt sich das Menü sofort und du landest auf der passenden Seite.
+- **Mappen-Wechsler (`‹ 1/4 ›`):** Hast du das Stück aus einer Auftrittsmappe geöffnet, springst du direkt in der Notenständer-Leiste zum vorherigen oder nächsten Stück, ohne den Notenständer zu verlassen.
 - **Strophen & Wiederholungen ausrollen:** Tippe bei mehrstrophigen Liedern oder Stücken mit **1./2. Haus** in der Leiste auf **Alle** (bzw. **Str. …** oder **1./2.**):
   - Wähle bei mehreren Strophen beliebige Strophen einzeln oder kombiniert aus (gemeinsame Refrains bleiben automatisch sichtbar).
-  - Aktiviere **Strophen hintereinander** (bei einstrophigen oder instrumentalen 1./2.-Haus-Stücken **Wiederholung ausrollen**), um alle Durchläufe ohne Zurückspringen nacheinander auszuschreiben – jeweils mit klarer Überschrift (`1. Strophe` / `2. Strophe` bzw. `1. Durchlauf` / `2. Durchlauf`) über dem System. Der aktive Modus ist am geschlossenen Button an `· ↓` erkennbar; Schlüsselwechsel im wiederholten Block werden automatisch wiederhergestellt und deine Bleistift-Stempel erscheinen jeweils im passenden Durchlauf (1. Haus nur im 1., 2. Haus nur im 2. Durchlauf).
+  - Aktiviere **Strophen hintereinander** (bei einstrophigen oder instrumentalen 1./2.-Haus-Stücken **Wiederholung ausrollen**), um alle Durchläufe ohne Zurückspringen nacheinander auszuschreiben – jeweils mit klarer Überschrift (`1. Strophe` / `2. Strophe` bzw. `1. Durchlauf` / `2. Durchlauf`) über dem System.
+  - **Optionaler Ausroll-Helfer:** Fehlt in einer Notendatei im 2. oder 3. Durchlauf stellenweise Text (während Zeile 1 Text hat), übernimmt der Zusatzschalter **Fehlenden Text im 2. Durchlauf übernehmen** (standardmäßig aus) diesen Text sauber aus Strophe 1 – bereits vorhandene 2./3. Strophen und Melismen bleiben dabei garantiert unberührt.
+  - Der aktive Modus ist am geschlossenen Button an `· ↓` erkennbar; Schlüsselwechsel im wiederholten Block werden automatisch wiederhergestellt und deine Bleistift-Stempel erscheinen jeweils im passenden Durchlauf (1. Haus nur im 1., 2. Haus nur im 2. Durchlauf).
+
+![Geöffnetes Menü Ansicht im Notenständer auf hellem Papier mit allen Optionen inklusive Ausrollen und Takt-Sprung](./bilder/notenstaender-ansicht-hell.webp)
+*Das geöffnete Menü **Ansicht** auf hellem Papier: Größe, Liedtext, Zählhilfe, Strophen-Ausrollen samt optionaler Text-Übernahme und der direkte Sprung zu Lesezeichen oder Taktnummer.*
+
+![Geöffnetes Menü Ansicht im Notenständer im Dunkelmodus für abendliche Proben und Konzerte](./bilder/notenstaender-ansicht-dunkel.webp)
+*Derselbe Notenständer im Dunkelmodus (über das Mond-Symbol oben rechts in Probenraum/Bibliothek) – augenschonend und kontrastreich bei abendlichen Auftritten.*
 
 ![Prinzip Schlüsselwechsel und Ausrollen: aus kompaktem Original wird eine fortlaufende Lesefassung](./bilder/schema-schluessel-ausrollen.svg)
 *So schützt das Ausrollen vorm Verrutschen: Schlüsselwechsel innerhalb der Wiederholung werden im 2. Durchlauf automatisch zurückgesetzt, während dein Original unverändert bleibt.*
@@ -124,7 +163,7 @@ Tippe in der Partitur oben rechts auf **Mehr → Drucken / PDF**. Chorraum setzt
 - **Liedtexte, Strophen & Ausrollen:** Wähle **Liedtexte drucken**, filtere bei Bedarf Strophen und schalte optional **Strophen hintereinander** (bzw. bei einstrophigen oder textlosen 1./2.-Haus-Stücken **Wiederholung ausrollen**) ein. Die Druck-Einstellung wird **getrennt** vom Notenständer gespeichert, damit du am Tablet hintereinander lesen kannst, ohne beim Drucken versehentlich mehr Papier zu verbrauchen.
 - **Proben-Notizen drucken:** Druckt alle gesetzten Stempel (`↑`, `↓`, `—`, `//`, `!`, `*`, `◎`), Atemzeichen (`V`) und Kurz-Notizen direkt in klarem Schwarz an den passenden Noten im Notenblatt mit – auch bei ausgerollten Strophen. Zusätzlich hängt Chorraum deine Takt-Notizen, Lesezeichen und Noten-Kurztexte übersichtlich sortiert als Textanhang an (ohne die kurzen Einzel-Stempel doppelt aufzulisten). Ist *Strophen hintereinander* aktiv, zeigt der Anhang automatisch die abgedruckten Taktnummern (z. B. `Takt 2, 10 · Leise`) samt kurzem Hinweis.
 - **Als PDF speichern:** Am Computer im Druckdialog *„Als PDF sichern“* wählen; auf iPhone und iPad im Druckdialog über das Teilen-Symbol *„PDF“* sichern oder teilen.
-- **Hilfe & Handbuch als PDF:** Auch den *Schnelleinstieg* und dieses *Handbuch* kannst du direkt aus der App-Hilfe über das **Drucken-Symbol oben rechts** als farbiges PDF (inkl. aller Screenshots und Schemagrafiken) sichern oder ausdrucken.
+- **Hilfe & Handbuch als PDF:** Auch die einfache Anleitung *Notenständer & Auftritt*, den *Schnelleinstieg* und dieses *Handbuch* kannst du direkt aus der App-Hilfe über das **Drucken-Symbol oben rechts** als farbiges PDF (inkl. aller Screenshots und Schemagrafiken) sichern oder ausdrucken.
 
 ---
 
@@ -161,8 +200,11 @@ Für schnelle Eintragungen während der Probe brauchst du den Noten-Editor nicht
   - Über die Strophen-Auswahl ergänzt du weitere Strophen (Strophe 2, 3 …).
 - **Reiter „Vortrag“:** Haltebogen, Bindebogen, Wiederholungszeichen (`|: Anfang` / `Ende :|`), **1. Haus** und **2. Haus** (Wiederholungsklammern – für mehrtaktige Häuser einfach alle zugehörigen Takte nacheinander markieren und am letzten Takt des 1. Hauses **Ende :|** setzen; alles wird synchron über alle Chorstimmen geschrieben und beim Abspielen, Audio-Export und Ausrollen automatisch berücksichtigt), Fermate, Dynamik (`pp` bis `ff`) und Gabeln (`<` / `>`).
 
-![Fokus-Editor im Reiter Vortrag mit sichtbarer 1.-Haus-Klammer über dem Fokus-Takt und den Tasten 1. Haus und 2. Haus](./bilder/fokus-editor-volta.webp)
-*Im Reiter „Vortrag“ setzt du 1. und 2. Haus direkt taktweise – die Klammer erscheint sofort oben über dem Fokus-Takt.*
+![Fokus-Editor im Reiter Vortrag mit einzelnem Rückgängig-Symbol in der Kopfzeile und sichtbarer 1.-Haus-Klammer](./bilder/fokus-editor-volta.webp)
+*Im Fokus-Editor sitzt das **Rückgängig**-Symbol immer oben neben der Taktanzeige; im Reiter **Vortrag** erscheint die 1.-Haus-Klammer sofort über dem Takt.*
+
+![Dialog Takte kopieren und einfügen mit Moduswahl, eindeutiger Vorschau und Warnhinweis bei belegten Takten](./bilder/editor-taktbereich.webp)
+*Beim Kopieren ganzer Taktbereiche wählt Chorraum für leere Zieltakte automatisch **Überschreiben**, zeigt eine eindeutige Vorschau und warnt ruhig, wenn bereits Noten oder Text im Ziel stehen.*
 
 ![Ablauf einer Wiederholung mit 1. und 2. Haus im 1. und 2. Durchlauf](./bilder/schema-volta-ablauf.svg)
 *So liest und spielt Chorraum 1. und 2. Haus: Im 1. Durchlauf bis zum :| im 1. Haus, im 2. Durchlauf direkt ins 2. Haus und weiter in die Folgetakte.*
@@ -181,7 +223,7 @@ In der öffentlichen Web-Version (GitHub Pages) ist aus Datenschutzgründen kein
 
 - **100 % lokal:** Alle Partituren, Mappen, Bleistift-Notizen und Einstellungen liegen ausschließlich im Browser-Speicher deines Geräts. Es gibt kein Konto, kein Tracking und keine Cloud-Übertragung beim Singen.
 - **Offline & Updates:** Nach dem ersten Laden funktioniert Chorraum ohne Internetverbindung. Erscheint eine neue Version, zeigt ein dezenter Hinweis oben in Probenraum/Bibliothek **Neue Version verfügbar · Aktualisieren** an – niemals mitten beim Singen oder Bearbeiten.
-- **Gesamtsicherung (Gerätewechsel / Backup):** Tippe in der Bibliothek neben *Eigene Partituren* auf **Sicherung**.
+- **Gesamtsicherung (Gerätewechsel / Backup):** Tippe in der **Bibliothek** oben rechts in der Kopfzeile auf **Sicherung**.
   - **Bibliothek sichern** exportiert alle eigenen Partituren, Korrekturen, Markierungen, Stück-Einstellungen **und deine Auftrittsmappen** als eine `.json`-Datei.
   - **Bibliothek wiederherstellen** ergänzt fehlende Stücke und Mappen auf einem neuen Gerät ohne doppelte Einträge; bereits vorhandene Stücke bleiben unverändert.
 
@@ -268,10 +310,11 @@ Nach dem 2. Haus folgen oft noch eine durchkomponierte 3. Strophe und ein Schlus
 | Aktion | Bedienung |
 | :--- | :--- |
 | Nächste Seite | Rechter Rand tippen, nach links wischen, `Leertaste`, `→` oder `Bild ↓` |
-| Vorherige Seite | Linker Rand tippen, nach rechts wischen, `←` oder `Bild ↑` |
+| Vorherige Seite | Linker Rand tippen, nach rechts wischen, `Umschalt + Leertaste`, `←` oder `Bild ↑` |
 | Erste / letzte Seite | `Pos1` (`Home`) / `Ende` (`End`) |
+| Zu Takt / Lesezeichen springen | Mitte tippen → **Ansicht** → Lesezeichen-Taste oder Taktnummer + **Zu Takt** |
 | Steuerleiste zeigen / ausblenden | Mitte des Notenblatts tippen (oder `Tab`) |
-| Notenständer beenden | `Beenden` (`×`) oder `Escape` |
+| Notenständer beenden | **Beenden** (`×`) oder `Escape` |
 
 ### Tasten im Text-Editor
 

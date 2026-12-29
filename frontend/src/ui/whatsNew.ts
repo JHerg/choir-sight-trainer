@@ -7,6 +7,15 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.23.1',
+    date: 'Dezember 2026',
+    title: 'Einfache Notenständer-Anleitung direkt in der App',
+    items: [
+      'In der Hilfe wartet ganz vorne der neue Reiter „Notenständer“ mit einer ruhigen, leicht verständlichen Schritt-für-Schritt-Anleitung für Probe und Auftritt – ohne Fachbegriffe, komplett ohne Internet verfügbar und über das Drucken-Symbol übersichtlich zum Ausdrucken.',
+      'Alle Bilder sowie Schnelleinstieg und Handbuch in der Hilfe wurden auf den neuesten Stand gebracht.',
+    ],
+  },
+  {
     version: '1.23.0',
     date: 'Dezember 2026',
     title: 'Mehr Proben-Komfort am Notenpult & klare Mappen-Vorschau',

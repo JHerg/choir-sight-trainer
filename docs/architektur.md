@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.23.0`)
+# Architektur & Entwicklung (`v1.23.1`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -15,7 +15,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
    - `AudioContext` erst nach expliziter Nutzer-Geste entsperren und nach Standby per `visibilitychange`/`pageshow` wieder aufnehmen.
    - Bass-Profil nutzt einen 4096-Sample-Ringpuffer (sichere Erkennung ab `E2` / `G2–C3`).
 5. **Non-destruktive Overlays & Darstellungs-Kopien:** Markierungen, Einstellungen, Mappen, Strophen-Filter und ausgerollte Noten verändern niemals die gespeicherte Original-MusicXML-Datei.
-6. **Single Source of Truth für Nutzer-Doku & Bilder:** `docs/schnelleinstieg.md`, `docs/handbuch.md` und alle Hilfebilder in `docs/bilder/` werden gemeinsam für GitHub und die Offline-In-App-Hilfe gepflegt. `HelpDialog.tsx` lädt Markdown (`?raw`) und den Bild-Resolver (`helpImages.ts` via `import.meta.glob`) erst beim Öffnen lazy nach; `helpMarkdown.ts` prüft alle Bildpfade strikt gegen `./bilder/<datei>.(webp|png|svg)` ohne `dangerouslySetInnerHTML`, `vite.config.ts` erlaubt `../docs` für den Dev-Server und Workbox precached `webp`/`svg`/`png` sowie die Lazy-Chunks für 100 % Offline-Betrieb. Der Hilfe-PDF-Export nutzt den gemeinsamen iOS-festen `openPrintDialog`-Helper (`printScore.ts`) mit sauberer Trennung vom Notendruck über `html[data-print-mode="help"]`.
+6. **Single Source of Truth für Nutzer-Doku & Bilder:** `docs/notenstaender.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md` und alle Hilfebilder in `docs/bilder/` (16 WebP-Screenshots + 3 SVGs, streng `< 450 kB`) werden gemeinsam für GitHub und die Offline-In-App-Hilfe gepflegt. `HelpDialog.tsx` zeigt die drei Reiter **Notenständer** (erster, einfachster Einstieg), **Schnelleinstieg** und **Handbuch**, lädt Markdown (`?raw`) und den Bild-Resolver (`helpImages.ts` via `import.meta.glob`) erst beim Öffnen lazy nach; `helpMarkdown.ts` prüft alle Bildpfade strikt gegen `./bilder/<datei>.(webp|png|svg)` ohne `dangerouslySetInnerHTML`, `vite.config.ts` erlaubt `../docs` für den Dev-Server und Workbox precached `webp`/`svg`/`png` sowie die Lazy-Chunks für 100 % Offline-Betrieb. Der Hilfe-PDF-Export nutzt den gemeinsamen iOS-festen `openPrintDialog`-Helper (`printScore.ts`) mit sauberer Trennung vom Notendruck über `html[data-print-mode="help"]`.
 
 ---
 
@@ -55,7 +55,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | IndexedDB | `choir-piece-v1:<id>` | Stück-Einstellungen (`trackId`, `voice`, `custom`-Mix, `from`, `to`, `loop`, `verses`, `transpose`, `record`) |
 | IndexedDB | `choir-setlists-v1` | Auftrittsmappen (`Setlist[]`, verknüpft über `pieceId` + `verses?: number[] \| null`, optionales ISO-Datum `date?: YYYY-MM-DD`) |
 | IndexedDB | `choir-reader-v1` | Globale Lese-/Übe-Einstellungen (`mode`, `zoom`, `bpm`, `all`, `showLyrics`, `hint`, `countMode`, `click`, `ribbon`, `live` …) |
-| IndexedDB | `choir-stand-v1` | Notenständer-Einstellungen (`scale: 70–160`, `hintSeen`, `unrollVerses`, `largeLyrics`, `allMeasureNumbers`, `showCounts`, `countGranularity: 'coarse' \| 'all'`) |
+| IndexedDB | `choir-stand-v1` | Notenständer-Einstellungen (`scale: 70–160`, `hintSeen`, `unrollVerses`, `fillEmptyRepeatLyrics`, `largeLyrics`, `allMeasureNumbers`, `showCounts`, `countGranularity: 'coarse' \| 'all'`) |
 | IndexedDB | `choir-print-v1` | Druck-Einstellungen (`size`, `orientation`, `unrollVerses`) |
 | IndexedDB | `choir-pitch-pipe-v1` | Anstimmen-Einstellungen (`clef`, `midi`, `mode`, `sound`) |
 | IndexedDB | `choir-practice-v1` | Einsingen-Einstellungen (`mode`, `key`, `bpm`, `prelude`, `click`, `subdivision`) |
@@ -78,7 +78,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
   - **Soft-Lock (Schreibschutz):** `<identification><miscellaneous><miscellaneous-field name="chorraum-access">readonly</miscellaneous-field></miscellaneous></identification>` (`scoreAccess.ts`).
   - **Schlüsselwechsel & Bereichskopie (`scoreSignature.ts`, `choirEditor.ts`, `musicXmlParser.ts`):** `setClefFromMeasure` schreibt `<attributes><clef>` ab Takt X ohne `<pitch>`-Änderung und bereinigt redundante Folge-Clefs; `readMusicXml` schaltet bei einstimmigen Stücken mit Mid-Score-Schlüsselwechsel automatisch `adapt_to_voice` auf `'strict'`. `copyBarRange`/`pasteBarRange` kopieren ganze Bereiche (optional ohne `<lyric>`) als unveränderlichen Snapshot mit internen Bögen/Gabeln, Schlüssel-Wiederherstellung und SATB-Synchronität; `barPreviewPlan` im `BarEditor` wird erst bei Klick auf `▶ Takt` lazy berechnet.
   - **Wiederholungsklammern / Volta (`counting.ts`, `musicXmlParser.ts`, `expression.ts`, `performance.ts`, `scoreUnroll.ts`):** `Bar.ending` liest einfache `<ending number="1|2" type="start|stop|discontinue">` (inkl. `"1."`/`"2."`), komplexe Mehrfach- oder `≥ 3`-Nummern werden als `complexEnding` markiert. `expression.ts` (`normalizePartEndings`) pflegt ein- und mehrtaktige Spannen synchron über alle `<part>` (auch bei `insertBar`, `removeBar`, `pasteBarRange`). `performance.ts` (`route()`) überspringt im 2. Durchlauf das 1. Haus und springt direkt ins 2. Haus (linear bei `ignoreRepeats`, sicherer Fallback bei unvollständiger Volta).
-  - **Ausrollen (`scoreUnroll.ts`):** Läuft ausschließlich auf der unveränderten Original-`piece.xml` **vor** `readEnsemble(...)`, maximal `MAX_UNROLLED_MEASURES = 240`, mit `<rehearsal>`-Überschriften (`X. Strophe` bzw. `1./2. Durchlauf`, bei `all: true` nur auf `parts[0]`). Unterstützt einfache `|: ... :|`-Blöcke, mehrstrophige Blätter ohne Wiederholungszeichen sowie einfache 2-Durchlauf-Volta-Blöcke `|: body [1. ending1 :|] [2. ending2]` (inkl. ungleicher Haus-Längen, Schlüssel-Wiederherstellung, Sprunggrenzen-Bereinigung und `cleanBarlines` für `<ending>`); komplexe Sprünge (`D.C.`, `D.S.`, `Coda`, `Fine`, verschachtelte Repeats, `≥ 3` Häuser) bleiben abgelehnt.
+  - **Ausrollen (`scoreUnroll.ts`):** Läuft ausschließlich auf der unveränderten Original-`piece.xml` **vor** `readEnsemble(...)`, maximal `MAX_UNROLLED_MEASURES = 240`, mit `<rehearsal>`-Überschriften (`X. Strophe` bzw. `1./2. Durchlauf`, bei `all: true` nur auf `parts[0]`). Unterstützt einfache `|: ... :|`-Blöcke, mehrstrophige Blätter ohne Wiederholungszeichen, einfache 2-Durchlauf-Volta-Blöcke `|: body [1. ending1 :|] [2. ending2]` (inkl. ungleicher Haus-Längen, Schlüssel-Wiederherstellung, Sprunggrenzen-Bereinigung und `cleanBarlines` für `<ending>`) sowie optional `fillEmptyRepeatLyrics` (Standard `false`, übernimmt fehlenden Text aus Strophe 1 ohne bestehende 2./3. Strophen oder `<extend/>` zu überschreiben); komplexe Sprünge (`D.C.`, `D.S.`, `Coda`, `Fine`, verschachtelte Repeats, `≥ 3` Häuser) bleiben abgelehnt.
 - **Auftrittsmappe (`.chorraum-mappe.json`):** `format: 'chorraum-setlist'`, `formatVersion: 1`. Enthält ausschließlich `setlist` (`id`, `name`, `items` mit `pieceId` & `verses`) und `pieces` (`id`, `title`, `xml`, `readOnly?`, synchroner 64-Bit-FNV-1a-`contentHash` über normalisiertes XML) — **keine privaten Daten**. Import nutzt iOS-sicheres `accept=".json,application/json"`.
 - **Bibliothekssicherung (`chorraum-bibliothek-YYYY-MM-DD.json`):** `schemaVersion: 1`. Enthält `pieces` (`piece`, `annotations` inkl. `note_stamp`, `settings`) sowie optional `setlists` (100 % abwärtskompatibel zu älteren Sicherungen).
 
@@ -140,7 +140,7 @@ Im Ordner `frontend/`:
 | `npm run build` | `tsc --noEmit && vite build` – prüft erlaubte `public/`-Dateien (`checkPublicFiles`), erzeugt Lazy-Chunks und das Workbox-PWA-Precache-Manifest in `frontend/dist/`. |
 | `npm run preview` | Vorschau des letzten Builds inkl. Manifest & Service Worker unter `/choir-sight-trainer/`. |
 | `npm run test:mobile` | Chrome-Check des letzten Builds mit Testmikrofon, Hoch-/Querformat und Offline-Neustart. |
-| `npm run docs:shots` | Erzeugt die 5 urheberrechtsfreien WebP-Screenshots in `docs/bilder/` reproduzierbar gegen den letzten `frontend/dist`-Build. |
+| `npm run docs:shots` | Erzeugt alle 16 urheberrechtsfreien WebP-Screenshots (`v1.23.1`) in `docs/bilder/` reproduzierbar gegen den letzten `frontend/dist`-Build. |
 
 ### GitHub Pages & Release
 
@@ -148,6 +148,6 @@ Im Ordner `frontend/`:
 - **Workflow:** `.github/workflows/deploy-pages.yml` läuft bei jedem Push auf `main` mit Node 24 (`npm ci`, TypeScript, Vitest, Build) und veröffentlicht ausschließlich `frontend/dist/`.
 - **Release-Checkliste:**
   1. `version` in `frontend/package.json` und obersten Eintrag in `frontend/src/ui/whatsNew.ts` synchron halten (wird per `whatsNew.test.tsx` geprüft).
-  2. Nutzer- und Entwickler-Doku (`README.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md`, `docs/architektur.md`) synchron auf den neuen Stand bringen (fließt direkt in die Offline-In-App-Hilfe ein).
+  2. Nutzer- und Entwickler-Doku (`README.md`, `docs/notenstaender.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md`, `docs/architektur.md`) synchron auf den neuen Stand (`v1.23.1`) bringen (fließt direkt in die Offline-In-App-Hilfe ein).
   3. Core-Reinheit (`frontend/src/core/`) und `0` `as any` / `@ts-ignore` / `@ts-expect-error` sicherstellen.
   4. `npm test` und `npm run build` grün, danach sauberer Commit & Push auf `origin/main`.

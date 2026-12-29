@@ -12,7 +12,10 @@ import {
 import { openPrintDialog } from './printScore'
 import './helpDialog.css'
 
-const HELP_PRINT_TITLES: Record<HelpDocId, string> = {
+type HelpViewId = 'notenstaender' | HelpDocId
+
+const HELP_PRINT_TITLES: Record<HelpViewId, string> = {
+  notenstaender: 'Chorraum – Notenständer & Auftritt',
   schnelleinstieg: 'Chorraum – Schnelleinstieg',
   handbuch: 'Chorraum – Handbuch',
 }
@@ -54,10 +57,10 @@ async function preloadHelpImages(root: HTMLElement | null, signal: AbortSignal):
 
 type ImageResolver = (file: string) => string | undefined
 
-const docCache = new Map<HelpDocId, string>()
+const docCache = new Map<HelpViewId, string>()
 let cachedImageResolver: ImageResolver | undefined
 
-async function fetchHelpDoc(doc: HelpDocId): Promise<{ text: string; resolveImage: ImageResolver }> {
+async function fetchHelpDoc(doc: HelpViewId): Promise<{ text: string; resolveImage: ImageResolver }> {
   const cached = docCache.get(doc)
   if (cached !== undefined && cachedImageResolver) {
     return { text: cached, resolveImage: cachedImageResolver }
@@ -65,9 +68,11 @@ async function fetchHelpDoc(doc: HelpDocId): Promise<{ text: string; resolveImag
   const [mod, images] = await Promise.all([
     cached !== undefined
       ? Promise.resolve({ default: cached })
-      : doc === 'schnelleinstieg'
-        ? import('../../../docs/schnelleinstieg.md?raw')
-        : import('../../../docs/handbuch.md?raw'),
+      : doc === 'notenstaender'
+        ? import('../../../docs/notenstaender.md?raw')
+        : doc === 'schnelleinstieg'
+          ? import('../../../docs/schnelleinstieg.md?raw')
+          : import('../../../docs/handbuch.md?raw'),
     cachedImageResolver
       ? Promise.resolve({ resolveHelpImage: cachedImageResolver })
       : import('./helpImages'),
@@ -79,13 +84,13 @@ async function fetchHelpDoc(doc: HelpDocId): Promise<{ text: string; resolveImag
 
 interface HelpDialogProps {
   open: boolean
-  initialDoc?: HelpDocId
+  initialDoc?: HelpViewId
   onOpenChange: (open: boolean) => void
   onClosed?: () => void
 }
 
-export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange, onClosed }: HelpDialogProps) {
-  const [doc, setDoc] = useState<HelpDocId>(initialDoc)
+export function HelpDialog({ open, initialDoc = 'notenstaender', onOpenChange, onClosed }: HelpDialogProps) {
+  const [doc, setDoc] = useState<HelpViewId>(initialDoc)
   const [content, setContent] = useState<string | undefined>(() => docCache.get(initialDoc))
   const [resolveImage, setResolveImage] = useState<ImageResolver | undefined>(() => cachedImageResolver)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(() =>
@@ -152,7 +157,7 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
     [status, content],
   )
   const toc = useMemo(
-    () => (doc === 'handbuch' ? extractHelpToc(blocks) : []),
+    () => (doc === 'handbuch' || doc === 'notenstaender' ? extractHelpToc(blocks) : []),
     [doc, blocks],
   )
 
@@ -191,7 +196,7 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
     if (tocRef.current) tocRef.current.open = false
   }, [open, doc, status, scrollToHeading])
 
-  function switchDoc(next: HelpDocId, anchor?: string) {
+  function switchDoc(next: HelpViewId, anchor?: string) {
     if (next !== doc) abortPrinting()
     pendingAnchor.current = anchor ?? null
     if (next === doc) {
@@ -354,7 +359,8 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
     }
   }
 
-  const segmentStyle = { '--pill-index': doc === 'schnelleinstieg' ? 0 : 1, '--pill-count': 2 } as CSSProperties
+  const pillIndex = doc === 'notenstaender' ? 0 : doc === 'schnelleinstieg' ? 1 : 2
+  const segmentStyle = { '--pill-index': pillIndex, '--pill-count': 3 } as CSSProperties
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -369,6 +375,11 @@ export function HelpDialog({ open, initialDoc = 'schnelleinstieg', onOpenChange,
                   <ArrowLeft size={21} />
                 </Dialog.Close>
                 <div className="help-segment" role="group" aria-label="Hilfe-Ansicht" style={segmentStyle}>
+                  <button type="button" aria-pressed={doc === 'notenstaender'}
+                    title="Notenständer & Auftritt (einfache Anleitung)"
+                    onClick={() => switchDoc('notenstaender')}>
+                    Notenständer
+                  </button>
                   <button type="button" aria-pressed={doc === 'schnelleinstieg'}
                     onClick={() => switchDoc('schnelleinstieg')}>
                     Schnelleinstieg
