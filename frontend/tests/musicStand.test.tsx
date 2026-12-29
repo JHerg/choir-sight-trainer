@@ -119,9 +119,12 @@ it('respektiert die Seitengrenzen, den Tastenfokus und gehaltene Pedaltasten',as
   const back=screen.getByLabelText('Zurück') as HTMLButtonElement
   const forward=screen.getByLabelText('Weiter') as HTMLButtonElement
   expect(back.disabled).toBe(true)
+  let currentPage = 1
   for (const [command,page] of [['ArrowLeft',1],['ArrowRight',2],['PageDown',3],['PageUp',2],
     ['ArrowLeft',1],[' ',2],['End',4],['PageDown',4]] as const) {
-    expect(key(command)).toBe(false)
+    // preventDefault() nur beim tatsächlichen Umblättern (nicht an der ersten/letzten Seite)
+    expect(key(command)).toBe(page === currentPage)
+    currentPage = page
     expect(counter()).toBe('Seite '+page+' von 4')
   }
   expect(forward.disabled).toBe(true)

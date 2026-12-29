@@ -26,7 +26,7 @@ import { ScanReport } from './ScanSheet'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
 import { ScoreView } from './ScoreView'
-import { activeCounts } from '../core/counting'
+import { activeCounts, hasCompoundSixEight } from '../core/counting'
 import { defaultStrictness, type Assessment, type Report, type Strictness } from '../core/scoringEngine'
 import { AssessmentSheet } from './AssessmentSheet'
 import { PitchRibbon, type TracePoint } from './PitchRibbon'
@@ -39,7 +39,7 @@ const layouts = { treble:'Violinschlüssel', bass:'Bassschlüssel', combined_alt
 const hints = { off:'Aus', numbers_1_7:'1–7', solfege_do_re_mi:'Do–Re–Mi', auto_fade_hints:'1–7 im ersten Durchlauf' }
 const rehearsal = {phrase_loop:'Phrasen-Loop',guided_fadeout:'Führung ausblenden',exam_run:'Prüfungs-Durchlauf',friction_hold:'Reibung & Halten'}
 const modes = { ...rehearsal, wait:'Warten', listen:'Klavier anhören', sing:'Singen mit Bewertung', ta:'Rhythmus · Ta', clap:'Rhythmus · Klatschen' }
-const counting = { off:'Aus', quarter:'Viertel', eighth:'Achtel' }
+const counting = { off:'Aus', quarter:'Grob', eighth:'Alle' }
 const levels: Record<Strictness,string> = { relaxed:'Locker', choir:'Chor', precise:'Präzise' }
 const help = {
   phrase_loop:'Höre die Phrase und singe nach dem Vorzählen. Stoppen öffnet die letzte vollständige Auswertung.',
@@ -558,6 +558,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
               </div>
             </div>}
             <Choice label="Zählzeiten" options={counting} value={countMode} change={countMode=>global.change({countMode})}/>
+            {countMode!=='off' && hasCompoundSixEight(score.bars) && <p>6/8: 2er-Puls / 1–6</p>}
             {countMode!=='off' && <Switch label="Nur im ersten Durchlauf" value={fade} change={v=>{global.change({fade:v});setRun(1)}}/>}
             {!wait && <>
               <Switch label="Schläge anzeigen" value={beatVisible} change={beatVisible=>global.change({beatVisible})}/>

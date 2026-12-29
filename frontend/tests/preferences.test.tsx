@@ -80,7 +80,7 @@ describe('Lokale Einstellungen',()=>{
     await user.selectOptions(screen.getByLabelText('Training'),'Singen mit Bewertung')
     expect(chosen('Bewertungsstrenge')).toBe('relaxed')
     await user.selectOptions(screen.getByLabelText('Stufen'),'1–7 im ersten Durchlauf')
-    await user.selectOptions(screen.getByLabelText('Zählzeiten'),'Achtel')
+    await user.selectOptions(screen.getByLabelText('Zählzeiten'),'Alle')
     for (const label of ['Nur im ersten Durchlauf','Leiser Achtelklick','Live-Notensystem','Klavierbegleitung']) await user.click(toggle(label))
     await user.click(screen.getByLabelText('Schließen'))
     await user.click(screen.getByLabelText('Noten vergrößern'))

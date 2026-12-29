@@ -89,6 +89,7 @@ describe('Getrennte Persistenz für Strophen-Ausrollen (choir-stand-v1 vs. choir
       scale: 110,
       hintSeen: true,
       unrollVerses: false,
+      fillEmptyRepeatLyrics: false,
       largeLyrics: false,
       allMeasureNumbers: false,
       showCounts: false,

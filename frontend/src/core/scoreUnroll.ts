@@ -39,6 +39,21 @@ export interface UnrollResult {
   verses: number[]
 }
 
+export interface UnrollOptions {
+  /** When true, empty/missing lyrics in later unrolled passes fall back to verse 1 text without overwriting existing verse text. */
+  fillEmptyRepeatLyrics?: boolean
+}
+
+/**
+ * Counts the number of `<measure>` elements in the first `<part>` of a MusicXML string.
+ */
+export function countScoreMeasures(xml: string): number {
+  const partMatch = /<part\b[^>]*>([\s\S]*?)<\/part>/i.exec(xml)
+  if (!partMatch) return 0
+  const matches = partMatch[1]!.match(/<measure\b/gi)
+  return matches ? matches.length : 0
+}
+
 const xmlOptions = {
   preserveOrder: true,
   ignoreAttributes: false,
@@ -980,7 +995,55 @@ function sanitizePassBoundaries(measures: XmlNode[], stripIncoming: boolean, str
   }
 }
 
-export function unrollScoreXml(xml: string, verses?: readonly number[] | null): UnrollResult {
+function hasMeaningfulLyricContent(lyric: XmlNode): boolean {
+  const children = childrenOf([lyric], 'lyric')
+  for (const child of children) {
+    if (child.extend) return true
+    if (child.text) {
+      const txt = String(childrenOf([child], 'text')[0]?.['#text'] ?? '').trim()
+      if (txt.length > 0) return true
+    }
+  }
+  return false
+}
+
+function fillMissingVerseLyrics(measureNode: XmlNode, targetVerse: number): void {
+  if (targetVerse <= 1) return
+  for (const item of childrenOf([measureNode], 'measure')) {
+    if (!item.note) continue
+    const note = childrenOf([item], 'note')
+    if (note.some(n => n.rest)) continue
+    let verse1Lyric: XmlNode | undefined
+    let hasTargetContent = false
+    for (const child of note) {
+      if (!child.lyric) continue
+      const num = lyricNumber(child)
+      if (num === 1 && !verse1Lyric && hasMeaningfulLyricContent(child)) {
+        verse1Lyric = child
+      }
+      if (num === targetVerse && hasMeaningfulLyricContent(child)) {
+        hasTargetContent = true
+      }
+    }
+    if (hasTargetContent || !verse1Lyric) continue
+    for (let k = note.length - 1; k >= 0; k--) {
+      const child = note[k]!
+      if (child.lyric && lyricNumber(child) === targetVerse) {
+        note.splice(k, 1)
+      }
+    }
+    const copy = cloneNode(verse1Lyric)
+    copy[':@'] = { ...(attrsOf(copy) ?? {}), '@_number': String(targetVerse) }
+    note.push(copy)
+  }
+}
+
+export function unrollScoreXml(
+  xml: string,
+  verses?: readonly number[] | null,
+  options?: UnrollOptions,
+): UnrollResult {
+  const fillEmptyRepeatLyrics = options?.fillEmptyRepeatLyrics === true
   const analyzed = analyzeScore(xml, verses)
   if (!analyzed.ok) {
     const count = analyzed.capability.estimatedMeasures
@@ -1047,6 +1110,9 @@ export function unrollScoreXml(xml: string, verses?: readonly number[] | null): 
         reconcileMeasureAttributes(measureItems, entrySnapshots[step.origIdx]!, activeState, isFirstOutput)
 
         if (step.unrolled && step.verse !== null) {
+          if (fillEmptyRepeatLyrics && step.verse > 1) {
+            fillMissingVerseLyrics(cloned, step.verse)
+          }
           filterPartMeasures([cloned], [step.verse])
         } else if (!step.unrolled && effectiveVerses.length < availableVerses.length) {
           filterPartMeasures([cloned], effectiveVerses)

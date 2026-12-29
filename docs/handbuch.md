@@ -84,7 +84,7 @@ Tippe unten rechts auf **Mixer**:
 
 - **SATB-Stimmen mischen:** Wähle unter **Meine Stimme** deine Linie, blende optional **Alle Stimmen zeigen** ein und passe über **Stimmen mischen** Lautstärke, **Solo**, **Stumm** und Klang (*Klavier*, *Cello*, *Fläche*) oder die Presets (*Solo lernen*, *Fokus-Probe*, *Stütze leise*, *Chor-Karaoke*) an – auch live während der Wiedergabe.
 - **Takt-Bereich & Wiederholen:** Wähle **Von Takt** und **Bis Takt** sowie auf Wunsch **Abschnitt wiederholen** (`↻`). Ein eingeschränkter Abschnitt läuft geradlinig von Start- bis Endtakt; im ganzen Stück bleiben Wiederholungszeichen inklusive **1. und 2. Haus** aktiv. Oben in der Statuszeile erscheint eine kleine Pille (z. B. `Takte 4–8 · ↻`), über deren `×` du Bereich und Schleife mit einem Tipp zurücksetzt.
-- **Transposition, Text & Lernhilfen:** Verschiebe die Partitur um bis zu ±6 Halbtöne, blende **Text anzeigen** oder einzelne **Strophen** ein/aus, aktiviere **Stufen** (`1–7` oder `Do–Re–Mi`), **Zählzeiten** (`Viertel`/`Achtel`) und das **Tempo** (`40–160 BPM`).
+- **Transposition, Text & Lernhilfen:** Verschiebe die Partitur um bis zu ±6 Halbtöne, blende **Text anzeigen** oder einzelne **Strophen** ein/aus, aktiviere **Stufen** (`1–7` oder `Do–Re–Mi`), **Zählzeiten** (`Grob`/`Alle`) und das **Tempo** (`40–160 BPM`).
 - **Audio exportieren (WAV):** Über **Mehr → Audio exportieren** erstellst du direkt aus deinen aktuellen Mixer-, Tempo-, Transpositions- und Bereichs-Einstellungen eine fertige Übe-Audiodatei (*Kompakt* für Messenger oder *Hoch* in Stereo) zum Offline-Hören oder Teilen im Chor.
 
 ---

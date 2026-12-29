@@ -1,10 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, SkipBack, SkipForward, Sun, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { Bookmark, ChevronLeft, ChevronRight, ListMusic, Maximize2, Minimize2, Minus, Plus, SkipBack, SkipForward, Sun, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { hasCompoundSixEight, type Bar, type CountMode } from '../core/counting'
 import { readEnsemble } from '../core/musicXmlParser'
 import {
   canUnrollScore,
+  countScoreMeasures,
   findUnrolledMeasure,
   mapAnnotationsToUnrolled,
   originalMeasureFromUnrolled,
@@ -63,6 +64,19 @@ interface StandProps {
   close:()=>void
 }
 
+function isTextInputElement(el: Element | null): boolean {
+  if (!el) return false
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true
+  if (el instanceof HTMLElement && el.isContentEditable) return true
+  return !!el.closest('[contenteditable="true"]')
+}
+
+function isInteractiveSpaceElement(el: Element | null): boolean {
+  if (!el) return false
+  if (el instanceof HTMLButtonElement || el instanceof HTMLAnchorElement) return true
+  return !!el.closest('button, a, [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"]')
+}
+
 export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
   const panel=useRef<HTMLDivElement>(null)
   const frame=useRef<HTMLDivElement>(null)
@@ -90,10 +104,13 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
   const [failed,setFailed]=useState(false)
   const [hud,setHud]=useState(false)
   const [verseOpen,setVerseOpen]=useState(false)
+  const [jumpInput,setJumpInput]=useState('')
+  const [jumpError,setJumpError]=useState('')
   const [awake,setAwake]=useState(true)
   const canFilterVerses=showLyrics && !!availableVerses && availableVerses.length>=2 && !!onChangeVerses
   const activeVerses=canFilterVerses?normalizeVerses(verses,availableVerses):null
   const unrollPref=standPref.value.unrollVerses
+  const fillEmptyRepeatLyrics=standPref.value.fillEmptyRepeatLyrics
   const unrollCap=useMemo(
     ()=>sourceXml ? canUnrollScore(sourceXml,canFilterVerses?activeVerses:null) : undefined,
     [sourceXml,canFilterVerses,activeVerses],
@@ -112,7 +129,7 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
   const rendered=useMemo(()=>{
     if (!unrollActive || !sourceXml) return {xml,marks,measureMap:undefined as number[]|undefined,bars:undefined as Bar[]|undefined}
     try {
-      const res=unrollScoreXml(sourceXml,canFilterVerses?activeVerses:null)
+      const res=unrollScoreXml(sourceXml,canFilterVerses?activeVerses:null,{fillEmptyRepeatLyrics})
       if (!res.unrolled) return {xml,marks,measureMap:undefined as number[]|undefined,bars:undefined as Bar[]|undefined}
       const ensemble=readEnsemble(res.xml,{
         active:soActive,
@@ -135,7 +152,7 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
     } catch {
       return {xml,marks,measureMap:undefined as number[]|undefined,bars:undefined as Bar[]|undefined}
     }
-  },[unrollActive,sourceXml,canFilterVerses,activeVerses,soActive,soAll,soLayout,soTranspose,soVoice,soOctave,soHints,soScan,showLyrics,xml,marks])
+  },[unrollActive,sourceXml,canFilterVerses,activeVerses,fillEmptyRepeatLyrics,soActive,soAll,soLayout,soTranspose,soVoice,soOctave,soHints,soScan,showLyrics,xml,marks])
   const countBars=useMemo<Bar[]>(()=>{
     if (!showCounts) return []
     if (rendered.bars) return rendered.bars.map(b=>({...b,staff:0}))
@@ -153,6 +170,17 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
     [showCounts,countBars,rendered.xml],
   )
   useEffect(()=>{ if (!hud) setVerseOpen(false) },[hud])
+  useEffect(()=>{ if (!verseOpen) { setJumpInput(''); setJumpError('') } },[verseOpen])
+  const maxMeasure=useMemo(()=>{
+    if (rendered.measureMap?.length) return rendered.measureMap.length
+    const counted=countScoreMeasures(rendered.xml)
+    if (counted>0) return counted
+    return pages.at(-1)?.first ?? 1
+  },[rendered.measureMap,rendered.xml,pages])
+  const bookmarks=useMemo(
+    ()=>[...rendered.marks].filter(m=>m.type==='bookmark').sort((a,b)=>a.measure-b.measure),
+    [rendered.marks],
+  )
   const supported=!!navigator.wakeLock?.request
   const unavailable=useScreenWakeLock(awake && supported)
   const fullscreenSupported=typeof document!=='undefined' && !!document.fullscreenEnabled
@@ -311,38 +339,77 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
     if (pages[to]) setMeasure(pages[to].first)
   }
 
+  function jumpToMeasure(target:number) {
+    if (!Number.isSafeInteger(target) || target<1 || target>maxMeasure) return
+    dismissHint()
+    setMeasure(target)
+    setJumpInput('')
+    setJumpError('')
+    setVerseOpen(false)
+  }
+
+  function handleJumpSubmit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const raw=jumpInput.trim()
+    if (!/^\d+$/.test(raw)) {
+      setJumpError(maxMeasure<=1?'Bitte Takt 1 eingeben.':'Bitte eine Taktnummer von 1 bis '+maxMeasure+' eingeben.')
+      return
+    }
+    const target=Number(raw)
+    if (!Number.isSafeInteger(target) || target<1 || target>maxMeasure) {
+      setJumpError(maxMeasure<=1?'Dieses Stück hat nur Takt 1.':'Bitte eine Taktnummer von 1 bis '+maxMeasure+' eingeben.')
+      return
+    }
+    jumpToMeasure(target)
+  }
+
+  const keyStateRef=useRef({index,pages,handleClose,dismissHint,verseOpen,go})
+  keyStateRef.current={index,pages,handleClose,dismissHint,verseOpen,go}
+
   useEffect(()=>{
     function key(event:KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey) return
+      const {index:curIdx,pages:curPages,handleClose:curClose,dismissHint:curDismiss,verseOpen:curVerseOpen,go:curGo}=keyStateRef.current
+      if (event.key==='Escape') {
+        event.preventDefault()
+        if (!event.repeat) {
+          if (curVerseOpen) setVerseOpen(false)
+          else curClose()
+        }
+        return
+      }
+      if (event.key==='Tab') {
+        curDismiss()
+        setHud(true)
+        return
+      }
+      const targetEl=(event.target instanceof Element ? event.target : null) ?? document.activeElement
+      if (isTextInputElement(targetEl)) return
       let to:number
       switch (event.key) {
-        case ' ':
-          if (document.activeElement instanceof HTMLButtonElement) return
-          to=index+1
+        case ' ': {
+          if (curVerseOpen || isInteractiveSpaceElement(targetEl)) return
+          const nestedDialog=targetEl?.closest('[role="dialog"]')
+          if (nestedDialog && nestedDialog!==panel.current) return
+          to=event.shiftKey?curIdx-1:curIdx+1
           break
-        case 'ArrowRight': case 'PageDown': to=index+1;break
-        case 'ArrowLeft': case 'PageUp': to=index-1;break
+        }
+        case 'ArrowRight': case 'PageDown': to=curIdx+1;break
+        case 'ArrowLeft': case 'PageUp': to=curIdx-1;break
         case 'Home': to=0;break
-        case 'End': to=pages.length-1;break
-        case 'Escape':
-          event.preventDefault()
-          if (!event.repeat) {
-            if (verseOpen) setVerseOpen(false)
-            else handleClose()
-          }
-          return
-        case 'Tab': dismissHint(); setHud(true); return
+        case 'End': to=curPages.length-1;break
         default:return
       }
+      if (!curPages.length || to<0 || to>=curPages.length || to===curIdx) return
       event.preventDefault()
       if (!event.repeat) {
-        dismissHint()
-        go(to)
+        curDismiss()
+        curGo(to)
       }
     }
     document.addEventListener('keydown',key,true)
     return ()=>document.removeEventListener('keydown',key,true)
-  },[index,pages,handleClose,dismissHint,verseOpen])
+  },[])
 
   const start=useRef<{x:number,y:number,id:number}>(undefined)
   function down(e:PointerEvent<HTMLDivElement>) {
@@ -494,11 +561,49 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
                   <span>{canFilterVerses?'Strophen hintereinander':'Wiederholung ausrollen'}</span>
                   <span className="switch"/>
                 </button>
+                {canFilterVerses && unrollActive && (
+                  <button type="button" className="stand-unroll-row" role="switch"
+                    aria-checked={fillEmptyRepeatLyrics}
+                    onClick={()=>{dismissHint();standPref.change({fillEmptyRepeatLyrics:!fillEmptyRepeatLyrics})}}>
+                    <span>Fehlenden Text im 2. Durchlauf übernehmen</span>
+                    <span className="switch"/>
+                  </button>
+                )}
                 {!unrollCap?.supported && unrollCap?.reason && (
                   <span className="stand-unroll-note">{unrollReasonLabel(unrollCap.reason)}</span>
                 )}
               </div>
             )}
+            <div className="stand-jump-box stand-popover-sep">
+              <span className="stand-verse-heading">
+                {bookmarks.length > 0 ? 'Zu Takt / Lesezeichen' : 'Zu Takt springen'}
+              </span>
+              {bookmarks.length > 0 && (
+                <div className="stand-jump-bookmarks" role="group" aria-label="Lesezeichen">
+                  {bookmarks.map(mark => (
+                    <button key={mark.id} type="button" className="stand-bookmark-chip"
+                      onClick={() => jumpToMeasure(mark.measure)}>
+                      <Bookmark size={14} aria-hidden="true" />
+                      <span className="stand-bookmark-label">{mark.label}</span>
+                      <span className="stand-bookmark-bar">Takt {mark.measure}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <form className="stand-jump-form" onSubmit={handleJumpSubmit} noValidate>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  aria-label="Taktnummer"
+                  placeholder={maxMeasure <= 1 ? 'Takt 1' : 'Takt 1–' + maxMeasure}
+                  value={jumpInput}
+                  onChange={e => { setJumpInput(e.target.value); setJumpError('') }}
+                />
+                <button type="submit" className="stand-jump-submit">Zu Takt</button>
+              </form>
+              {jumpError && <p className="stand-jump-error" role="alert">{jumpError}</p>}
+            </div>
           </div>
         )}
         <div className="stand-bar" data-open={hud}

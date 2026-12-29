@@ -217,7 +217,7 @@
   right: 0;
   margin-inline: auto;
   bottom: calc(80px + var(--safe-bottom));
-  width: max-content;
+  width: min(360px, calc(100% - 28px - var(--safe-left) - var(--safe-right)));
   max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right));
   max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
   overflow-y: auto;
@@ -275,6 +275,7 @@
   padding: 0 2px;
   font-size: 14px;
   font-weight: 500;
+  text-align: left;
   color: var(--text-primary);
   touch-action: manipulation;
 }
@@ -285,6 +286,85 @@
   font-size: 12.5px;
   line-height: 1.35;
   color: var(--text-secondary);
+}
+
+.stand-jump-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stand-jump-bookmarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stand-bookmark-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  text-align: left;
+  touch-action: manipulation;
+}
+.stand-bookmark-chip svg {
+  flex-shrink: 0;
+  color: var(--accent-primary);
+}
+.stand-bookmark-label {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stand-bookmark-bar {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.stand-jump-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stand-jump-form input {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums lining-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.stand-jump-submit {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--accent-primary);
+  color: var(--bg-canvas);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.stand-jump-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--feedback-bad);
 }
 
 .stand-setlist {

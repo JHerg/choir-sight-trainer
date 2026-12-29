@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.22.0`)
+# Architektur & Entwicklung (`v1.23.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 

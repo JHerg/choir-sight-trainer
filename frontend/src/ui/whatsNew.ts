@@ -7,6 +7,17 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.23.0',
+    date: 'Dezember 2026',
+    title: 'Mehr Proben-Komfort am Notenpult & klare Mappen-Vorschau',
+    items: [
+      'Im Notenständer blätterst du jetzt noch verlässlicher per Tastatur und Bluetooth-Fußpedal (Pfeile, Bild-Tasten, Leertaste und Umschalt+Leertaste – ohne versehentlichen Liedwechsel am Stückende und sicher geschützt bei offenen Feldern oder Schaltern).',
+      'Beim Öffnen einer geteilten Auftrittsmappe erscheint vor dem Speichern eine ruhige Vorschau mit Titel, Auftrittsdatum, Liedanzahl und kompletter Liedliste; in jeder geöffneten Mappe führt ein eigener „Notenständer“-Knopf direkt ins erste Lied.',
+      'Im „Ansicht“-Menü des Notenständers kannst du jetzt direkt zu einer Taktnummer oder einem Lesezeichen springen und beim Strophen-Ausrollen auf Wunsch fehlenden Text aus Strophe 1 für den zweiten Durchlauf übernehmen.',
+      'Die Zählzeiten-Auswahl im Übungsmodus heißt jetzt einheitlich „Grob“ und „Alle“ (im 6/8-Takt mit Hinweis „6/8: 2er-Puls / 1–6“).',
+    ],
+  },
+  {
     version: '1.22.0',
     date: 'Dezember 2026',
     title: 'Optionale Zählhilfe am Notenpult & klarerer Editor',

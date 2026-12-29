@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readEnsemble } from './musicXmlParser'
 import {
   canUnrollScore,
+  countScoreMeasures,
   findUnrolledMeasure,
   mapAnnotationsToUnrolled,
   MAX_UNROLLED_MEASURES,
@@ -345,5 +346,61 @@ describe('scoreUnroll', () => {
     expect(originalMeasureFromUnrolled(map, 4)).toBe(2)
     expect(originalMeasureFromUnrolled(map, 5)).toBe(3)
     expect(originalMeasureFromUnrolled(map, 6)).toBe(4)
+  })
+
+  it('übernimmt mit fillEmptyRepeatLyrics fehlenden Text aus Strophe 1 im Bass (G2–C3) und Sopran (C5–G5), ohne vorhandene Strophen zu überschreiben', () => {
+    // Bass-Lied (G2–C3): Note 1 hat Strophe 1 & 2, Note 2 hat nur Strophe 1 (Strophe 2 fehlt),
+    // Note 3 hat Strophe 1 & leeres <lyric number="2"><text/></lyric>, Note 4 hat Strophe 1 & 2 (muss erhalten bleiben).
+    const bassXml = wrapScore([{
+      id: 'P1',
+      name: 'Bass',
+      measures: [
+        bassAttrs(0) +
+          noteXml('G', 2, 1, [[1, 'Still'], [2, 'Warm']]) +
+          noteXml('A', 2, 1, [[1, 'ruht']]) +
+          `<note><pitch><step>B</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><lyric number="1"><text>das</text></lyric><lyric number="2"><text></text></lyric></note>` +
+          noteXml('C', 3, 1, [[1, 'Tal'], [2, 'Meer']]),
+      ],
+    }])
+    expect(countScoreMeasures(bassXml)).toBe(1)
+
+    // Standard (fillEmptyRepeatLyrics omitted / false): unverändert -> Note 2 & 3 bleiben im 2. Durchlauf leer
+    const defRes = unrollScoreXml(bassXml)
+    expect(defRes.unrolled).toBe(true)
+    const defParsed = readEnsemble(defRes.xml, { showLyrics: true })
+    const defPass2 = defParsed.tracks[0]!.notes.filter(n => n.measure === 2).map(n => n.lyric ?? '')
+    expect(defPass2).toEqual(['Warm', '', '', 'Meer'])
+
+    // Mit fillEmptyRepeatLyrics: true -> Note 2 ("ruht") & Note 3 ("das") übernehmen Strophe 1, Note 1 ("Warm") & Note 4 ("Meer") bleiben unangetastet!
+    const filledRes = unrollScoreXml(bassXml, null, { fillEmptyRepeatLyrics: true })
+    expect(filledRes.unrolled).toBe(true)
+    expect(countScoreMeasures(filledRes.xml)).toBe(2)
+    const filledParsed = readEnsemble(filledRes.xml, { showLyrics: true })
+    const pass1 = filledParsed.tracks[0]!.notes.filter(n => n.measure === 1).map(n => n.lyric ?? '')
+    const pass2 = filledParsed.tracks[0]!.notes.filter(n => n.measure === 2).map(n => n.lyric ?? '')
+    expect(pass1).toEqual(['Still', 'ruht', 'das', 'Tal'])
+    expect(pass2).toEqual(['Warm', 'ruht', 'das', 'Meer'])
+
+    // Sopran-Lied (C5–G5) mit 3 Strophen: Takt 1 hat Strophe 1, 2, 3; Takt 2 hat Strophe 1 & 2, aber keine Strophe 3.
+    const sopranoXml = wrapScore([{
+      id: 'P1',
+      name: 'Sopran',
+      measures: [
+        sopranoAttrs(0) +
+          noteXml('C', 5, 2, [[1, 'Eins'], [2, 'Zwei'], [3, 'Drei']]) +
+          noteXml('E', 5, 2, [[1, 'hell'], [2, 'klar'], [3, 'weit']]),
+        noteXml('G', 5, 2, [[1, 'singt'], [2, 'klingt']]) +
+          noteXml('C', 5, 2, [[1, 'fort'], [2, 'hier']]),
+      ],
+    }])
+    const sopDefault = readEnsemble(unrollScoreXml(sopranoXml).xml, { showLyrics: true })
+    // Takt 6 = 3. Strophe, Original-Takt 2 -> ohne Option leer
+    expect(sopDefault.tracks[0]!.notes.filter(n => n.measure === 6).map(n => n.lyric ?? '')).toEqual(['', ''])
+
+    const sopFilled = readEnsemble(unrollScoreXml(sopranoXml, null, { fillEmptyRepeatLyrics: true }).xml, { showLyrics: true })
+    // Takt 4 = 2. Strophe, Original-Takt 2 -> bestehende Strophe 2 bleibt erhalten!
+    expect(sopFilled.tracks[0]!.notes.filter(n => n.measure === 4).map(n => n.lyric ?? '')).toEqual(['klingt', 'hier'])
+    // Takt 6 = 3. Strophe, Original-Takt 2 -> übernimmt fehlenden Text aus Strophe 1!
+    expect(sopFilled.tracks[0]!.notes.filter(n => n.measure === 6).map(n => n.lyric ?? '')).toEqual(['singt', 'fort'])
   })
 })

@@ -54,6 +54,7 @@ export interface StandSettings {
   scale:number
   hintSeen:boolean
   unrollVerses:boolean
+  fillEmptyRepeatLyrics:boolean
   largeLyrics:boolean
   allMeasureNumbers:boolean
   showCounts:boolean
@@ -82,7 +83,7 @@ export const pitchPipeDefaults:PitchPipeSettings={
   mode:'single', sound:'piano',
 }
 export const standDefaults:StandSettings={
-  scale:100,hintSeen:false,unrollVerses:false,largeLyrics:false,
+  scale:100,hintSeen:false,unrollVerses:false,fillEmptyRepeatLyrics:false,largeLyrics:false,
   allMeasureNumbers:false,showCounts:false,countGranularity:'coarse',
 }
 export const printDefaults:PrintSettings={size:'normal',orientation:'portrait',unrollVerses:false}
@@ -147,6 +148,7 @@ function standSettings(raw:unknown):StandSettings {
     scale:number(d.scale,70,160,10)??standDefaults.scale,
     hintSeen:flag(d.hintSeen,false),
     unrollVerses:flag(d.unrollVerses,false),
+    fillEmptyRepeatLyrics:flag(d.fillEmptyRepeatLyrics,false),
     largeLyrics:flag(d.largeLyrics,false),
     allMeasureNumbers:flag(d.allMeasureNumbers,false),
     showCounts:flag(d.showCounts,false),

@@ -31,7 +31,6 @@ import {
 } from '../core/setlists'
 import {
   buildSetlistExport,
-  formatSetlistImportSummary,
   parseSetlistExport,
   planSetlistImport,
   sanitizeSetlistFilename,
@@ -66,6 +65,16 @@ interface SetlistsViewProps {
 }
 
 const pieceCountLabel = (n: number) => (n === 1 ? '1 Lied' : n + ' Lieder')
+
+function readFileText(file: File): Promise<string> {
+  if (typeof file.text === 'function') return file.text()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+    reader.onerror = () => reject(reader.error ?? new Error('Datei konnte nicht gelesen werden.'))
+    reader.readAsText(file)
+  })
+}
 
 export function SetlistsView({
   setlists,
@@ -180,7 +189,8 @@ export function SetlistsView({
     setBusy(true)
     setStatus('')
     try {
-      const parsed = parseSetlistExport(await picked.text())
+      const rawText = await readFileText(picked)
+      const parsed = parseSetlistExport(rawText)
       const existingInputs = allPieces
         .filter((p): p is Piece & { id: string } => !!p.id)
         .map(p => ({ id: p.id, title: p.title, xml: p.xml, builtIn: p.builtIn, readOnly: p.readOnly }))
@@ -224,98 +234,155 @@ export function SetlistsView({
     void persist(setlists.map(s => (s.id === activeSetlist.id ? nextList : s)))
   }
 
-  const importSheet = (
-    <BottomSheet
-      title="Auftrittsmappe importieren"
-      open={!!importPlan}
-      onOpenChange={open => { if (!open && !busy) setImportPlan(undefined) }}
-    >
-      {importPlan && (
-        <div className="setlist-import-sheet">
-          <p className="setlist-import-summary" role="status">{formatSetlistImportSummary(importPlan)}</p>
-
-          {importPlan.matchingSetlist && (
-            <div className="setlist-merge-group" role="group" aria-label="Vorhandene Mappe">
-              <p className="setlist-import-hint">
-                Diese Mappe ist bereits als „{importPlan.matchingSetlist.name}“ vorhanden.
-              </p>
-              <div className="setlist-choice-row">
-                <button
-                  type="button"
-                  aria-pressed={mergeMode === 'update'}
-                  onClick={() => setMergeMode('update')}
-                >
-                  Bestehende aktualisieren
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={mergeMode === 'create'}
-                  onClick={() => setMergeMode('create')}
-                >
-                  Als neue Mappe
-                </button>
-              </div>
+  const importSheet = (() => {
+    const plan = importPlan
+    const dateLabel = plan ? formatSetlistDate(plan.file.setlist.date) : ''
+    const plannedById = plan ? new Map(plan.pieces.map(p => [p.exported.id, p])) : undefined
+    const importItems = plan && plannedById
+      ? plan.file.setlist.items
+          .map(item => plannedById.get(item.pieceId))
+          .filter((entry): entry is NonNullable<typeof entry> => !!entry)
+      : []
+    const songCount = importItems.length
+    const breakdownParts: string[] = []
+    if (plan) {
+      if (plan.newCount > 0) breakdownParts.push(plan.newCount === 1 ? '1 neu' : plan.newCount + ' neu')
+      if (plan.existingCount > 0) {
+        breakdownParts.push(
+          plan.existingCount === 1
+            ? '1 bereits in deiner Bibliothek'
+            : plan.existingCount + ' bereits in deiner Bibliothek',
+        )
+      }
+      if (plan.changedCount > 0) {
+        breakdownParts.push(plan.changedCount === 1 ? '1 geändert' : plan.changedCount + ' geändert')
+      }
+    }
+    return (
+      <BottomSheet
+        title="Auftrittsmappe hinzufügen"
+        open={!!plan}
+        onOpenChange={open => { if (!open && !busy) setImportPlan(undefined) }}
+      >
+        {plan && (
+          <div className="setlist-import-sheet">
+            <div className="setlist-import-head">
+              <h3 className="font-editorial">{plan.file.setlist.name}</h3>
+              {dateLabel && (
+                <span className="setlist-detail-date">
+                  <Calendar size={14} aria-hidden="true" />
+                  {dateLabel}
+                </span>
+              )}
             </div>
-          )}
 
-          {importPlan.changedCount > 0 && (
-            <div className="setlist-conflicts">
-              <h3>Geänderte Stücke</h3>
-              {importPlan.pieces
-                .filter(p => p.status === 'changed')
-                .map(entry => {
-                  const chosen = conflictChoices[entry.exported.id] ?? entry.defaultAction
-                  return (
-                    <div className="setlist-conflict-card" key={entry.exported.id}>
-                      <strong>{entry.exported.title}</strong>
-                      <small>
-                        {entry.matchReason === 'title'
-                          ? 'Gleicher Titel, anderer Inhalt'
-                          : !entry.canReplace
-                            ? 'Abweichende Fassung des Beispielstücks'
-                            : 'Geänderte Fassung zu vorhandenem Stück'}
-                      </small>
-                      <div className="setlist-choice-row" role="group" aria-label={'Konflikt für ' + entry.exported.title}>
-                        <button
-                          type="button"
-                          aria-pressed={chosen === 'keep'}
-                          onClick={() => setConflictChoices(prev => ({ ...prev, [entry.exported.id]: 'keep' }))}
-                        >
-                          Bestehendes behalten
-                        </button>
-                        {entry.canReplace && (
+            <p className="setlist-import-summary" role="status">
+              Enthält {pieceCountLabel(songCount)} für „{plan.file.setlist.name}“ – jetzt hinzufügen?
+            </p>
+
+            {breakdownParts.length > 0 && (
+              <p className="setlist-import-breakdown">{breakdownParts.join(' · ')}</p>
+            )}
+
+            {importItems.length > 0 && (
+              <ol className="setlist-import-list" aria-label="Enthaltene Lieder">
+                {importItems.map((entry, idx) => (
+                  <li key={`${entry.exported.id}-${idx}`} className="setlist-import-item">
+                    <span className="setlist-item-num" aria-hidden="true">{idx + 1}</span>
+                    <span className="setlist-import-item-title">{entry.exported.title}</span>
+                    <span className="setlist-import-badge" data-status={entry.status}>
+                      {entry.status === 'new' ? 'Neu' : entry.status === 'existing' ? 'Vorhanden' : 'Geändert'}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {plan.matchingSetlist && (
+              <div className="setlist-merge-group" role="group" aria-label="Vorhandene Mappe">
+                <p className="setlist-import-hint">
+                  Diese Mappe ist bereits als „{plan.matchingSetlist.name}“ vorhanden.
+                </p>
+                <div className="setlist-choice-row">
+                  <button
+                    type="button"
+                    aria-pressed={mergeMode === 'update'}
+                    onClick={() => setMergeMode('update')}
+                  >
+                    Bestehende aktualisieren
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={mergeMode === 'create'}
+                    onClick={() => setMergeMode('create')}
+                  >
+                    Als neue Mappe
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {plan.changedCount > 0 && (
+              <div className="setlist-conflicts">
+                <h3>Geänderte Stücke</h3>
+                {plan.pieces
+                  .filter(p => p.status === 'changed')
+                  .map(entry => {
+                    const chosen = conflictChoices[entry.exported.id] ?? entry.defaultAction
+                    return (
+                      <div className="setlist-conflict-card" key={entry.exported.id}>
+                        <strong>{entry.exported.title}</strong>
+                        <small>
+                          {entry.matchReason === 'title'
+                            ? 'Gleicher Titel, anderer Inhalt'
+                            : !entry.canReplace
+                              ? 'Abweichende Fassung des Beispielstücks'
+                              : 'Geänderte Fassung zu vorhandenem Stück'}
+                        </small>
+                        <div className="setlist-choice-row" role="group" aria-label={'Konflikt für ' + entry.exported.title}>
                           <button
                             type="button"
-                            aria-pressed={chosen === 'replace'}
-                            onClick={() => setConflictChoices(prev => ({ ...prev, [entry.exported.id]: 'replace' }))}
+                            aria-pressed={chosen === 'keep'}
+                            onClick={() => setConflictChoices(prev => ({ ...prev, [entry.exported.id]: 'keep' }))}
                           >
-                            Aktualisieren
+                            Bestehendes behalten
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          aria-pressed={chosen === 'copy'}
-                          onClick={() => setConflictChoices(prev => ({ ...prev, [entry.exported.id]: 'copy' }))}
-                        >
-                          Als Kopie
-                        </button>
+                          {entry.canReplace && (
+                            <button
+                              type="button"
+                              aria-pressed={chosen === 'replace'}
+                              onClick={() => setConflictChoices(prev => ({ ...prev, [entry.exported.id]: 'replace' }))}
+                            >
+                              Aktualisieren
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            aria-pressed={chosen === 'copy'}
+                            onClick={() => setConflictChoices(prev => ({ ...prev, [entry.exported.id]: 'copy' }))}
+                          >
+                            Als Kopie
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
-            </div>
-          )}
+                    )
+                  })}
+              </div>
+            )}
 
-          <button type="button" className="primary" disabled={busy} onClick={() => void confirmImport()}>
-            Mappe importieren
-          </button>
-          <button type="button" className="version-cancel" disabled={busy} onClick={() => setImportPlan(undefined)}>
-            Abbrechen
-          </button>
-        </div>
-      )}
-    </BottomSheet>
-  )
+            <div className="setlist-import-actions">
+              <button type="button" className="primary" disabled={busy} onClick={() => void confirmImport()}>
+                Mappe hinzufügen
+              </button>
+              <button type="button" className="version-cancel" disabled={busy} onClick={() => setImportPlan(undefined)}>
+                Abbrechen
+              </button>
+            </div>
+          </div>
+        )}
+      </BottomSheet>
+    )
+  })()
 
   if (activeSetlist) {
     const resolvedItems = activeSetlist.items
@@ -368,6 +435,20 @@ export function SetlistsView({
           </div>
           <span className="setlist-count">{pieceCountLabel(resolvedItems.length)}</span>
         </div>
+
+        {resolvedItems.length > 0 && (
+          <div className="setlist-detail-stand-row">
+            <button
+              type="button"
+              className="setlist-pill-action primary-subtle setlist-detail-stand"
+              aria-label={'Notenständer für „' + activeSetlist.name + '“ öffnen'}
+              onClick={() => { setStatus(''); onOpenFromSetlist(activeSetlist, resolvedItems[0]!.index, true) }}
+            >
+              <Maximize size={17} aria-hidden="true" />
+              <span>Notenständer</span>
+            </button>
+          </div>
+        )}
 
         {status && <p className="setlist-status" role="status">{status}</p>}
 
