@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Activity, Bookmark, Download, Ellipsis, FileAudio, Lock, Maximize, Music, Pencil, Printer, Share2, Stamp, Trash2, Volume2 } from 'lucide-react'
-import { isValidStampId, parseNoteId, stampById } from '../core/annotations'
+import { Activity, Archive, Bookmark, Download, Ellipsis, FileAudio, Lock, Maximize, Music, Pencil, Printer, Share2, Stamp, Trash2, Volume2 } from 'lucide-react'
+import { isDirectorAnnotation, isValidStampId, parseNoteId, stampById } from '../core/annotations'
 import type { LoopRange } from '../core/choirEditor'
 import type { ChoirTrack } from '../core/musicXmlParser'
 import type { ScoreAnnotation } from '../core/types'
 import { editablePiece, ownPiece, type Piece } from '../storage/pieces'
 import { AudioExportForm, type AudioExportConfig } from './AudioExportForm'
+import { BatchExportSheet } from './BatchExportSheet'
 import { BottomSheet } from './BottomSheet'
 import { AmbitusPanel, ChordAuditionBox, TapTempoBox } from './ConductorControls'
 import { ScanSheet } from './ScanSheet'
@@ -29,22 +30,24 @@ export interface Tools {
 }
 
 function menuMarkLabel(mark: Mark) {
+  const suffix = isDirectorAnnotation(mark) ? ' · Chorleitung' : ''
   if (mark.type === 'note_stamp') {
     const def = isValidStampId(mark.stamp) ? stampById(mark.stamp) : undefined
-    return def ? `${def.symbol} ${def.label}` : mark.label
+    return (def ? `${def.symbol} ${def.label}` : mark.label) + suffix
   }
-  if (mark.type === 'breath_mark') return 'V · Atemzeichen'
+  if (mark.type === 'breath_mark') return 'V · Atemzeichen' + suffix
   const parsed = parseNoteId(mark.noteId)
-  if (mark.type === 'pencil_note' && parsed) return `Note ${parsed.entryIndex + 1} · ${mark.label}`
-  return mark.label
+  if (mark.type === 'pencil_note' && parsed) return `Note ${parsed.entryIndex + 1} · ${mark.label}${suffix}`
+  return mark.label + suffix
 }
 
-export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,togglePencil,save,jump,disabled,selection,standOptions,xml,tracks,scoreTracks,currentMeasure,hasSixEight,onApplyBpm,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride,initialStand=false,onStandClose}:Tools & {
-  jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],scoreTracks?:ChoirTrack[],currentMeasure?:number,hasSixEight?:boolean,onApplyBpm?:(bpm:number)=>void,activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean,initialStand?:boolean,onStandClose?:()=>void
+export function PieceMenu({piece,legacyScan,marks,visibleMarks,hasDirectorMarks=false,mapTranspose=0,editing,edit,pencilMode=false,togglePencil,save,jump,disabled,selection,standOptions,xml,tracks,scoreTracks,currentMeasure,hasSixEight,onApplyBpm,activeTrackLabel,audioExport,availableVerses,onChangeVerses,setlist,isSetlistOverride,initialStand=false,onStandClose}:Tools & {
+  visibleMarks?:Mark[],hasDirectorMarks?:boolean,mapTranspose?:number,jump:(n:number)=>void,disabled:boolean,selection:PrintSelection,standOptions?:StandEnsembleOptions,xml:string,tracks:string[],scoreTracks?:ChoirTrack[],currentMeasure?:number,hasSixEight?:boolean,onApplyBpm?:(bpm:number)=>void,activeTrackLabel?:string,audioExport?:AudioExportConfig,availableVerses?:number[],onChangeVerses?:(verses:number[]|null)=>void,setlist?:StandSetlistNav,isSetlistOverride?:boolean,initialStand?:boolean,onStandClose?:()=>void
 }) {
   const {enabled:conductorTools}=useConductorTools()
   const [open,setOpen]=useState(false)
   const [stand,setStand]=useState(initialStand)
+  const [batchOpen,setBatchOpen]=useState(false)
   const [printing,setPrinting]=useState(false)
   const [configuring,setConfiguring]=useState(false)
   const [exportingAudio,setExportingAudio]=useState(false)
@@ -68,11 +71,30 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,
       .catch(()=>setError('Die Datei konnte nicht gespeichert werden.'))
   }
   const sheetTitle=printing?'Drucken / PDF':configuring?'Tonart, Taktart & Schlüssel':exportingAudio?'Audio exportieren':conductorView==='ambitus'?'Stimmumfang prüfen':conductorView==='chord'?'Anfangsakkord & Tempo':exportMode==='share'?'Teilen':exportMode==='download'?'MusicXML exportieren':piece.title
+  const effectiveStandMarks=visibleMarks??marks
   return <>
-    {stand && !editing && <MusicStand title={piece.title} xml={xml} sourceXml={piece.xml} standOptions={standOptions} marks={marks} tracks={tracks}
+    {stand && !editing && <MusicStand title={piece.title} xml={xml} sourceXml={piece.xml} standOptions={standOptions} marks={effectiveStandMarks} tracks={tracks}
+      hasDirectorMarks={hasDirectorMarks} mapTranspose={mapTranspose}
       availableVerses={availableVerses} verses={selection.verses} showLyrics={selection.showLyrics!==false}
       setlist={setlist} isSetlistOverride={isSetlistOverride}
       onChangeVerses={onChangeVerses} close={()=>{setStand(false);onStandClose?.()}}/>}
+    {conductorTools && !editing && (
+      <BatchExportSheet
+        open={batchOpen}
+        onOpenChange={setBatchOpen}
+        archiveTitle={piece.title}
+        defaultBpm={audioExport?.bpm ?? 80}
+        onBeforeExport={audioExport?.stopPlayback}
+        pieces={[{
+          id: piece.id ?? piece.title,
+          title: piece.title,
+          xml: piece.xml,
+          readOnly: piece.readOnly,
+          transposeSemitones: selection.transpose || undefined,
+          verses: selection.verses ?? null,
+        }]}
+      />
+    )}
     <BottomSheet title={sheetTitle} open={open} onOpenChange={value=>value?setOpen(true):close()}
     trigger={<button className="more-button" disabled={disabled}>
       <Ellipsis size={18}/><span>Mehr</span></button>}>
@@ -123,6 +145,9 @@ export function PieceMenu({piece,legacyScan,marks,editing,edit,pencilMode=false,
         </button>
         <button className="piece-row" onClick={()=>{togglePencil?.(false);setConductorView('chord')}}>
           <Volume2 size={20}/><span>Anfangsakkord &amp; Tempo</span>
+        </button>
+        <button className="piece-row" onClick={()=>{togglePencil?.(false);close();setBatchOpen(true)}}>
+          <Archive size={20}/><span>Übe-Dateien als Paket (ZIP)</span>
         </button>
       </>}
       {legacyScan ? <p>Für Korrekturen und weitere Seiten bitte dieses ältere Stück neu scannen. Der Export enthält den ursprünglichen Scan.</p> :

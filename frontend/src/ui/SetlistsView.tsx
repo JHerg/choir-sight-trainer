@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import {
+  Archive,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -11,6 +12,7 @@ import {
   FolderPlus,
   ListMusic,
   Maximize,
+  Minus,
   Pencil,
   Plus,
   Share2,
@@ -18,14 +20,25 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { extractDirectorAnnotations } from '../core/annotations'
+import type { BatchExportPieceInput } from '../core/batchExportPlan'
 import { formatSetlistDate, groupSetlistsByDate, todayIsoDate } from '../core/libraryIndex'
 import {
   addSetlistItem,
   createSetlist,
+  formatTransposeSemitones,
+  formatTransposeShort,
   moveSetlistItem,
+  normalizeSetlistTranspose,
   removeSetlistItem,
+  resetAllSetlistTranspose,
   resolveSetlistVerses,
+  SETLIST_TRANSPOSE_MAX,
+  SETLIST_TRANSPOSE_MIN,
+  setSetlistItemTranspose,
   setSetlistItemVerses,
+  shiftAllSetlistTranspose,
+  transposedKeyPreview,
   updateSetlistMeta,
   type Setlist,
 } from '../core/setlists'
@@ -38,11 +51,14 @@ import {
   type SetlistImportPlan,
   type SetlistMergeMode,
 } from '../core/setlistTransfer'
+import type { ScoreAnnotation } from '../core/types'
 import { toggleVerse } from '../core/verseFilter'
-import type { Piece } from '../storage/pieces'
+import { readMarks, type Piece } from '../storage/pieces'
 import { applySetlistImport, saveSetlists } from '../storage/setlists'
+import { BatchExportSheet } from './BatchExportSheet'
 import { BottomSheet } from './BottomSheet'
 import { shareOrDownload } from './libraryFiles'
+import { useConductorTools } from './useConductorTools'
 import './setlists.css'
 
 export interface SetlistNavigation {
@@ -51,6 +67,7 @@ export interface SetlistNavigation {
   index: number
   total: number
   verses: number[] | null
+  transposeSemitones?: number
   onNavigate: (nextIndex: number) => void
 }
 
@@ -85,6 +102,7 @@ export function SetlistsView({
   onPiecesImported,
   onOpenFromSetlist,
 }: SetlistsViewProps) {
+  const { enabled: conductorTools } = useConductorTools()
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [newDate, setNewDate] = useState('')
@@ -94,6 +112,8 @@ export function SetlistsView({
   const [renameValue, setRenameValue] = useState('')
   const [renameDate, setRenameDate] = useState('')
   const [addingPiece, setAddingPiece] = useState(false)
+  const [shareDraft, setShareDraft] = useState<{ setlist: Setlist; directorCount: number; includeDirector: boolean }>()
+  const [batchOpen, setBatchOpen] = useState(false)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [importPlan, setImportPlan] = useState<SetlistImportPlan>()
@@ -163,11 +183,29 @@ export function SetlistsView({
     setStatus('Mappe „' + target.name + '“ gelöscht.')
   }
 
-  async function handleShare(target: Setlist) {
+  async function collectMarksMap(target: Setlist): Promise<Map<string, ScoreAnnotation[]>> {
+    const uniqueIds = [...new Set(target.items.map(i => i.pieceId))]
+    const entries = await Promise.all(
+      uniqueIds.map(async id => {
+        try {
+          return [id, await readMarks(id)] as const
+        } catch {
+          return [id, [] as ScoreAnnotation[]] as const
+        }
+      }),
+    )
+    return new Map(entries)
+  }
+
+  async function executeShare(target: Setlist, includeDirectorMarks: boolean) {
     const validInputs = allPieces
       .filter((p): p is Piece & { id: string } => !!p.id)
       .map(p => ({ id: p.id, title: p.title, xml: p.xml, builtIn: p.builtIn, readOnly: p.readOnly }))
-    const payload = buildSetlistExport(target, validInputs)
+    const marksByPieceId = includeDirectorMarks ? await collectMarksMap(target) : undefined
+    const payload = buildSetlistExport(target, validInputs, undefined, {
+      includeDirectorMarks,
+      marksByPieceId,
+    })
     if (!payload.pieces.length) {
       setStatus('Füge zuerst mindestens ein Stück hinzu, bevor du die Mappe teilst.')
       return
@@ -177,12 +215,35 @@ export function SetlistsView({
     })
     const result = await shareOrDownload(file)
     setMenuSetlist(undefined)
+    setShareDraft(undefined)
     if (result !== 'cancelled') {
+      const directorCount = payload.pieces.reduce((sum, p) => sum + (p.directorMarks?.length ?? 0), 0)
+      const hintNote = directorCount > 0
+        ? ` · inkl. ${directorCount} ${directorCount === 1 ? 'Hinweis' : 'Hinweise'} der Chorleitung`
+        : ''
       setStatus(
-        'Mappe „' + target.name + '“ (' + pieceCountLabel(payload.pieces.length) + ') ' +
+        'Mappe „' + target.name + '“ (' + pieceCountLabel(payload.pieces.length) + hintNote + ') ' +
         (result === 'shared' ? 'geteilt.' : 'als Datei gespeichert.'),
       )
     }
+  }
+
+  async function handleShare(target: Setlist) {
+    if (!conductorTools) {
+      await executeShare(target, false)
+      return
+    }
+    const marksMap = await collectMarksMap(target)
+    let directorCount = 0
+    for (const marks of marksMap.values()) {
+      directorCount += extractDirectorAnnotations(marks).length
+    }
+    setMenuSetlist(undefined)
+    setShareDraft({
+      setlist: target,
+      directorCount,
+      includeDirector: directorCount > 0,
+    })
   }
 
   async function handleFileSelected(picked: File) {
@@ -240,8 +301,11 @@ export function SetlistsView({
     const plannedById = plan ? new Map(plan.pieces.map(p => [p.exported.id, p])) : undefined
     const importItems = plan && plannedById
       ? plan.file.setlist.items
-          .map(item => plannedById.get(item.pieceId))
-          .filter((entry): entry is NonNullable<typeof entry> => !!entry)
+          .map(item => {
+            const entry = plannedById.get(item.pieceId)
+            return entry ? { entry, transpose: normalizeSetlistTranspose(item.transposeSemitones) } : undefined
+          })
+          .filter((row): row is NonNullable<typeof row> => !!row)
       : []
     const songCount = importItems.length
     const breakdownParts: string[] = []
@@ -256,6 +320,13 @@ export function SetlistsView({
       }
       if (plan.changedCount > 0) {
         breakdownParts.push(plan.changedCount === 1 ? '1 geändert' : plan.changedCount + ' geändert')
+      }
+      if (plan.transposedItemCount > 0) {
+        breakdownParts.push(
+          plan.transposedItemCount === 1
+            ? '1 Lied transponiert'
+            : plan.transposedItemCount + ' Lieder transponiert',
+        )
       }
     }
     return (
@@ -284,12 +355,21 @@ export function SetlistsView({
               <p className="setlist-import-breakdown">{breakdownParts.join(' · ')}</p>
             )}
 
+            {plan.directorMarkCount > 0 && (
+              <p className="setlist-director-note">
+                Enthält {plan.directorMarkCount} {plan.directorMarkCount === 1 ? 'Hinweis' : 'Hinweise'} der Chorleitung – deine eigenen Notizen bleiben unverändert.
+              </p>
+            )}
+
             {importItems.length > 0 && (
               <ol className="setlist-import-list" aria-label="Enthaltene Lieder">
-                {importItems.map((entry, idx) => (
+                {importItems.map(({ entry, transpose }, idx) => (
                   <li key={`${entry.exported.id}-${idx}`} className="setlist-import-item">
                     <span className="setlist-item-num" aria-hidden="true">{idx + 1}</span>
                     <span className="setlist-import-item-title">{entry.exported.title}</span>
+                    {transpose && (
+                      <span className="setlist-transpose-pill">{formatTransposeSemitones(transpose)}</span>
+                    )}
                     <span className="setlist-import-badge" data-status={entry.status}>
                       {entry.status === 'new' ? 'Neu' : entry.status === 'existing' ? 'Vorhanden' : 'Geändert'}
                     </span>
@@ -384,11 +464,64 @@ export function SetlistsView({
     )
   })()
 
+  const shareSheet = (
+    <BottomSheet
+      title="Mappe teilen"
+      open={!!shareDraft}
+      onOpenChange={open => { if (!open) setShareDraft(undefined) }}
+    >
+      {shareDraft && (
+        <div className="conductor-sheet">
+          <p className="conductor-note">
+            Teilt „{shareDraft.setlist.name}“ als eine Datei inkl. Strophenauswahl und Mappen-Transposition. Persönliche Notizen werden niemals mitgegeben.
+          </p>
+          <button
+            type="button"
+            className="stand-unroll-row batch-switch-row"
+            role="switch"
+            aria-checked={shareDraft.includeDirector}
+            disabled={shareDraft.directorCount === 0}
+            onClick={() => setShareDraft(prev => prev ? { ...prev, includeDirector: !prev.includeDirector } : prev)}
+          >
+            <span>
+              Chorleitungs-Hinweise mitgeben
+              <small style={{ display: 'block', color: 'var(--text-secondary)', fontWeight: 400 }}>
+                {shareDraft.directorCount === 0
+                  ? 'Noch keine Chorleitungs-Hinweise in dieser Mappe.'
+                  : `${shareDraft.directorCount} ${shareDraft.directorCount === 1 ? 'Hinweis' : 'Hinweise'} in dieser Mappe`}
+              </small>
+            </span>
+            <span className="switch" />
+          </button>
+          <div className="batch-actions">
+            <button
+              type="button"
+              className="primary batch-start-btn"
+              onClick={() => void executeShare(shareDraft.setlist, shareDraft.includeDirector)}
+            >
+              <Share2 size={18} aria-hidden="true" />
+              <span>Mappe teilen</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </BottomSheet>
+  )
+
   if (activeSetlist) {
     const resolvedItems = activeSetlist.items
       .map((item, index) => ({ item, index, piece: pieceById.get(item.pieceId) }))
       .filter((entry): entry is { item: Setlist['items'][number]; index: number; piece: Piece } => !!entry.piece)
     const existingIds = new Set(activeSetlist.items.map(i => i.pieceId))
+    const anyTransposed = resolvedItems.some(({ item }) => !!normalizeSetlistTranspose(item.transposeSemitones))
+    const batchPieces: BatchExportPieceInput[] = resolvedItems.map(({ item, piece }) => ({
+      id: piece.id ?? piece.title,
+      title: piece.title,
+      xml: piece.xml,
+      readOnly: piece.readOnly,
+      transposeSemitones: normalizeSetlistTranspose(item.transposeSemitones),
+      verses: resolveSetlistVerses(item, piece.xml).verses,
+    }))
 
     return (
       <section className="setlist-detail" aria-label={'Auftrittsmappe ' + activeSetlist.name}>
@@ -447,6 +580,47 @@ export function SetlistsView({
               <Maximize size={17} aria-hidden="true" />
               <span>Notenständer</span>
             </button>
+            {conductorTools && (
+              <button
+                type="button"
+                className="setlist-pill-action"
+                onClick={() => setBatchOpen(true)}
+              >
+                <Archive size={17} aria-hidden="true" />
+                <span>Übe-Dateien als Paket (ZIP)</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {conductorTools && resolvedItems.length > 1 && (
+          <div className="setlist-conductor-toolbar" role="group" aria-label="Alle Lieder dieser Mappe transponieren">
+            <span className="setlist-transpose-label">Alle Lieder:</span>
+            <button
+              type="button"
+              className="setlist-transpose-reset"
+              aria-label="Alle Lieder 1 Halbton tiefer"
+              onClick={() => updateActive(list => shiftAllSetlistTranspose(list, -1))}
+            >
+              −1 HT
+            </button>
+            <button
+              type="button"
+              className="setlist-transpose-reset"
+              aria-label="Alle Lieder 1 Halbton höher"
+              onClick={() => updateActive(list => shiftAllSetlistTranspose(list, 1))}
+            >
+              +1 HT
+            </button>
+            {anyTransposed && (
+              <button
+                type="button"
+                className="setlist-transpose-reset"
+                onClick={() => updateActive(list => resetAllSetlistTranspose(list))}
+              >
+                Alle auf Original
+              </button>
+            )}
           </div>
         )}
 
@@ -470,6 +644,11 @@ export function SetlistsView({
                     >
                       <span className="setlist-item-num">{displayIdx + 1}</span>
                       <span className="setlist-item-title">{piece.title}</span>
+                      {!conductorTools && normalizeSetlistTranspose(item.transposeSemitones) && (
+                        <span className="setlist-transpose-pill">
+                          {formatTransposeShort(item.transposeSemitones)}
+                        </span>
+                      )}
                       <ChevronRight size={18} className="setlist-item-chevron" />
                     </button>
                     <div className="setlist-item-controls">
@@ -530,6 +709,52 @@ export function SetlistsView({
                       </div>
                     </div>
                   )}
+                  {conductorTools && (() => {
+                    const shift = normalizeSetlistTranspose(item.transposeSemitones) ?? 0
+                    const keyInfo = transposedKeyPreview(piece.xml, shift)
+                    return (
+                      <div className="setlist-item-transpose">
+                        <div className="setlist-transpose-info">
+                          <span className="setlist-transpose-label">Mappen-Transposition</span>
+                          {keyInfo && (
+                            <span className="setlist-transpose-key">
+                              {shift === 0 ? keyInfo.base : `${keyInfo.base} → ${keyInfo.transposed}`}
+                            </span>
+                          )}
+                        </div>
+                        <div className="setlist-transpose-controls" role="group" aria-label={'Transposition für ' + piece.title}>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={piece.title + ' 1 Halbton tiefer'}
+                            disabled={shift <= SETLIST_TRANSPOSE_MIN}
+                            onClick={() => updateActive(list => setSetlistItemTranspose(list, index, shift - 1))}
+                          >
+                            <Minus size={17} />
+                          </button>
+                          <span className="setlist-transpose-val">{formatTransposeShort(shift)}</span>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={piece.title + ' 1 Halbton höher'}
+                            disabled={shift >= SETLIST_TRANSPOSE_MAX}
+                            onClick={() => updateActive(list => setSetlistItemTranspose(list, index, shift + 1))}
+                          >
+                            <Plus size={17} />
+                          </button>
+                          {shift !== 0 && (
+                            <button
+                              type="button"
+                              className="setlist-transpose-reset"
+                              onClick={() => updateActive(list => setSetlistItemTranspose(list, index, 0))}
+                            >
+                              Auf Original
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })()}
                 </li>
               )
             })}
@@ -571,6 +796,15 @@ export function SetlistsView({
           </div>
         </BottomSheet>
         {importSheet}
+        {shareSheet}
+        {conductorTools && (
+          <BatchExportSheet
+            open={batchOpen}
+            onOpenChange={setBatchOpen}
+            archiveTitle={activeSetlist.name}
+            pieces={batchPieces}
+          />
+        )}
       </section>
     )
   }
@@ -826,6 +1060,7 @@ export function SetlistsView({
       </BottomSheet>
 
       {importSheet}
+      {shareSheet}
     </section>
   )
 }

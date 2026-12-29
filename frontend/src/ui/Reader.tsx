@@ -26,14 +26,16 @@ import { ScanReport } from './ScanSheet'
 import { BottomSheet } from './BottomSheet'
 import { MiniStaff } from './MiniStaff'
 import { ScoreView } from './ScoreView'
+import { filterAnnotationsForDisplay, hasDirectorAnnotations } from '../core/annotations'
 import { clampReaderBpm } from '../core/conductorTools'
 import { activeCounts, hasCompoundSixEight } from '../core/counting'
+import { formatTransposeSemitones } from '../core/setlists'
 import { defaultStrictness, type Assessment, type Report, type Strictness } from '../core/scoringEngine'
 import { AssessmentSheet } from './AssessmentSheet'
 import { TapTempoBox } from './ConductorControls'
 import { PitchRibbon, type TracePoint } from './PitchRibbon'
 import type { Piece } from './Library'
-import { useConductorTools } from './useConductorTools'
+import { useConductorTools, useDirectorMarksVisible } from './useConductorTools'
 import { useScreenWakeLock } from './useScreenWakeLock'
 import './reader.css'
 
@@ -106,6 +108,12 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
   const local=usePreference(localStore,pieceDefaults)
   const rating=usePreference(strictnessStore,defaultStrictness)
   const {enabled:conductorTools}=useConductorTools()
+  const {visible:directorMarksVisible,setVisible:setDirectorMarksVisible}=useDirectorMarksVisible()
+  const hasDirectorMarks=useMemo(()=>hasDirectorAnnotations(marks),[marks])
+  const visibleMarks=useMemo(
+    ()=>filterAnnotationsForDisplay(marks,directorMarksVisible),
+    [marks,directorMarksVisible],
+  )
   const [profile,setProfile]=useState<VoiceSettings>()
   const [audition,setAudition] = useState(!!preview)
   const mode = audition ? 'listen' : global.value.mode
@@ -130,6 +138,17 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
   const sessionVerses=sessionVersesState.key===pieceSwitchKey ? sessionVersesState.verses : (setlist?.verses??null)
   const effectiveVerses=setlist?sessionVerses:verses
   const activeVerses=useMemo(()=>normalizeVerses(effectiveVerses,availableVerses),[effectiveVerses,availableVerses])
+  const mapTranspose=setlist?.transposeSemitones??0
+  const [sessionTransposeState,setSessionTransposeState]=useState<{key:string,value:number}>(
+    ()=>({key:pieceSwitchKey,value:mapTranspose}),
+  )
+  const effectiveTranspose=setlist
+    ? (sessionTransposeState.key===pieceSwitchKey ? sessionTransposeState.value : mapTranspose)
+    : transpose
+  function changeTranspose(next:number) {
+    if (setlist) setSessionTransposeState({key:pieceSwitchKey,value:next})
+    else local.change({transpose:next})
+  }
   function changeVerses(next:number[]|null) {
     const normalized=normalizeVerses(next,availableVerses)
     if (setlist) setSessionVersesState({key:pieceSwitchKey,verses:normalized})
@@ -168,7 +187,8 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
     setPickedNote(undefined)
     setAt(undefined)
     setSessionVersesState({key:pieceSwitchKey,verses:setlist?.verses??null})
-  },[pieceSwitchKey,setlist?.verses])
+    setSessionTransposeState({key:pieceSwitchKey,value:setlist?.transposeSemitones??0})
+  },[pieceSwitchKey,setlist?.verses,setlist?.transposeSemitones])
   function navigateSetlist(nextIndex:number) {
     if (!setlist) return
     stopPlayback()
@@ -194,12 +214,12 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
     if (!hydrated) return original
     const ensemble=readEnsemble(piece.xml,{
       scan:!!piece.report,editing,layout:piece.builtIn?layout:undefined,voice,octave:editing?'strict':octave,
-      hints:editing?'off':degree,active:focus,all,showLyrics,verses:editing?null:activeVerses,transpose:editing?0:transpose,
+      hints:editing?'off':degree,active:focus,all,showLyrics,verses:editing?null:activeVerses,transpose:editing?0:effectiveTranspose,
     })
     if (!friction) return ensemble
     const midi=ensemble.notes.find(n=>n.midi!==null)?.midi??original.notes.find(n=>n.midi!==null)!.midi!
     return holdDrill(midi)
-  },[piece,layout,voice,octave,degree,focus,all,showLyrics,activeVerses,transpose,friction,hydrated,original,editing])
+  },[piece,layout,voice,octave,degree,focus,all,showLyrics,activeVerses,effectiveTranspose,friction,hydrated,original,editing])
   const ensembleMix=choir && !friction
   const selected=score.tracks.find(t=>t.id===score.active)!
   const visibleTracks=useMemo(()=>(all && ensembleMix ? score.tracks : [selected]).map(t=>t.id),[all,score,selected,ensembleMix])
@@ -209,13 +229,13 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
     active:score.active,
     all,
     layout:piece.builtIn?layout:undefined,
-    transpose:editing?0:transpose,
+    transpose:editing?0:effectiveTranspose,
     showLyrics,
     voice,
     octave:(editing?'strict':octave) as typeof octave,
     hints:(editing?'off':degree) as typeof degree,
     scan:!!piece.report,
-  }),[score.active,all,piece.builtIn,layout,editing,transpose,showLyrics,voice,octave,degree,piece.report])
+  }),[score.active,all,piece.builtIn,layout,editing,effectiveTranspose,showLyrics,voice,octave,degree,piece.report])
   const mix=ensembleMix && custom ? custom : mixPreset(score.tracks,score.active,friction?'karaoke':'focus')
   const range=clampMeasureRange(from,to,score.bars.length)
   const lastMeasure=range.to
@@ -407,6 +427,9 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
       <button className="icon-button" aria-label="Noten verkleinern" disabled={zoom <= 0.75} onClick={() => global.change({zoom:zoom-.125})}><Minus size={20}/></button>
       <button className="icon-button" aria-label="Noten vergrößern" disabled={zoom >= 1.5} onClick={() => global.change({zoom:zoom+.125})}><Plus size={20}/></button>
       <PieceMenu {...tools} jump={jump} disabled={active||friction} xml={score.xml} tracks={visibleTracks}
+        visibleMarks={visibleMarks}
+        hasDirectorMarks={hasDirectorMarks}
+        mapTranspose={setlist && effectiveTranspose !== 0 ? effectiveTranspose : 0}
         scoreTracks={friction?undefined:score.tracks}
         currentMeasure={shown?.measure ?? entryPoint}
         hasSixEight={hasCompoundSixEight(score.bars)}
@@ -419,14 +442,14 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
         setlist={setlist?{name:setlist.setlistName,index:setlist.index,total:setlist.total,onNavigate:navigateSetlist}:undefined}
         onChangeVerses={changeVerses}
         audioExport={friction?undefined:{
-          title:piece.title,score,mix,bpm,transpose,
+          title:piece.title,score,mix,bpm,transpose:effectiveTranspose,
           voiceLabel:ensembleMix?selected.label:undefined,
           mixSummary,loop:exportLoop,preferLoop:mode==='phrase_loop',stopPlayback,
         }}
         standOptions={standOptions}
-        selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose,showLyrics,verses:activeVerses}}/>
+        selection={{active:score.active,all,layout:piece.builtIn?layout:undefined,transpose:effectiveTranspose,showLyrics,verses:activeVerses}}/>
     </div>
-    <ScoreView editing={editing||pencilMode} selectedNote={pencilMode?pickedNote:undefined} tracks={visibleTracks} annotations={friction?[]:marks}
+    <ScoreView editing={editing||pencilMode} selectedNote={pencilMode?pickedNote:undefined} tracks={visibleTracks} annotations={friction?[]:visibleMarks}
       hit={active||friction?undefined:(measure,staff,entry)=>{
         const track=visibleTracks[staff]??selected.id
         const trackInfo=score.tracks.find(t=>t.id===track)
@@ -469,7 +492,7 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
             {pulse.total <= 8 ? Array.from({length:pulse.total},(_,i) =>
               <span className="beat-number" data-current={pulse.number===i+1} key={i}>{i+1}</span>)
               : <span>{pulse.number} / {pulse.total}</span>}
-          </div> : <p role="status">{ready ? (setlist ? setlist.setlistName + ' · ' : '') + status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') + (showLyrics && activeVerses ? ' · '+formatVerseSummary(activeVerses) : '') : 'Noten werden gesetzt …'}</p>}
+          </div> : <p role="status">{ready ? (setlist ? setlist.setlistName + ' · ' : '') + status + (rhythmOnly ? '' : ' · ' + (ensembleMix ? selected.label : profiles[voice])) + (wait ? '' : ' · '+bpm+' BPM') + (setlist && effectiveTranspose !== 0 ? ' · ' + formatTransposeSemitones(effectiveTranspose) + ' (Mappe)' : '') + (showLyrics && activeVerses ? ' · '+formatVerseSummary(activeVerses) : '') : 'Noten werden gesetzt …'}</p>}
           {setlist && setlist.total > 1 && (
             <div className="setlist-nav-pill" role="group" aria-label={'Mappe ' + setlist.setlistName}>
               <button type="button" disabled={setlist.index <= 0} aria-label="Vorheriges Stück"
@@ -546,9 +569,10 @@ export function Reader({piece, back, resetFilter,preview,updated,notice,setlist,
               <Switch label="Eigenaufnahme" value={record} change={record=>local.change({record})}/>
               {record && <p>Nur der letzte vollständige Durchlauf bleibt zum Vergleich im Arbeitsspeicher. Beim Neustart oder Verlassen wird er verworfen.</p>}
             </>}
-            <label>Transposition<select value={transpose} onChange={e=>local.change({transpose:Number(e.target.value)})}>
+            <label>{setlist && effectiveTranspose !== 0 ? 'Transposition (Mappe)' : 'Transposition'}<select value={effectiveTranspose} onChange={e=>changeTranspose(Number(e.target.value))}>
               {Array.from({length:13},(_,i)=><option key={i} value={i-6}>{i===6?'Original':(i>6?'+':'')+(i-6)+(Math.abs(i-6)===1?' Halbton':' Halbtöne')}</option>)}
             </select></label>
+            {hasDirectorMarks && <Switch label="Chorleitungs-Hinweise" value={directorMarksVisible} change={setDirectorMarksVisible}/>}
             <Switch label="Text anzeigen" value={showLyrics} change={showLyrics=>global.change({showLyrics})}/>
             {showLyrics && availableVerses.length>=2 && <div className="reader-verses">
               <span className="reader-verses-label" id="reader-verses-label">

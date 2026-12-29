@@ -1,8 +1,60 @@
 import { listScoreVerses, normalizeVerses } from './verseFilter'
 
+export const SETLIST_TRANSPOSE_MIN = -6
+export const SETLIST_TRANSPOSE_MAX = 6
+
 export interface SetlistItem {
   pieceId: string
   verses?: number[] | null
+  transposeSemitones?: number
+}
+
+export function normalizeSetlistTranspose(raw: unknown): number | undefined {
+  if (typeof raw !== 'number' || !Number.isInteger(raw)) return undefined
+  if (raw < SETLIST_TRANSPOSE_MIN || raw > SETLIST_TRANSPOSE_MAX || raw === 0) return undefined
+  return raw
+}
+
+export function formatTransposeSemitones(semitones?: number): string {
+  const n = normalizeSetlistTranspose(semitones)
+  if (!n) return 'Original'
+  return (n > 0 ? '+' : '') + n + (Math.abs(n) === 1 ? ' Halbton' : ' Halbtöne')
+}
+
+export function formatTransposeShort(semitones?: number): string {
+  const n = normalizeSetlistTranspose(semitones)
+  if (!n) return 'Original'
+  return (n > 0 ? '+' : '') + n + ' HT'
+}
+
+const MAJOR_KEY_NAMES = ['Ces', 'Ges', 'Des', 'As', 'Es', 'B', 'F', 'C', 'G', 'D', 'A', 'E', 'H', 'Fis', 'Cis'] as const
+const MINOR_KEY_NAMES = ['as', 'es', 'b', 'f', 'c', 'g', 'd', 'a', 'e', 'h', 'fis', 'cis', 'gis', 'dis', 'ais'] as const
+
+function fifthsToKeyName(fifths: number, minor: boolean): string {
+  const clamped = Math.max(-7, Math.min(7, fifths))
+  const idx = clamped + 7
+  return minor ? MINOR_KEY_NAMES[idx]! + '-Moll' : MAJOR_KEY_NAMES[idx]! + '-Dur'
+}
+
+/**
+ * Pure key-preview helper matching transposeScore's circle-of-fifths normalization (-6..+6).
+ */
+export function transposedKeyPreview(xml: string, semitones?: number): { base: string; transposed: string } | undefined {
+  const keyMatch = /<key\b[^>]*>([\s\S]*?)<\/key>/i.exec(xml)
+  if (!keyMatch) return undefined
+  const fifthsMatch = /<fifths>\s*(-?\d+)\s*<\/fifths>/i.exec(keyMatch[1]!)
+  if (!fifthsMatch) return undefined
+  const baseFifths = Number(fifthsMatch[1])
+  if (!Number.isInteger(baseFifths) || Math.abs(baseFifths) > 7) return undefined
+  const minor = /<mode>\s*minor\s*<\/mode>/i.test(keyMatch[1]!)
+  const shift = normalizeSetlistTranspose(semitones) ?? 0
+  let nextFifths = baseFifths + shift * 7
+  while (nextFifths > 6) nextFifths -= 12
+  while (nextFifths < -6) nextFifths += 12
+  return {
+    base: fifthsToKeyName(baseFifths, minor),
+    transposed: fifthsToKeyName(nextFifths, minor),
+  }
 }
 
 export interface Setlist {
@@ -142,7 +194,62 @@ export function setSetlistItemVerses(
   const normalized = normalizeVerses(verses, availableVerses)
   const items = setlist.items.map((item, i) => {
     if (i !== index) return item
-    return normalized ? { pieceId: item.pieceId, verses: normalized } : { pieceId: item.pieceId }
+    const transpose = normalizeSetlistTranspose(item.transposeSemitones)
+    return {
+      pieceId: item.pieceId,
+      ...(normalized ? { verses: normalized } : {}),
+      ...(transpose ? { transposeSemitones: transpose } : {}),
+    }
+  })
+  return { ...setlist, updatedAt: now, items }
+}
+
+export function setSetlistItemTranspose(
+  setlist: Setlist,
+  index: number,
+  semitones: number,
+  now = new Date().toISOString(),
+): Setlist {
+  if (index < 0 || index >= setlist.items.length) return setlist
+  const clamped = Math.max(SETLIST_TRANSPOSE_MIN, Math.min(SETLIST_TRANSPOSE_MAX, Math.round(semitones)))
+  const normalized = normalizeSetlistTranspose(clamped)
+  const items = setlist.items.map((item, i) => {
+    if (i !== index) return item
+    const next: SetlistItem = { pieceId: item.pieceId }
+    if (item.verses?.length) next.verses = [...item.verses]
+    if (normalized) next.transposeSemitones = normalized
+    return next
+  })
+  return { ...setlist, updatedAt: now, items }
+}
+
+export function shiftAllSetlistTranspose(
+  setlist: Setlist,
+  delta: number,
+  now = new Date().toISOString(),
+): Setlist {
+  if (!setlist.items.length || !Number.isInteger(delta) || delta === 0) return setlist
+  const items = setlist.items.map(item => {
+    const cur = normalizeSetlistTranspose(item.transposeSemitones) ?? 0
+    const nextShift = Math.max(SETLIST_TRANSPOSE_MIN, Math.min(SETLIST_TRANSPOSE_MAX, cur + delta))
+    const normalized = normalizeSetlistTranspose(nextShift)
+    const next: SetlistItem = { pieceId: item.pieceId }
+    if (item.verses?.length) next.verses = [...item.verses]
+    if (normalized) next.transposeSemitones = normalized
+    return next
+  })
+  return { ...setlist, updatedAt: now, items }
+}
+
+export function resetAllSetlistTranspose(
+  setlist: Setlist,
+  now = new Date().toISOString(),
+): Setlist {
+  if (!setlist.items.some(i => normalizeSetlistTranspose(i.transposeSemitones))) return setlist
+  const items = setlist.items.map(item => {
+    const next: SetlistItem = { pieceId: item.pieceId }
+    if (item.verses?.length) next.verses = [...item.verses]
+    return next
   })
   return { ...setlist, updatedAt: now, items }
 }
@@ -212,7 +319,17 @@ export function validateSetlistRecord(raw: unknown): Setlist | undefined {
       if (clean.length !== item.verses.length) return undefined
       if (clean.length) verses = clean
     }
-    items.push(verses ? { pieceId: item.pieceId, verses } : { pieceId: item.pieceId })
+    let transposeSemitones: number | undefined
+    if (item.transposeSemitones !== undefined && item.transposeSemitones !== null) {
+      if (typeof item.transposeSemitones !== 'number' || !Number.isInteger(item.transposeSemitones)) return undefined
+      if (item.transposeSemitones < SETLIST_TRANSPOSE_MIN || item.transposeSemitones > SETLIST_TRANSPOSE_MAX) return undefined
+      transposeSemitones = normalizeSetlistTranspose(item.transposeSemitones)
+    }
+    items.push({
+      pieceId: item.pieceId,
+      ...(verses ? { verses } : {}),
+      ...(transposeSemitones ? { transposeSemitones } : {}),
+    })
   }
   return {
     id: data.id,

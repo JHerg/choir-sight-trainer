@@ -48,6 +48,7 @@ export interface MixerChannelState {
 }
 
 export type NoteStampId = 'up' | 'down' | 'no_breath' | 'caesura' | 'alert' | 'accent' | 'look';
+export type AnnotationLayer = 'personal' | 'director';
 
 export interface ScoreAnnotation {
   id: string;
@@ -55,6 +56,7 @@ export interface ScoreAnnotation {
   noteId?: string;
   type: 'bookmark' | 'breath_mark' | 'pencil_note' | 'note_stamp';
   stamp?: NoteStampId;
+  layer?: AnnotationLayer;       // Default: 'personal'
   label: string;                 // z. B. "Refrain", "V", "↑", "leise"
 }
 

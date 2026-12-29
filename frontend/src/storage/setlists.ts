@@ -1,8 +1,10 @@
 import { get, set } from 'idb-keyval'
+import { mergeDirectorAnnotations, noteCountsFromEnsemble } from '../core/annotations'
 import { copyTitle, renameScoreXml } from '../core/editor'
 import { readEnsemble } from '../core/musicXmlParser'
-import { setScoreReadOnly } from '../core/scoreAccess'
+import { reconcileMarks, setScoreReadOnly } from '../core/scoreAccess'
 import {
+  normalizeSetlistTranspose,
   validateSetlistRecord,
   type Setlist,
   type SetlistItem,
@@ -13,7 +15,7 @@ import type {
   SetlistMergeMode,
 } from '../core/setlistTransfer'
 import { listScoreVerses, normalizeVerses } from '../core/verseFilter'
-import { ownPiece, replacePieceVersion, type Piece } from './pieces'
+import { ownPiece, readMarks, replacePieceVersion, saveMarks, type Piece } from './pieces'
 
 export const SETLISTS_KEY = 'choir-setlists-v1'
 
@@ -131,13 +133,35 @@ export async function applySetlistImport(
     idMap.set(exported.id, { id, xml: piece.xml })
   }
 
+  // Merge optional director-layer hints cleanly without touching personal recipient notes.
+  for (const entry of plan.pieces) {
+    const incoming = entry.exported.directorMarks
+    if (!incoming?.length) continue
+    const resolved = idMap.get(entry.exported.id)
+    if (!resolved) continue
+    try {
+      const targetScore = readEnsemble(resolved.xml)
+      const { kept } = reconcileMarks(incoming, targetScore.bars.length, noteCountsFromEnsemble(targetScore))
+      const existingMarks = await readMarks(resolved.id)
+      const merged = mergeDirectorAnnotations(existingMarks, kept)
+      await saveMarks(resolved.id, merged)
+    } catch {
+      // Ignore invalid director marks on malformed piece rather than aborting import.
+    }
+  }
+
   const mappedItems: SetlistItem[] = []
   for (const item of plan.file.setlist.items) {
     const resolved = idMap.get(item.pieceId)
     if (!resolved) continue
     const available = listScoreVerses(resolved.xml)
     const verses = normalizeVerses(item.verses, available)
-    mappedItems.push(verses ? { pieceId: resolved.id, verses } : { pieceId: resolved.id })
+    const transposeSemitones = normalizeSetlistTranspose(item.transposeSemitones)
+    mappedItems.push({
+      pieceId: resolved.id,
+      ...(verses ? { verses } : {}),
+      ...(transposeSemitones ? { transposeSemitones } : {}),
+    })
   }
 
   const now = new Date().toISOString()

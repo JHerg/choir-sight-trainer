@@ -12,12 +12,13 @@ import {
   unrollReasonLabel,
   unrollScoreXml,
 } from '../core/scoreUnroll'
+import { formatTransposeShort } from '../core/setlists'
 import type { ScoreAnnotation } from '../core/types'
 import { formatVerseSummary, normalizeVerses, toggleVerse } from '../core/verseFilter'
 import { standDefaults, standStore } from '../storage/preferences'
 import { ChordAuditionBox, TapTempoBox } from './ConductorControls'
 import { layoutPages, type ScorePage } from './scorePages'
-import { useConductorTools } from './useConductorTools'
+import { useConductorTools, useDirectorMarksVisible } from './useConductorTools'
 import { usePreference } from './usePreference'
 import { useScreenWakeLock } from './useScreenWakeLock'
 import './musicStand.css'
@@ -57,6 +58,8 @@ interface StandProps {
   standOptions?:StandEnsembleOptions
   tracks:string[]
   marks:ScoreAnnotation[]
+  hasDirectorMarks?:boolean
+  mapTranspose?:number
   availableVerses?:number[]
   verses?:number[] | null
   showLyrics?:boolean
@@ -79,7 +82,7 @@ function isInteractiveSpaceElement(el: Element | null): boolean {
   return !!el.closest('button, a, [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"]')
 }
 
-export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
+export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,hasDirectorMarks=false,mapTranspose=0,availableVerses,verses,showLyrics=true,setlist,isSetlistOverride,onChangeVerses,close}:StandProps) {
   const panel=useRef<HTMLDivElement>(null)
   const frame=useRef<HTMLDivElement>(null)
   const work=useRef<HTMLDivElement>(null)
@@ -89,6 +92,7 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
   const debounceRef=useRef<number>(undefined)
   const standPref=usePreference(standStore,standDefaults)
   const {enabled:conductorTools}=useConductorTools()
+  const {visible:directorMarksVisible,setVisible:setDirectorMarksVisible}=useDirectorMarksVisible()
   const scale=standPref.value.scale
   const largeLyrics=standPref.value.largeLyrics
   const allMeasureNumbers=standPref.value.allMeasureNumbers
@@ -484,6 +488,9 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
         {showHead && (
           <header className="stand-head" aria-label="Stück und Seite">
             {title && <span className="stand-head-title">{title}</span>}
+            {mapTranspose !== 0 && (
+              <span className="stand-head-transpose">{formatTransposeShort(mapTranspose)} · Mappe</span>
+            )}
             {hasMultiPage && (
               <span className="stand-head-page" aria-live="polite" aria-atomic="true">
                 Seite {index + 1} von {pages.length}
@@ -530,6 +537,14 @@ export function MusicStand({title,xml,sourceXml,standOptions,tracks,marks,availa
               </div>
             )}
             <div className="stand-counting-box stand-popover-sep">
+              {hasDirectorMarks && (
+                <button type="button" className="stand-unroll-row" role="switch"
+                  aria-checked={directorMarksVisible}
+                  onClick={()=>{dismissHint();setDirectorMarksVisible(!directorMarksVisible)}}>
+                  <span>Chorleitungs-Hinweise</span>
+                  <span className="switch"/>
+                </button>
+              )}
               <button type="button" className="stand-unroll-row" role="switch"
                 aria-checked={allMeasureNumbers}
                 onClick={()=>{dismissHint();standPref.change({allMeasureNumbers:!allMeasureNumbers})}}>

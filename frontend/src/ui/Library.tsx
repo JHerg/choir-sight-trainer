@@ -294,6 +294,7 @@ export function Library({ back, initialTab = 'pieces' }: { back: () => void; ini
       index: currentPos,
       total: resolved.length,
       verses,
+      transposeSemitones: current.item.transposeSemitones,
       onNavigate: (nextPos: number) => {
         const target = resolved[nextPos]
         if (!target) return

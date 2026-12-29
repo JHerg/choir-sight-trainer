@@ -7,6 +7,17 @@ export interface ReleaseNote {
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: '1.25.0',
+    date: 'Dezember 2026',
+    title: 'Mappen-Transposition, Chorleitungs-Hinweise & Übe-Paket (optional)',
+    items: [
+      'Alle neuen Werkzeuge bleiben hinter dem optionalen Schalter „Chorleitungs-Werkzeuge“ verborgen – für normale Chormitglieder bleibt alles so ruhig wie gewohnt.',
+      'Mappen-Transposition: In einer Auftrittsmappe lassen sich einzelne oder alle Lieder für einen Auftritt hoch- oder tiefsetzen (mit Tonart-Vorschau), ohne die Originale in der Bibliothek zu verändern.',
+      'Chorleitungs-Hinweise: Notizen und Atemzeichen können in einer eigenen Ebene „Chorleitung“ eingetragen und beim Teilen einer Mappe auf Wunsch mitgegeben werden – persönliche Notizen der Chormitglieder bleiben immer geschützt.',
+      'Übe-Dateien als Paket (ZIP): Erzeugt Übe-Audio und Notendateien für gewählte Stimmen einer Mappe oder eines Stücks gebündelt in einem Paket direkt auf deinem Gerät.',
+    ],
+  },
+  {
     version: '1.24.0',
     date: 'Dezember 2026',
     title: 'Optionale Chorleitungs-Werkzeuge (auf Wunsch einschaltbar)',

@@ -4,6 +4,54 @@
   padding-block: 10px 6px;
 }
 
+.note-layer-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.note-layer-switch button {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  touch-action: manipulation;
+}
+.note-layer-switch button[aria-pressed="true"] {
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+.note-layer-switch button.note-layer-director[aria-pressed="true"] {
+  color: var(--director-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--director-ink) 35%, transparent), 0 1px 3px rgb(0 0 0 / 8%);
+}
+.note-mark-popover[data-layer="director"] .stamp-btn[aria-pressed="true"] {
+  background: var(--director-ink);
+  border-color: var(--director-ink);
+}
+.note-mark-popover[data-layer="director"] .note-text-save:not(:disabled) {
+  background: var(--director-ink);
+}
+.note-layer-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--director-ink);
+  background: color-mix(in srgb, var(--director-ink) 12%, transparent);
+}
+
 .stamp-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

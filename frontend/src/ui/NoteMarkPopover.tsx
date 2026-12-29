@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Bookmark, Eraser, Trash2 } from 'lucide-react'
 import {
+  annotationLayer,
   clearNoteAnnotations,
   isBarNote,
+  isDirectorAnnotation,
   isValidStampId,
   makeNoteId,
   MAX_BAR_TEXT,
@@ -15,8 +17,9 @@ import {
   toggleBreathMark,
   toggleNoteStamp,
 } from '../core/annotations'
-import type { ScoreAnnotation } from '../core/types'
+import type { AnnotationLayer, ScoreAnnotation } from '../core/types'
 import { BottomSheet } from './BottomSheet'
+import { useConductorTools } from './useConductorTools'
 import './noteMarkPopover.css'
 
 export interface PickedNote {
@@ -35,8 +38,11 @@ interface NoteMarkPopoverProps {
 }
 
 export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteMarkPopoverProps) {
+  const { enabled: conductorTools } = useConductorTools()
+  const [selectedLayer, setSelectedLayer] = useState<AnnotationLayer>('personal')
+  const activeLayer: AnnotationLayer = conductorTools ? selectedLayer : 'personal'
   const noteId = makeNoteId(target.trackId, target.entry)
-  const noteState = noteAnnotationsAt(marks, target.measure, noteId)
+  const noteState = noteAnnotationsAt(marks, target.measure, noteId, activeLayer)
   const currentText = noteState.noteText?.label ?? ''
   const [noteInput, setNoteInput] = useState(currentText)
   const [barInput, setBarInput] = useState('')
@@ -46,11 +52,12 @@ export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteM
   useEffect(() => {
     setNoteInput(currentText)
     setError('')
-  }, [target.measure, target.staff, target.entry, target.trackId, currentText])
+  }, [target.measure, target.staff, target.entry, target.trackId, activeLayer, currentText])
 
-  const barNotes = marks.filter(m => m.measure === target.measure && isBarNote(m))
+  const barNotes = marks.filter(m => m.measure === target.measure && isBarNote(m) && annotationLayer(m) === activeLayer)
   const barBookmarks = marks.filter(m => m.measure === target.measure && m.type === 'bookmark')
-  const barMarks = [...barBookmarks, ...barNotes]
+  const allBarNotes = marks.filter(m => m.measure === target.measure && isBarNote(m))
+  const barMarks = [...barBookmarks, ...allBarNotes]
   const hasNoteMarks = !!(noteState.stamp || noteState.breath || noteState.noteText)
 
   async function apply(next: ScoreAnnotation[]) {
@@ -68,11 +75,11 @@ export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteM
   function handleStampClick(kind: 'stamp' | 'breath', id: string) {
     if (busy) return
     if (kind === 'breath') {
-      void apply(toggleBreathMark(marks, target.measure, noteId, crypto.randomUUID()))
+      void apply(toggleBreathMark(marks, target.measure, noteId, crypto.randomUUID(), activeLayer))
       return
     }
     if (!isValidStampId(id)) return
-    void apply(toggleNoteStamp(marks, target.measure, noteId, id, crypto.randomUUID()))
+    void apply(toggleNoteStamp(marks, target.measure, noteId, id, crypto.randomUUID(), activeLayer))
   }
 
   function handleNoteTextSubmit(event: FormEvent) {
@@ -80,19 +87,19 @@ export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteM
     if (busy) return
     const clean = sanitizeNoteText(noteInput)
     if (clean === currentText) return
-    void apply(setNoteText(marks, target.measure, noteId, clean, crypto.randomUUID()))
+    void apply(setNoteText(marks, target.measure, noteId, clean, crypto.randomUUID(), activeLayer))
   }
 
   function handleClearNoteText() {
     if (busy || !noteState.noteText) return
     setNoteInput('')
-    void apply(setNoteText(marks, target.measure, noteId, '', crypto.randomUUID()))
+    void apply(setNoteText(marks, target.measure, noteId, '', crypto.randomUUID(), activeLayer))
   }
 
   function handleClearAllNoteMarks() {
     if (busy || !hasNoteMarks) return
     setNoteInput('')
-    void apply(clearNoteAnnotations(marks, target.measure, noteId))
+    void apply(clearNoteAnnotations(marks, target.measure, noteId, activeLayer))
   }
 
   function handleAddBarMark(type: 'pencil_note' | 'bookmark') {
@@ -103,6 +110,7 @@ export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteM
       id: crypto.randomUUID(),
       measure: target.measure,
       type,
+      ...(activeLayer === 'director' ? { layer: 'director' } : {}),
       label: clean || 'Einstieg',
     }
     setBarInput('')
@@ -111,7 +119,7 @@ export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteM
 
   function handleRemoveBarNotes() {
     if (busy || !barNotes.length) return
-    void apply(marks.filter(m => !(m.measure === target.measure && isBarNote(m))))
+    void apply(marks.filter(m => !(m.measure === target.measure && isBarNote(m) && annotationLayer(m) === activeLayer)))
   }
 
   function handleRemoveSingleMark(mark: ScoreAnnotation) {
@@ -129,7 +137,28 @@ export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteM
       open
       onOpenChange={open => { if (!open) onClose() }}
     >
-      <div className="note-mark-popover">
+      <div className="note-mark-popover" data-layer={activeLayer}>
+        {conductorTools && (
+          <div className="note-layer-switch" role="group" aria-label="Notizen-Ebene">
+            <button
+              type="button"
+              aria-pressed={activeLayer === 'personal'}
+              disabled={busy}
+              onClick={() => setSelectedLayer('personal')}
+            >
+              Eigene Notizen
+            </button>
+            <button
+              type="button"
+              className="note-layer-director"
+              aria-pressed={activeLayer === 'director'}
+              disabled={busy}
+              onClick={() => setSelectedLayer('director')}
+            >
+              Chorleitung
+            </button>
+          </div>
+        )}
         <div className="stamp-grid" role="group" aria-label="Schnell-Stempel">
           {PALETTE_STAMPS.map(item => {
             const active = item.kind === 'breath'
@@ -244,7 +273,10 @@ export function NoteMarkPopover({ target, marks, onChangeMarks, onClose }: NoteM
               <ul className="note-bar-list">
                 {barMarks.map(m => (
                   <li key={m.id}>
-                    <span>{m.type === 'bookmark' ? '◆ ' : ''}{m.label}</span>
+                    <span>
+                      {m.type === 'bookmark' ? '◆ ' : ''}{m.label}
+                      {isDirectorAnnotation(m) && <em className="note-layer-tag">Chorleitung</em>}
+                    </span>
                     <button
                       type="button"
                       aria-label={'Markierung löschen · ' + m.label}

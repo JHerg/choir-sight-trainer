@@ -237,6 +237,20 @@ export function subscribeConductorTools(listener: (enabled: boolean) => void) {
   return () => { conductorListeners.delete(listener) }
 }
 
+const directorMarksListeners = new Set<(visible: boolean) => void>()
+const rawDirectorMarksStore = store('choir-director-marks-v1', value => flag(value, true))
+export const directorMarksVisibleStore = {
+  read: rawDirectorMarksStore.read,
+  async save(visible: boolean) {
+    for (const listener of directorMarksListeners) listener(visible)
+    await rawDirectorMarksStore.save(visible)
+  },
+}
+export function subscribeDirectorMarksVisible(listener: (visible: boolean) => void) {
+  directorMarksListeners.add(listener)
+  return () => { directorMarksListeners.delete(listener) }
+}
+
 const lastPieceKey='choir-last-piece-v1'
 export function readLastPieceId() {
   try { return localStorage.getItem(lastPieceKey)||undefined }

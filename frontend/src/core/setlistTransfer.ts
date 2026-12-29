@@ -1,6 +1,16 @@
+import { extractDirectorAnnotations, isValidStampId } from './annotations'
 import { maxScoreBytes, readEnsemble } from './musicXmlParser'
 import { isScoreReadOnly, normalizePieceTitle } from './scoreAccess'
-import { normalizeSetlistDate, normalizeSetlistName, type Setlist, type SetlistItem } from './setlists'
+import {
+  normalizeSetlistDate,
+  normalizeSetlistName,
+  normalizeSetlistTranspose,
+  SETLIST_TRANSPOSE_MAX,
+  SETLIST_TRANSPOSE_MIN,
+  type Setlist,
+  type SetlistItem,
+} from './setlists'
+import type { ScoreAnnotation } from './types'
 import { listScoreVerses, normalizeVerses } from './verseFilter'
 
 export const SETLIST_EXPORT_FORMAT = 'chorraum-setlist' as const
@@ -12,6 +22,12 @@ export interface ExportedSetlistPiece {
   xml: string
   readOnly?: boolean
   contentHash: string
+  directorMarks?: ScoreAnnotation[]
+}
+
+export interface BuildSetlistExportOptions {
+  includeDirectorMarks?: boolean
+  marksByPieceId?: ReadonlyMap<string, readonly ScoreAnnotation[]>
 }
 
 export interface SetlistExportFile {
@@ -54,6 +70,8 @@ export interface SetlistImportPlan {
   newCount: number
   existingCount: number
   changedCount: number
+  directorMarkCount: number
+  transposedItemCount: number
   matchingSetlist?: { id: string; name: string }
   defaultMergeMode: SetlistMergeMode
 }
@@ -101,33 +119,44 @@ export function sanitizeSetlistFilename(name: string): string {
 
 /**
  * Builds a clean, privacy-safe share file containing full MusicXML scores and the setlist
- * definition (order + verse filters). Never includes marks, piece settings, zoom, or voice profile.
+ * definition (order, verse filters, optional map-level transposition, and optional director-layer hints).
+ * Never includes personal singer notes, piece settings, zoom, or voice profile.
  */
 export function buildSetlistExport(
   setlist: Setlist,
   availablePieces: readonly SetlistPieceInput[],
   exportedAt = new Date().toISOString(),
+  options?: BuildSetlistExportOptions,
 ): SetlistExportFile {
   const byId = new Map(availablePieces.map(p => [p.id, p]))
   const exportedPieces = new Map<string, ExportedSetlistPiece>()
   const items: SetlistItem[] = []
+  const includeDirector = !!options?.includeDirectorMarks
 
   for (const item of setlist.items) {
     const piece = byId.get(item.pieceId)
     if (!piece) continue
     if (!exportedPieces.has(piece.id)) {
       const readOnly = piece.readOnly || isScoreReadOnly(piece.xml) ? true : undefined
+      const rawMarks = includeDirector ? options?.marksByPieceId?.get(piece.id) : undefined
+      const directorMarks = rawMarks ? extractDirectorAnnotations(rawMarks) : []
       exportedPieces.set(piece.id, {
         id: piece.id,
         title: piece.title,
         xml: piece.xml,
         ...(readOnly ? { readOnly } : {}),
         contentHash: xmlContentHash(piece.xml),
+        ...(directorMarks.length ? { directorMarks } : {}),
       })
     }
     const available = listScoreVerses(piece.xml)
     const verses = normalizeVerses(item.verses, available)
-    items.push(verses ? { pieceId: piece.id, verses } : { pieceId: piece.id })
+    const transpose = normalizeSetlistTranspose(item.transposeSemitones)
+    items.push({
+      pieceId: piece.id,
+      ...(verses ? { verses } : {}),
+      ...(transpose ? { transposeSemitones: transpose } : {}),
+    })
   }
 
   return {
@@ -188,10 +217,37 @@ export function parseSetlistExport(text: string): SetlistExportFile {
     if (typeof p.xml !== 'string' || !p.xml.trim() || p.xml.length > maxScoreBytes) throw Error(invalid)
     if (p.readOnly !== undefined && typeof p.readOnly !== 'boolean') throw Error(invalid)
     // Validate MusicXML integrity before accepting.
+    let barCount = 0
     try {
-      readEnsemble(p.xml)
+      barCount = readEnsemble(p.xml).bars.length
     } catch {
       throw Error(invalid)
+    }
+    let directorMarks: ScoreAnnotation[] | undefined
+    if (p.directorMarks !== undefined) {
+      if (!Array.isArray(p.directorMarks)) throw Error(invalid)
+      const parsedMarks: ScoreAnnotation[] = []
+      for (const rawMark of p.directorMarks) {
+        if (!rawMark || typeof rawMark !== 'object' || Array.isArray(rawMark)) throw Error(invalid)
+        const m = rawMark as Record<string, unknown>
+        if (typeof m.id !== 'string' || !m.id.trim()) throw Error(invalid)
+        if (typeof m.label !== 'string') throw Error(invalid)
+        if (m.type !== 'bookmark' && m.type !== 'breath_mark' && m.type !== 'pencil_note' && m.type !== 'note_stamp') throw Error(invalid)
+        if (typeof m.measure !== 'number' || !Number.isInteger(m.measure) || m.measure < 1 || m.measure > barCount) throw Error(invalid)
+        if (m.noteId !== undefined && typeof m.noteId !== 'string') throw Error(invalid)
+        if (m.type === 'note_stamp' && (!isValidStampId(m.stamp) || typeof m.noteId !== 'string')) throw Error(invalid)
+        if (m.type !== 'note_stamp' && m.stamp !== undefined) throw Error(invalid)
+        parsedMarks.push({
+          id: m.id,
+          measure: m.measure,
+          ...(typeof m.noteId === 'string' ? { noteId: m.noteId } : {}),
+          type: m.type,
+          ...(m.type === 'note_stamp' && isValidStampId(m.stamp) ? { stamp: m.stamp } : {}),
+          layer: 'director',
+          label: m.label,
+        })
+      }
+      if (parsedMarks.length) directorMarks = parsedMarks
     }
     const readOnly = p.readOnly || isScoreReadOnly(p.xml) ? true : undefined
     const computedHash = xmlContentHash(p.xml)
@@ -202,6 +258,7 @@ export function parseSetlistExport(text: string): SetlistExportFile {
       xml: p.xml,
       ...(readOnly ? { readOnly } : {}),
       contentHash: computedHash,
+      ...(directorMarks ? { directorMarks } : {}),
     })
   }
 
@@ -219,7 +276,17 @@ export function parseSetlistExport(text: string): SetlistExportFile {
       const available = listScoreVerses(pieceById.get(item.pieceId)!.xml)
       verses = normalizeVerses(nums, available)
     }
-    items.push(verses ? { pieceId: item.pieceId, verses } : { pieceId: item.pieceId })
+    let transposeSemitones: number | undefined
+    if (item.transposeSemitones !== undefined && item.transposeSemitones !== null) {
+      if (typeof item.transposeSemitones !== 'number' || !Number.isInteger(item.transposeSemitones)) throw Error(invalid)
+      if (item.transposeSemitones < SETLIST_TRANSPOSE_MIN || item.transposeSemitones > SETLIST_TRANSPOSE_MAX) throw Error(invalid)
+      transposeSemitones = normalizeSetlistTranspose(item.transposeSemitones)
+    }
+    items.push({
+      pieceId: item.pieceId,
+      ...(verses ? { verses } : {}),
+      ...(transposeSemitones ? { transposeSemitones } : {}),
+    })
   }
 
   return {
@@ -308,12 +375,16 @@ export function planSetlistImport(
   })
 
   const matching = existingSetlists.find(s => s.id === file.setlist.id)
+  const directorMarkCount = file.pieces.reduce((sum, p) => sum + (p.directorMarks?.length ?? 0), 0)
+  const transposedItemCount = file.setlist.items.filter(item => !!normalizeSetlistTranspose(item.transposeSemitones)).length
   return {
     file,
     pieces: planned,
     newCount: planned.filter(p => p.status === 'new').length,
     existingCount: planned.filter(p => p.status === 'existing').length,
     changedCount: planned.filter(p => p.status === 'changed').length,
+    directorMarkCount,
+    transposedItemCount,
     matchingSetlist: matching ? { id: matching.id, name: matching.name } : undefined,
     defaultMergeMode: matching ? 'update' : 'create',
   }

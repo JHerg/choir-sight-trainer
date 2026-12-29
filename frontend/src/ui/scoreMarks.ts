@@ -1,5 +1,5 @@
 import type { OmrQualityReport, ScoreAnnotation } from '../core/types'
-import { isBarNote, isNoteText, parseNoteId } from '../core/annotations'
+import { isBarNote, isDirectorAnnotation, isNoteText, parseNoteId } from '../core/annotations'
 import { countGrid, type Bar, type CountMode } from '../core/counting'
 import type { Report } from '../core/scoringEngine'
 
@@ -210,6 +210,11 @@ export function markPencil(
   host.querySelectorAll('.pencil-mark,.edit-area,.pencil-focus').forEach(n => n.remove())
   const svg = 'http://www.w3.org/2000/svg'
   const ink = options?.ink ?? 'var(--accent-primary)'
+  const directorInk = options?.ink ?? 'var(--director-ink, #8c3b2b)'
+  const markFill = (mark: ScoreAnnotation) => isDirectorAnnotation(mark) ? directorInk : ink
+  const applyLayerAttr = (el: SVGElement, mark: ScoreAnnotation) => {
+    if (isDirectorAnnotation(mark)) el.setAttribute('data-mark-layer', 'director')
+  }
   const systemIds = new Map<Element, number>()
   const systemBounds = new Map<number, { left: number; right: number }>()
   const svgObstacles = new Map<SVGSVGElement, DOMRect[]>()
@@ -332,16 +337,16 @@ export function markPencil(
       placedText.set(laneKey, placed)
     }
 
-    // Group note-level marks on this (measure, staff) by entry index.
-    const byEntry = new Map<number, { stamp?: ScoreAnnotation; breath?: ScoreAnnotation; noteText?: ScoreAnnotation }>()
+    // Group note-level marks on this (measure, staff) by entry index (preserving both personal & director layers).
+    const byEntry = new Map<number, { stamps: ScoreAnnotation[]; breaths: ScoreAnnotation[]; noteTexts: ScoreAnnotation[] }>()
     for (const m of marks) {
       if (m.measure !== measure || !m.noteId) continue
       const parsed = parseNoteId(m.noteId)
       if (!parsed || parsed.trackId !== trackId) continue
-      const bucket = byEntry.get(parsed.entryIndex) ?? {}
-      if (m.type === 'note_stamp') bucket.stamp = m
-      else if (m.type === 'breath_mark') bucket.breath = m
-      else if (isNoteText(m)) bucket.noteText = m
+      const bucket = byEntry.get(parsed.entryIndex) ?? { stamps: [], breaths: [], noteTexts: [] }
+      if (m.type === 'note_stamp') bucket.stamps.push(m)
+      else if (m.type === 'breath_mark') bucket.breaths.push(m)
+      else if (isNoteText(m)) bucket.noteTexts.push(m)
       byEntry.set(parsed.entryIndex, bucket)
     }
 
@@ -361,54 +366,58 @@ export function markPencil(
         }
       }
 
-      // Layer 1a: breath mark (V) positioned right-above the notehead.
-      if (bucket.breath) {
+      // Layer 1a: breath marks (V) positioned right-above the notehead.
+      bucket.breaths.forEach((breath, idx) => {
         const label = document.createElementNS(svg, 'text')
-        const bx = hasBounds ? Math.min(sys.right - 10, headBox.x + headBox.width + 4) : headBox.x + headBox.width + 4
+        const bx = hasBounds ? Math.min(sys.right - 10, headBox.x + headBox.width + 4 + idx * 10) : headBox.x + headBox.width + 4 + idx * 10
         const by = Math.max(13, Math.min(bar.y - 10, noteTop - 6))
-        label.textContent = bucket.breath.label || 'V'
+        label.textContent = breath.label || 'V'
         label.setAttribute('class', 'pencil-mark pencil-breath')
         label.setAttribute('data-mark-type', 'breath_mark')
+        applyLayerAttr(label, breath)
         label.setAttribute('x', String(bx))
         label.setAttribute('y', String(by))
-        label.setAttribute('fill', ink)
+        label.setAttribute('fill', markFill(breath))
         label.setAttribute('font-size', '13')
         label.setAttribute('font-weight', '700')
         label.setAttribute('font-style', 'italic')
         group.append(label)
         placed.push({ left: bx - 1, right: bx + 10, y: by })
         minNoteY = Math.min(minNoteY, by - 12)
-      }
+      })
 
-      // Layer 1b: note stamp centered above the notehead.
+      // Layer 1b: note stamps centered above the notehead (stacked cleanly if personal + director coexist).
       let stampY: number | undefined
-      if (bucket.stamp) {
+      bucket.stamps.forEach((stamp, idx) => {
         const label = document.createElementNS(svg, 'text')
         const sx = hasBounds ? Math.max(sys.left + 8, Math.min(sys.right - 8, cx)) : cx
-        stampY = Math.max(14, Math.min(bar.y - 11, noteTop - 7))
-        label.textContent = bucket.stamp.label
+        const sy = Math.max(14, Math.min(bar.y - 11, noteTop - 7) - idx * 15)
+        stampY = stampY === undefined ? sy : Math.min(stampY, sy)
+        label.textContent = stamp.label
         label.setAttribute('class', 'pencil-mark pencil-stamp')
         label.setAttribute('data-mark-type', 'note_stamp')
+        applyLayerAttr(label, stamp)
         label.setAttribute('text-anchor', 'middle')
         label.setAttribute('x', String(sx))
-        label.setAttribute('y', String(stampY))
-        label.setAttribute('fill', ink)
+        label.setAttribute('y', String(sy))
+        label.setAttribute('fill', markFill(stamp))
         label.setAttribute('font-size', '14')
         label.setAttribute('font-weight', '700')
         group.append(label)
-        const stampHalfW = Math.max(7, bucket.stamp.label.length * 4.5)
-        placed.push({ left: sx - stampHalfW, right: sx + stampHalfW, y: stampY })
-        minNoteY = Math.min(minNoteY, stampY - 13)
-      }
+        const stampHalfW = Math.max(7, stamp.label.length * 4.5)
+        placed.push({ left: sx - stampHalfW, right: sx + stampHalfW, y: sy })
+        minNoteY = Math.min(minNoteY, sy - 13)
+      })
 
-      // Layer 2: short note text centered above stamp/note, horizontally clamped and collision-staggered.
-      if (bucket.noteText) {
+      // Layer 2: short note texts centered above stamp/note, horizontally clamped and collision-staggered.
+      for (const noteText of bucket.noteTexts) {
         const label = document.createElementNS(svg, 'text')
-        label.textContent = bucket.noteText.label
+        label.textContent = noteText.label
         label.setAttribute('class', 'pencil-mark pencil-note-text')
         label.setAttribute('data-mark-type', 'note_text')
+        applyLayerAttr(label, noteText)
         label.setAttribute('text-anchor', 'middle')
-        label.setAttribute('fill', ink)
+        label.setAttribute('fill', markFill(noteText))
         label.setAttribute('font-size', '12')
         label.setAttribute('font-style', 'italic')
         label.setAttribute('font-weight', '500')
@@ -417,7 +426,7 @@ export function markPencil(
         try {
           if (typeof label.getComputedTextLength === 'function') measured = label.getComputedTextLength()
         } catch { measured = 0 }
-        const halfW = Math.max(measured, bucket.noteText.label.length * 6.8) / 2
+        const halfW = Math.max(measured, noteText.label.length * 6.8) / 2
         let tx = cx
         if (hasBounds) {
           const minCenter = sys.left + halfW + 2
@@ -425,7 +434,7 @@ export function markPencil(
           tx = minCenter <= maxCenter ? Math.max(minCenter, Math.min(maxCenter, cx)) : (sys.left + sys.right) / 2
         }
         let ty = stampY !== undefined ? stampY - 14 : Math.min(bar.y - 12, noteTop - 8)
-        for (let step = 0; step < 3; step++) {
+        for (let step = 0; step < 4; step++) {
           const overlaps = placed.some(p =>
             tx - halfW < p.right + 4 && tx + halfW > p.left - 4 && Math.abs(ty - p.y) < 13,
           )
@@ -452,9 +461,10 @@ export function markPencil(
         label.textContent = name.length > max ? name.slice(0, max - 1) + '…' : name
         label.setAttribute('class', 'pencil-mark pencil-bar')
         label.setAttribute('data-mark-type', mark.type)
+        applyLayerAttr(label, mark)
         label.setAttribute('x', String(bar.x + 6))
         label.setAttribute('y', String(Math.max(13, baseY - used++ * 15)))
-        label.setAttribute('fill', ink)
+        label.setAttribute('fill', markFill(mark))
         label.setAttribute('font-size', '13.5')
         label.setAttribute('font-style', 'italic')
         group.append(label)

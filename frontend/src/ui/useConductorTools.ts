@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
-import { conductorToolsStore, subscribeConductorTools } from '../storage/preferences'
+import {
+  conductorToolsStore,
+  directorMarksVisibleStore,
+  subscribeConductorTools,
+  subscribeDirectorMarksVisible,
+} from '../storage/preferences'
 
 export function useConductorTools() {
   const [enabled, setEnabled] = useState(false)
@@ -34,4 +39,29 @@ export function useConductorTools() {
   }
 
   return { enabled, ready, setEnabled: setConductorTools }
+}
+
+export function useDirectorMarksVisible() {
+  const [visible, setVisible] = useState(true)
+
+  useEffect(() => {
+    let closed = false
+    const unsubscribe = subscribeDirectorMarksVisible(next => {
+      if (!closed) setVisible(next)
+    })
+    void directorMarksVisibleStore.read().then(saved => {
+      if (!closed) setVisible(saved)
+    }).catch(() => {})
+    return () => {
+      closed = true
+      unsubscribe()
+    }
+  }, [])
+
+  function setDirectorMarksVisible(next: boolean) {
+    setVisible(next)
+    void directorMarksVisibleStore.save(next).catch(() => {})
+  }
+
+  return { visible, setVisible: setDirectorMarksVisible }
 }

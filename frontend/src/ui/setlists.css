@@ -173,13 +173,15 @@
 .setlist-detail-stand-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .setlist-detail-stand {
   min-height: 44px;
   padding: 0 18px;
 }
 @media (max-width: 559px) {
-  .setlist-detail-stand {
+  .setlist-detail-stand-row > button {
     width: 100%;
     justify-content: center;
   }

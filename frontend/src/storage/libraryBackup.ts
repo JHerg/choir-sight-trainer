@@ -69,6 +69,7 @@ function validateItem(item:BackupItem):BackupItem {
       ['bookmark','breath_mark','pencil_note','note_stamp'].includes(mark.type) &&
       Number.isInteger(mark.measure) && mark.measure>=1 && mark.measure<=count &&
       (mark.noteId===undefined || typeof mark.noteId==='string') &&
+      (mark.layer===undefined || mark.layer==='personal' || mark.layer==='director') &&
       (mark.type==='note_stamp'
         ? isValidStampId(mark.stamp) && typeof mark.noteId==='string'
         : mark.stamp===undefined))

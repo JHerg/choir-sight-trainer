@@ -118,6 +118,7 @@ export function VoiceCheck({ openLibrary, openHelp, alreadyAwake }: Props) {
         index: currentPos,
         total: resolved.length,
         verses,
+        transposeSemitones: current.item.transposeSemitones,
         onNavigate: (nextPos: number) => {
           const target = resolved[nextPos]
           if (!target) return

@@ -1,4 +1,4 @@
-# Architektur & Entwicklung (`v1.24.0`)
+# Architektur & Entwicklung (`v1.25.0`)
 
 Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorraum**. Die gestalterischen Regeln stehen in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), die verbindlichen Agenten-Leitplanken in [AGENTS.md](../AGENTS.md). [MASTERPLAN.md](../MASTERPLAN.md) und [GATES_STATUS.md](../GATES_STATUS.md) dokumentieren die historische Projektentstehung.
 
@@ -26,7 +26,7 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 | Bereich | Module |
 | :--- | :--- |
 | **MusicXML, Parser & Editor** | `musicXmlParser.ts`, `editor.ts`, `choirEditor.ts`, `lyricEditor.ts`, `expression.ts`, `beaming.ts`, `scoreSignature.ts`, `scoreAccess.ts`, `annotations.ts`, `scan.ts` |
-| **Strophen, Ausrollen & Mappen** | `verseFilter.ts`, `scoreUnroll.ts`, `setlists.ts`, `setlistTransfer.ts`, `libraryIndex.ts` |
+| **Strophen, Ausrollen & Mappen** | `verseFilter.ts`, `scoreUnroll.ts`, `setlists.ts`, `setlistTransfer.ts`, `libraryIndex.ts`, `zipExport.ts`, `batchExportPlan.ts` |
 | **Wiedergabe, Audio-Plan & Theorie** | `performance.ts`, `audioExportPlan.ts`, `counting.ts`, `reading.ts`, `loopController.ts`, `practiceClock.ts`, `drillGenerator.ts`, `theoryHelpers.ts`, `pitchPipe.ts`, `staffPosition.ts`, `conductorTools.ts` |
 | **Pitch & Bewertung** | `pitchSmoothing.ts`, `calibration.ts`, `scoringEngine.ts`, `legato.ts`, `vocalTake.ts` |
 | **Hilfe & Typen** | `helpMarkdown.ts`, `types.ts` |
@@ -35,11 +35,11 @@ Technische Referenz für Entwicklung, Wartung, Tests und Deployment von **Chorra
 
 - `audioEngine.ts`, `pitch-processor.ts` (AudioWorklet mit `pitchy`), `pitchAnalysis.ts`, `latencyCalibrator.ts`
 - `multiTrackMixer.ts` (`BaseAudioContext` + `smplr`), `scoreSession.ts`, `practicePlayer.ts`, `takeRecorder.ts`
-- `audioExporter.ts` (Offline-WAV via `OfflineAudioContext` + `Scheduler({ lookaheadMs: Infinity })`), `barPreview.ts`, `notePreview.ts`, `pitchPipeAudio.ts`
+- `audioExporter.ts` (Offline-WAV via `OfflineAudioContext` + `Scheduler({ lookaheadMs: Infinity })`), `batchExporter.ts` (sequenzieller, abbrechbarer ZIP-Stapel-Export), `barPreview.ts`, `notePreview.ts`, `pitchPipeAudio.ts`
 
 ### UI & Storage (`frontend/src/ui/`, `frontend/src/storage/`)
 
-- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `ConductorControls.tsx` & `useConductorTools.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `BarClefSheet.tsx` & `BarRangeSheet.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `NewSheet.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx` & `helpImages.ts`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
+- **UI:** `VoiceCheck.tsx` (Startseite / Werkbank), `Library.tsx` & `SetlistsView.tsx`, `Reader.tsx` & `ScoreView.tsx` & `NoteMarkPopover.tsx`, `MusicStand.tsx` & `scorePages.ts`, `ConductorControls.tsx` & `BatchExportSheet.tsx` & `useConductorTools.ts`, `PrintOptions.tsx` & `printScore.ts`, `BarEditor.tsx` & `BarClefSheet.tsx` & `BarRangeSheet.tsx` & `FocusBar.tsx` & `LyricPanel.tsx`, `NewSheet.tsx`, `PitchPipe.tsx`, `Practice.tsx`, `HelpDialog.tsx` & `helpImages.ts`, `BottomSheet.tsx`, `UpdateBanner.tsx`, `whatsNew.ts`.
 - **Storage:** `pieces.ts`, `preferences.ts`, `setlists.ts`, `libraryBackup.ts`, `voiceProfile.ts`, `scoringSettings.ts`.
 
 ---
@@ -51,7 +51,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | Speicher | Schlüssel | Zweck |
 | :--- | :--- | :--- |
 | IndexedDB | `sheet:<uuid>` | Eigene Partitur (`Piece`: `id`, `title`, `xml`, `builtIn: false`, optional `readOnly`, `report`, `scanVoice`, `scanScope`) |
-| IndexedDB | `marks:<id>` | Nicht-destruktive Markierungen (`ScoreAnnotation[]`: `bookmark`, `breath_mark`, `pencil_note` auf Takt- (`!noteId`) oder Noten-Ebene (`noteId`), `note_stamp` mit `stamp?: NoteStampId`) |
+| IndexedDB | `marks:<id>` | Nicht-destruktive Markierungen (`ScoreAnnotation[]`: `bookmark`, `breath_mark`, `pencil_note`, `note_stamp`, optional `layer?: 'personal' \| 'director'`) |
 | IndexedDB | `choir-piece-v1:<id>` | Stück-Einstellungen (`trackId`, `voice`, `custom`-Mix, `from`, `to`, `loop`, `verses`, `transpose`, `record`) |
 | IndexedDB | `choir-setlists-v1` | Auftrittsmappen (`Setlist[]`, verknüpft über `pieceId` + `verses?: number[] \| null`, optionales ISO-Datum `date?: YYYY-MM-DD`) |
 | IndexedDB | `choir-reader-v1` | Globale Lese-/Übe-Einstellungen (`mode`, `zoom`, `bpm`, `all`, `showLyrics`, `hint`, `countMode`, `click`, `ribbon`, `live` …) |
@@ -66,6 +66,7 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
 | IndexedDB | `choir-theme-v1` | Farbschema (`light` / `dark`) |
 | IndexedDB | `choir-keep-awake-v1` | Wachhalten im Probenraum (`boolean`) |
 | IndexedDB | `choir-conductor-tools-v1` | Opt-in-Schalter „Chorleitungs-Werkzeuge“ (`boolean`, Standard `false`) |
+| IndexedDB | `choir-director-marks-v1` | Anzeige-Schalter für empfangene Chorleitungs-Hinweise (`boolean`, Standard `true`) |
 | `localStorage` | `theme` | Synchroner Cache gegen hellen/dunklen Start-Blitzer |
 | `localStorage` | `choir-last-piece-v1` | Zuletzt geöffnetes Stück für „Weiterüben“ im Probenraum |
 | `localStorage` | `choir-last-setlist-v1` | Zuletzt geöffnete Auftrittsmappe (Fallback für die Startseiten-Auftrittskarte) |
@@ -80,7 +81,8 @@ Alle persistierten Daten liegen lokal in IndexedDB (`idb-keyval`, Datenbank `key
   - **Schlüsselwechsel & Bereichskopie (`scoreSignature.ts`, `choirEditor.ts`, `musicXmlParser.ts`):** `setClefFromMeasure` schreibt `<attributes><clef>` ab Takt X ohne `<pitch>`-Änderung und bereinigt redundante Folge-Clefs; `readMusicXml` schaltet bei einstimmigen Stücken mit Mid-Score-Schlüsselwechsel automatisch `adapt_to_voice` auf `'strict'`. `copyBarRange`/`pasteBarRange` kopieren ganze Bereiche (optional ohne `<lyric>`) als unveränderlichen Snapshot mit internen Bögen/Gabeln, Schlüssel-Wiederherstellung und SATB-Synchronität; `barPreviewPlan` im `BarEditor` wird erst bei Klick auf `▶ Takt` lazy berechnet.
   - **Wiederholungsklammern / Volta (`counting.ts`, `musicXmlParser.ts`, `expression.ts`, `performance.ts`, `scoreUnroll.ts`):** `Bar.ending` liest einfache `<ending number="1|2" type="start|stop|discontinue">` (inkl. `"1."`/`"2."`), komplexe Mehrfach- oder `≥ 3`-Nummern werden als `complexEnding` markiert. `expression.ts` (`normalizePartEndings`) pflegt ein- und mehrtaktige Spannen synchron über alle `<part>` (auch bei `insertBar`, `removeBar`, `pasteBarRange`). `performance.ts` (`route()`) überspringt im 2. Durchlauf das 1. Haus und springt direkt ins 2. Haus (linear bei `ignoreRepeats`, sicherer Fallback bei unvollständiger Volta).
   - **Ausrollen (`scoreUnroll.ts`):** Läuft ausschließlich auf der unveränderten Original-`piece.xml` **vor** `readEnsemble(...)`, maximal `MAX_UNROLLED_MEASURES = 240`, mit `<rehearsal>`-Überschriften (`X. Strophe` bzw. `1./2. Durchlauf`, bei `all: true` nur auf `parts[0]`). Unterstützt einfache `|: ... :|`-Blöcke, mehrstrophige Blätter ohne Wiederholungszeichen, einfache 2-Durchlauf-Volta-Blöcke `|: body [1. ending1 :|] [2. ending2]` (inkl. ungleicher Haus-Längen, Schlüssel-Wiederherstellung, Sprunggrenzen-Bereinigung und `cleanBarlines` für `<ending>`) sowie optional `fillEmptyRepeatLyrics` (Standard `false`, übernimmt fehlenden Text aus Strophe 1 ohne bestehende 2./3. Strophen oder `<extend/>` zu überschreiben); komplexe Sprünge (`D.C.`, `D.S.`, `Coda`, `Fine`, verschachtelte Repeats, `≥ 3` Häuser) bleiben abgelehnt.
-- **Auftrittsmappe (`.chorraum-mappe.json`):** `format: 'chorraum-setlist'`, `formatVersion: 1`. Enthält ausschließlich `setlist` (`id`, `name`, `items` mit `pieceId` & `verses`) und `pieces` (`id`, `title`, `xml`, `readOnly?`, synchroner 64-Bit-FNV-1a-`contentHash` über normalisiertes XML) — **keine privaten Daten**. Import nutzt iOS-sicheres `accept=".json,application/json"`.
+- **Auftrittsmappe (`.chorraum-mappe.json`):** `format: 'chorraum-setlist'`, `formatVersion: 1`. Enthält `setlist` (`id`, `name`, `date?`, `items` mit `pieceId`, `verses?`, `transposeSemitones?: -6..6`) und `pieces` (`id`, `title`, `xml`, `readOnly?`, 64-Bit-FNV-1a-`contentHash`, optional `directorMarks?` ausschließlich für `layer: 'director'`) — **niemals persönliche Notizen**. Beim Import werden ausschließlich `director`-Markierungen aktualisiert; persönliche Notizen bleiben unangetastet. Import nutzt iOS-sicheres `accept=".json,application/json"`.
+- **Übe-Paket (`.zip`):** Reines PKZIP-2.0-STORE-Archiv (`zipExport.ts`, CRC-32, UTF-8-Flag `0x0800`, 0 externe Pakete) mit kollisionsfreien Dateinamen für die realen Exporter (`renderPracticeWav` & `buildBatchMusicXml`).
 - **Bibliothekssicherung (`chorraum-bibliothek-YYYY-MM-DD.json`):** `schemaVersion: 1`. Enthält `pieces` (`piece`, `annotations` inkl. `note_stamp`, `settings`) sowie optional `setlists` (100 % abwärtskompatibel zu älteren Sicherungen).
 
 ---
@@ -149,6 +151,6 @@ Im Ordner `frontend/`:
 - **Workflow:** `.github/workflows/deploy-pages.yml` läuft bei jedem Push auf `main` mit Node 24 (`npm ci`, TypeScript, Vitest, Build) und veröffentlicht ausschließlich `frontend/dist/`.
 - **Release-Checkliste:**
   1. `version` in `frontend/package.json` und obersten Eintrag in `frontend/src/ui/whatsNew.ts` synchron halten (wird per `whatsNew.test.tsx` geprüft).
-  2. Nutzer- und Entwickler-Doku (`README.md`, `docs/notenstaender.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md`, `docs/architektur.md`) synchron auf den neuen Stand (`v1.24.0`) bringen (fließt direkt in die Offline-In-App-Hilfe ein).
+  2. Nutzer- und Entwickler-Doku (`README.md`, `docs/notenstaender.md`, `docs/schnelleinstieg.md`, `docs/handbuch.md`, `docs/architektur.md`) synchron auf den neuen Stand (`v1.25.0`) bringen (fließt direkt in die Offline-In-App-Hilfe ein).
   3. Core-Reinheit (`frontend/src/core/`) und `0` `as any` / `@ts-ignore` / `@ts-expect-error` sicherstellen.
   4. `npm test` und `npm run build` grün, danach sauberer Commit & Push auf `origin/main`.
